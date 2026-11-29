@@ -92,7 +92,7 @@ Los scripts:
 
 ### Convenciones
 
-- Metros en Blender, centímetros en Unreal (la exportación ya lo convierte).
+- Metros en Blender, centímetros en Unreal: al exportar se escala la geometría x100 y el FBX queda en cm con escala 1.
 - Z arriba. Los personajes miran hacia **-Y** en Blender, que en Unreal es **+Y** (igual que el maniquí).
 - El pivote está en el suelo en los personajes y los objetos que se apoyan en él; en la empuñadura en las armas;
   en la pared en las lucecitas de pared, los dibujos y las ventanas.
@@ -115,8 +115,7 @@ En el diálogo de importación:
 
 - **Skeletal Mesh** activado y **Skeleton** vacío (crea uno nuevo) la primera vez.
   `SK_Kroker` y `SK_Maton` comparten nombres de hueso, pero tienen proporciones distintas: déjales esqueletos separados.
-- Los FBX van en metros. Con el importador nuevo (Interchange) salen a su tamaño; con el clásico, pon
-  **Import Uniform Scale** = 100 (o activa *Convert Scene Unit*). **Import Animations** desactivado.
+- Los FBX ya van en centímetros: **Import Uniform Scale** = 1 y sin *Convert Scene Unit*. **Import Animations** desactivado.
 - **Normals**: *Import Normals*. **Materials**: *Create New Materials* (o *Do Not Create* si vas a usar el material de color de vértice).
 - Si sale tumbado o 100 veces más grande, revisa que no hayas cambiado la escala de unidades de la escena de Blender.
 

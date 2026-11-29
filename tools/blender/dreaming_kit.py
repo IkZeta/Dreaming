@@ -695,6 +695,12 @@ def export_fbx(objs, path, skeletal=False):
     saved = {o: o.matrix_world.copy() for o in objs if o.parent is None}
     for o in saved:
         o.matrix_world = Matrix.Identity(4)
+    # Unreal trabaja en centímetros: se escala x100 la geometría (y los huesos) y el FBX dice "cm"
+    # (UnitScaleFactor = 1), así cualquier importador lo trae a su tamaño sin tocar opciones de unidades.
+    to_cm = Matrix.Scale(100.0, 4)
+    for o in objs:
+        if o.type in ("MESH", "ARMATURE"):
+            o.data.transform(to_cm)
     for o in objs:
         o.select_set(True)
     view_layer.objects.active = objs[0]
@@ -702,8 +708,10 @@ def export_fbx(objs, path, skeletal=False):
         filepath=path,
         use_selection=True,
         object_types={"MESH", "ARMATURE"},
+        # el exportador siempre multiplica por 100 (m -> cm) los nodos; 0.01 lo anula porque ya va en la geometría
+        global_scale=0.01,
         apply_unit_scale=True,
-        apply_scale_options="FBX_SCALE_ALL",
+        apply_scale_options="FBX_SCALE_NONE",
         bake_space_transform=False,
         use_mesh_modifiers=True,
         mesh_smooth_type="FACE",
@@ -719,6 +727,9 @@ def export_fbx(objs, path, skeletal=False):
         axis_forward="-Z",
         axis_up="Y",
     )
+    for o in objs:
+        if o.type in ("MESH", "ARMATURE"):
+            o.data.transform(Matrix.Scale(0.01, 4))
     for o, m in saved.items():
         o.matrix_world = m
     if arm is not None:

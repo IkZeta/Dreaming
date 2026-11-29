@@ -286,10 +286,9 @@ def import_fbx(made):
                 sm.set_editor_property("auto_generate_collision", True)
                 sm.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
                 sm.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
-            # Los FBX de Blender guardan la geometría en metros (UnitScaleFactor = 100). El importador clásico
-            # no convierte unidades por su cuenta, así que sin esto todo sale 100 veces más pequeño.
+            # Los FBX ya vienen en centímetros (UnitScaleFactor = 1): escala 1 y sin convertir unidades
             data = ui.skeletal_mesh_import_data if skeletal else ui.static_mesh_import_data
-            data.set_editor_property("import_uniform_scale", 100.0)
+            data.set_editor_property("import_uniform_scale", 1.0)
             data.set_editor_property("convert_scene_unit", False)
             t = unreal.AssetImportTask()
             t.filename = os.path.join(folder, f)
@@ -330,6 +329,11 @@ def import_fbx(made):
                 else:
                     missing.add(str(m.get_editor_property("material_slot_name")))
         EAL.save_loaded_asset(asset)
+        try:
+            size = asset.get_bounds().box_extent * 2.0
+            log("%-24s %7.0f x %7.0f x %7.0f cm" % (name, size.x, size.y, size.z))
+        except Exception:
+            pass
     if missing:
         unreal.log_warning("[Dreaming] Ranuras sin material: " + ", ".join(sorted(missing)))
     log("%d mallas importadas" % count)
