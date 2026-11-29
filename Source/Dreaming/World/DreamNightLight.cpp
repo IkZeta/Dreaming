@@ -4,6 +4,9 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "DreamNightLight"
 
@@ -18,6 +21,16 @@ ADreamNightLight::ADreamNightLight()
 
 	PlugMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlugMesh"));
 	PlugMesh->SetupAttachment(InteractionArea);
+	PlugMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	// Forma provisional (una bolita sobre el "enchufe") hasta que haya modelo.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (SphereMesh.Succeeded())
+	{
+		PlugMesh->SetStaticMesh(SphereMesh.Object);
+		PlugMesh->SetRelativeLocation(FVector(0.f, 0.f, 30.f));
+		PlugMesh->SetRelativeScale3D(FVector(0.3f));
+	}
 
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
 	Glow->SetupAttachment(PlugMesh);
@@ -50,6 +63,11 @@ void ADreamNightLight::Light()
 void ADreamNightLight::UpdateGlow()
 {
 	Glow->SetIntensity(bLit ? LitIntensity : UnlitIntensity);
+
+	if (UMaterialInstanceDynamic* MID = PlugMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), bLit ? FLinearColor(1.f, 0.8f, 0.4f) : FLinearColor(0.3f, 0.25f, 0.2f));
+	}
 }
 
 FTransform ADreamNightLight::GetRespawnTransform() const

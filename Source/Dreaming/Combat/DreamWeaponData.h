@@ -34,6 +34,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	TObjectPtr<UStaticMesh> Mesh;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
+	FVector MeshScale = FVector::OneVector;
+
 	/** Socket de la malla del personaje donde se engancha el arma. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	FName AttachSocket = TEXT("hand_r");

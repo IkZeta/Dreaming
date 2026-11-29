@@ -28,6 +28,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDreamOnRealityChanged, int32, NewAm
  *   Interactuar      E                    / A (Cruz)
  *   Saltar           F                    / Y (Triángulo)
  *   Fijar objetivo   Rueda (clic) o Q     / R3
+ *   Leche caliente   R                    / X (Cuadrado)
+ *   Cambiar arma     Tab                  / Cruceta derecha
  */
 UCLASS(Blueprintable)
 class DREAMING_API ADreamPlayerCharacter : public ADreamCharacterBase
@@ -81,6 +83,37 @@ public:
 	/** Sube un stat pagando realidad. Solo funciona descansando en una lucecita. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
 	bool TryLevelUp(EDreamStat Stat);
+
+	// --- Leche caliente (curación con cargas, el "estus" de Dreaming) -----
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Heal")
+	bool TryDrinkMilk();
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Heal")
+	int32 GetMilkCharges() const { return MilkCharges; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category = "Dreaming|Heal", meta = (ClampMin = 0))
+	int32 MaxMilkCharges = 3;
+
+	/** Fracción de la vida máxima que cura cada trago. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Heal", meta = (ClampMin = 0, ClampMax = 1))
+	float MilkHealFraction = 0.4f;
+
+	/** Tiempo que tarda en beber, durante el que no puede hacer otra cosa. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Heal")
+	float MilkDrinkDuration = 0.9f;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnDrankMilk();
+
+	// --- Armas equipables -------------------------------------------------
+
+	/** Armas que lleva encima. Cambiar arma recorre esta lista. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon")
+	TArray<TObjectPtr<UDreamWeaponData>> WeaponSlots;
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
+	void CycleWeapon();
 
 	// --- Esquiva ---------------------------------------------------------
 
@@ -174,6 +207,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> LockOnAction;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> HealAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> SwitchWeaponAction;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
 	float MouseSensitivity = 1.f;
 
@@ -205,6 +244,9 @@ private:
 	void Input_LockOn();
 	void Input_Jump();
 	void Input_StopJump();
+	void Input_Heal();
+	void Input_SwitchWeapon();
+	void FinishDrinking();
 
 	void FinishDodge();
 	void EndInvulnerability();
@@ -231,6 +273,12 @@ private:
 	float SafeLocationTimer = 0.f;
 
 	bool bIsResting = false;
+	bool bIsDrinking = false;
+
+	UPROPERTY(SaveGame)
+	int32 MilkCharges = 3;
+
+	FTimerHandle DrinkTimer;
 
 	UPROPERTY(EditAnywhere, Category = "Dreaming|Respawn")
 	float RespawnDelay = 3.f;

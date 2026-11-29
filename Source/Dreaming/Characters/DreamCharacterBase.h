@@ -28,6 +28,23 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
 
+	/**
+	 * Cuerpo provisional (cilindro + "nariz") para probar sin modelos.
+	 * Se oculta solo en cuanto el personaje tiene una malla esquelética asignada.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming|Placeholder")
+	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming|Placeholder")
+	TObjectPtr<UStaticMeshComponent> PlaceholderNose;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Placeholder")
+	FLinearColor PlaceholderColor = FLinearColor(0.8f, 0.8f, 0.9f);
+
+	/** Aplica PlaceholderColor al cuerpo provisional. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Placeholder")
+	void RefreshPlaceholderColor();
+
 	// --- Armas -----------------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")

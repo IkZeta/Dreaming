@@ -18,10 +18,18 @@ ADreamEnemyCharacter::ADreamEnemyCharacter()
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 360.f, 0.f);
 	GetCharacterMovement()->MaxWalkSpeed = 320.f;
+
+	PlaceholderColor = FLinearColor(0.7f, 0.15f, 0.2f);
 }
 
 void ADreamEnemyCharacter::BeginPlay()
 {
+	if (bOnlyDefeatedByHoles)
+	{
+		// Acorazado: gris metálico para distinguirlo mientras no haya modelo.
+		PlaceholderColor = FLinearColor(0.25f, 0.27f, 0.32f);
+	}
+
 	Super::BeginPlay();
 
 	HomeTransform = GetActorTransform();

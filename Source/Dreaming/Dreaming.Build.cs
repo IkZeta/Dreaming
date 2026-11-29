@@ -13,7 +13,9 @@ public class Dreaming : ModuleRules
 			"Engine",
 			"InputCore",
 			"EnhancedInput",
-			"AIModule"
+			"AIModule",
+			"Slate",
+			"SlateCore"
 		});
 
 		// Permite includes del tipo "Characters/DreamCharacterBase.h"

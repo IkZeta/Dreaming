@@ -32,6 +32,24 @@ void ADreamHole::BeginPlay()
 	{
 		Close();
 	}
+
+	if (CycleOpenSeconds > 0.f && CycleClosedSeconds > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(CycleTimer, this, &ADreamHole::CycleStep, bIsOpen ? CycleOpenSeconds : CycleClosedSeconds, false);
+	}
+}
+
+void ADreamHole::CycleStep()
+{
+	if (bIsOpen)
+	{
+		Close();
+	}
+	else
+	{
+		Open();
+	}
+	GetWorldTimerManager().SetTimer(CycleTimer, this, &ADreamHole::CycleStep, bIsOpen ? CycleOpenSeconds : CycleClosedSeconds, false);
 }
 
 void ADreamHole::Open()

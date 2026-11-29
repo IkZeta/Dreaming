@@ -57,6 +57,11 @@ void ADreamPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	RespawnTransform = GetActorTransform();
+	MilkCharges = MaxMilkCharges;
+	if (!EquippedWeapon && WeaponSlots.Num() > 0)
+	{
+		EquipWeapon(WeaponSlots[0]);
+	}
 	LastSafeLocation = GetActorLocation();
 	SafeLocationCandidate = LastSafeLocation;
 }
@@ -83,6 +88,8 @@ void ADreamPlayerCharacter::BuildDefaultInputIfNeeded()
 	MakeAction(DodgeAction, TEXT("IA_Dodge"), EInputActionValueType::Boolean);
 	MakeAction(InteractAction, TEXT("IA_Interact"), EInputActionValueType::Boolean);
 	MakeAction(LockOnAction, TEXT("IA_LockOn"), EInputActionValueType::Boolean);
+	MakeAction(HealAction, TEXT("IA_Heal"), EInputActionValueType::Boolean);
+	MakeAction(SwitchWeaponAction, TEXT("IA_SwitchWeapon"), EInputActionValueType::Boolean);
 
 	if (DefaultMappingContext)
 	{
@@ -132,6 +139,10 @@ void ADreamPlayerCharacter::BuildDefaultInputIfNeeded()
 	Context->MapKey(LockOnAction, EKeys::MiddleMouseButton);
 	Context->MapKey(LockOnAction, EKeys::Q);
 	Context->MapKey(LockOnAction, EKeys::Gamepad_RightThumbstick);
+	Context->MapKey(HealAction, EKeys::R);
+	Context->MapKey(HealAction, EKeys::Gamepad_FaceButton_Left);
+	Context->MapKey(SwitchWeaponAction, EKeys::Tab);
+	Context->MapKey(SwitchWeaponAction, EKeys::Gamepad_DPad_Right);
 }
 
 void ADreamPlayerCharacter::AddMappingContext()
@@ -176,6 +187,8 @@ void ADreamPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 	Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Dodge);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Interact);
 	Input->BindAction(LockOnAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_LockOn);
+	Input->BindAction(HealAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Heal);
+	Input->BindAction(SwitchWeaponAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_SwitchWeapon);
 }
 
 void ADreamPlayerCharacter::Input_Move(const FInputActionValue& Value)
@@ -263,6 +276,57 @@ void ADreamPlayerCharacter::Input_StopJump()
 	StopJumping();
 }
 
+void ADreamPlayerCharacter::Input_Heal()
+{
+	if (bIsResting) { StopResting(); }
+	TryDrinkMilk();
+}
+
+void ADreamPlayerCharacter::Input_SwitchWeapon()
+{
+	CycleWeapon();
+}
+
+// --- Leche caliente y armas ----------------------------------------------------
+
+bool ADreamPlayerCharacter::TryDrinkMilk()
+{
+	if (IsDead() || IsBusy() || bIsDrinking || bFallingIntoHole || MilkCharges <= 0)
+	{
+		return false;
+	}
+	if (Attributes->GetHealth() >= Attributes->GetMaxHealth())
+	{
+		return false;
+	}
+
+	--MilkCharges;
+	bIsDrinking = true;
+	bIsAttacking = true; // bloquea atacar y esquivar mientras bebe
+	Attributes->Heal(Attributes->GetMaxHealth() * MilkHealFraction);
+	OnDrankMilk();
+
+	GetWorldTimerManager().SetTimer(DrinkTimer, this, &ADreamPlayerCharacter::FinishDrinking, MilkDrinkDuration, false);
+	return true;
+}
+
+void ADreamPlayerCharacter::FinishDrinking()
+{
+	bIsDrinking = false;
+	bIsAttacking = false;
+}
+
+void ADreamPlayerCharacter::CycleWeapon()
+{
+	if (IsBusy() || WeaponSlots.Num() == 0)
+	{
+		return;
+	}
+	const int32 Current = WeaponSlots.IndexOfByKey(EquippedWeapon);
+	const int32 Next = (Current + 1) % WeaponSlots.Num();
+	EquipWeapon(WeaponSlots[Next]);
+}
+
 // --- Tick --------------------------------------------------------------------
 
 void ADreamPlayerCharacter::Tick(float DeltaSeconds)
@@ -330,6 +394,7 @@ void ADreamPlayerCharacter::RestAt(ADreamNightLight* NightLight)
 	LastNightLight = NightLight;
 	RespawnTransform = NightLight->GetRespawnTransform();
 	Attributes->RestoreAll();
+	MilkCharges = MaxMilkCharges;
 
 	if (ADreamingGameMode* GM = GetWorld()->GetAuthGameMode<ADreamingGameMode>())
 	{
@@ -611,6 +676,8 @@ void ADreamPlayerCharacter::Respawn()
 	}
 
 	Attributes->RestoreAll();
+	MilkCharges = MaxMilkCharges;
+	bIsDrinking = false;
 	LastSafeLocation = GetActorLocation();
 	SafeLocationCandidate = LastSafeLocation;
 

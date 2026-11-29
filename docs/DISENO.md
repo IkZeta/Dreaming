@@ -102,10 +102,10 @@ Nada de cadenas sueltas en la UI.
 
 ## Pendiente (siguientes pasos)
 
-1. Mapa de pruebas con el maniquí, una lucecita, agujeros, enemigos normales y uno acorazado.
-2. HUD: vida, estamina, lucidez, realidad fragmentada y aviso de interacción.
-3. Menú de la lucecita (subir nivel) y menú de pausa con CommonUI, navegables con mando.
-4. Objetos curativos (el "estus" de Dreaming; idea: un vaso de leche caliente con cargas que se rellenan al descansar).
+1. ~~Arena de pruebas~~ (hecha por código: `DreamTestArenaGameMode`).
+2. ~~HUD~~ y ~~menú de subir nivel~~ (Slate por código). Falta el menú de pausa/opciones (idioma, sensibilidad, invertir cámara).
+3. ~~Leche caliente~~: 3 cargas, cura el 40 % de la vida y se rellena al descansar. Falta poder mejorarla.
+4. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
 5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
 6. Animaciones (montajes de ataque y esquiva) y efectos.
 7. IA de enemigos con StateTree en lugar de la IA simple.

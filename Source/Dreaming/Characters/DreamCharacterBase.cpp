@@ -11,7 +11,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -28,6 +30,43 @@ ADreamCharacterBase::ADreamCharacterBase()
 	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
 	WeaponMesh->SetupAttachment(GetMesh());
 	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+
+	PlaceholderBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderBody"));
+	PlaceholderBody->SetupAttachment(RootComponent);
+	PlaceholderBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlaceholderBody->SetRelativeScale3D(FVector(0.8f, 0.8f, 1.9f));
+	if (CylinderMesh.Succeeded())
+	{
+		PlaceholderBody->SetStaticMesh(CylinderMesh.Object);
+	}
+
+	PlaceholderNose = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderNose"));
+	PlaceholderNose->SetupAttachment(RootComponent);
+	PlaceholderNose->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlaceholderNose->SetRelativeLocation(FVector(42.f, 0.f, 55.f));
+	PlaceholderNose->SetRelativeScale3D(FVector(0.25f, 0.25f, 0.15f));
+	if (CubeMesh.Succeeded())
+	{
+		PlaceholderNose->SetStaticMesh(CubeMesh.Object);
+	}
+}
+
+void ADreamCharacterBase::RefreshPlaceholderColor()
+{
+	for (UStaticMeshComponent* Part : { PlaceholderBody.Get(), PlaceholderNose.Get() })
+	{
+		if (Part && Part->GetStaticMesh())
+		{
+			if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				// "Color" es el parámetro de /Engine/BasicShapes/BasicShapeMaterial.
+				MID->SetVectorParameterValue(TEXT("Color"), PlaceholderColor);
+			}
+		}
+	}
 }
 
 void ADreamCharacterBase::BeginPlay()
@@ -36,6 +75,14 @@ void ADreamCharacterBase::BeginPlay()
 
 	Attributes->OnDeath.AddDynamic(this, &ADreamCharacterBase::HandleDeath);
 	EquipWeapon(EquippedWeapon);
+
+	const bool bHasRealMesh = GetMesh() && GetMesh()->GetSkeletalMeshAsset() != nullptr;
+	PlaceholderBody->SetVisibility(!bHasRealMesh);
+	PlaceholderNose->SetVisibility(!bHasRealMesh);
+	if (!bHasRealMesh)
+	{
+		RefreshPlaceholderColor();
+	}
 }
 
 void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
@@ -45,7 +92,17 @@ void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
 	WeaponMesh->SetStaticMesh(NewWeapon ? NewWeapon->Mesh.Get() : nullptr);
 	if (NewWeapon)
 	{
-		WeaponMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, NewWeapon->AttachSocket);
+		if (GetMesh()->GetSkeletalMeshAsset())
+		{
+			WeaponMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, NewWeapon->AttachSocket);
+		}
+		else
+		{
+			// Sin modelo: el arma flota a la derecha del cuerpo provisional.
+			WeaponMesh->AttachToComponent(RootComponent, FAttachmentTransformRules::KeepRelativeTransform);
+			WeaponMesh->SetRelativeLocation(FVector(30.f, 45.f, 10.f));
+		}
+		WeaponMesh->SetRelativeScale3D(NewWeapon->MeshScale);
 	}
 }
 

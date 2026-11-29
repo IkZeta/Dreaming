@@ -1,0 +1,67 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Core/DreamingGameMode.h"
+#include "DreamTestArenaGameMode.generated.h"
+
+class UDreamWeaponData;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+/**
+ * Arena de pruebas generada por código: no necesita ningún mapa ni asset binario.
+ *
+ * Al darle a Play en un nivel vacío con este GameMode (es el de por defecto del proyecto
+ * mientras no haya mapas de verdad) se construye:
+ * - Zona de inicio con una lucecita de enchufe y dos enemigos normales.
+ * - Un agujero fijo en una esquina y otro que se abre y se cierra solo.
+ * - Un "puente" con vacío a los lados y un enemigo acorazado que solo muere si cae.
+ * - El jugador empieza con Bate, Almohada, Libro y Pistola de dedos, y realidad
+ *   fragmentada de sobra para probar el menú de subir nivel.
+ */
+UCLASS()
+class DREAMING_API ADreamTestArenaGameMode : public ADreamingGameMode
+{
+	GENERATED_BODY()
+
+public:
+	ADreamTestArenaGameMode();
+
+	/** Realidad fragmentada con la que empieza el jugador en la arena. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arena")
+	int32 StartingReality = 6000;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual AActor* FindPlayerStart_Implementation(AController* Player, const FString& IncomingName) override;
+	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
+
+private:
+	void EnsureArenaBuilt();
+	void BuildGeometry();
+	void SpawnGameplayActors();
+	void CreateTestWeapons();
+
+	UStaticMeshComponent* AddMesh(AActor* Owner, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide);
+	void SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen = 0.f, float CycleClosed = 0.f);
+
+	UPROPERTY()
+	TObjectPtr<AActor> ArenaPlayerStart;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UDreamWeaponData>> TestWeapons;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CubeMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> PlaneMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CylinderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> ConeMesh;
+
+	bool bArenaBuilt = false;
+};

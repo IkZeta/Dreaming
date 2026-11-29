@@ -1,0 +1,258 @@
+#include "UI/DreamHUD.h"
+
+#include "Characters/DreamEnemyCharacter.h"
+#include "Characters/DreamPlayerCharacter.h"
+#include "Combat/DreamAttributeComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
+#include "UI/DreamInputDeviceTracker.h"
+#include "UI/SDreamHUDWidget.h"
+#include "UI/SDreamLevelUpMenu.h"
+#include "Widgets/SWeakWidget.h"
+
+#define LOCTEXT_NAMESPACE "DreamHUD"
+
+ADreamHUD::ADreamHUD()
+{
+	PrimaryActorTick.bCanEverTick = true;
+}
+
+ADreamPlayerCharacter* ADreamHUD::GetDreamPlayer() const
+{
+	return PlayerOwner ? Cast<ADreamPlayerCharacter>(PlayerOwner->GetPawn()) : nullptr;
+}
+
+bool ADreamHUD::IsUsingGamepad() const
+{
+	return InputTracker.IsValid() && InputTracker->IsUsingGamepad();
+}
+
+FText ADreamHUD::GetKeyLabel(FName ActionId) const
+{
+	const bool bPad = IsUsingGamepad();
+
+	// Los nombres de botones de mando son genéricos (Xbox / PlayStation).
+	if (ActionId == TEXT("Interact"))		{ return bPad ? LOCTEXT("PadA", "A / Cross") : FText::FromString(TEXT("E")); }
+	if (ActionId == TEXT("Heal"))			{ return bPad ? LOCTEXT("PadX", "X / Square") : FText::FromString(TEXT("R")); }
+	if (ActionId == TEXT("SwitchWeapon"))	{ return bPad ? LOCTEXT("PadRight", "D-pad Right") : FText::FromString(TEXT("Tab")); }
+	if (ActionId == TEXT("Back"))			{ return bPad ? LOCTEXT("PadB", "B / Circle") : LOCTEXT("KeyBack", "Esc / Backspace"); }
+	return FText::GetEmpty();
+}
+
+void ADreamHUD::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!PlayerOwner || !PlayerOwner->IsLocalController())
+	{
+		return;
+	}
+
+	if (FSlateApplication::IsInitialized())
+	{
+		InputTracker = MakeShared<FDreamInputDeviceTracker>();
+		FSlateApplication::Get().RegisterInputPreProcessor(InputTracker);
+	}
+
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		HUDWidget = SNew(SDreamHUDWidget).OwnerHUD(this);
+		Viewport->AddViewportWidgetContent(HUDWidget.ToSharedRef(), 0);
+	}
+}
+
+void ADreamHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
+	{
+		if (HUDWidget.IsValid())
+		{
+			Viewport->RemoveViewportWidgetContent(HUDWidget.ToSharedRef());
+		}
+		if (LevelUpMenu.IsValid())
+		{
+			Viewport->RemoveViewportWidgetContent(LevelUpMenu.ToSharedRef());
+		}
+	}
+	HUDWidget.Reset();
+	LevelUpMenu.Reset();
+
+	if (InputTracker.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(InputTracker);
+	}
+	InputTracker.Reset();
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void ADreamHUD::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const ADreamPlayerCharacter* Player = GetDreamPlayer();
+	const bool bResting = Player && Player->IsResting() && !Player->IsDead();
+
+	if (bResting && !bMenuOpen)
+	{
+		OpenLevelUpMenu();
+	}
+	else if (!bResting && bMenuOpen)
+	{
+		CloseLevelUpMenu();
+	}
+
+	// Con el menú abierto, el cursor solo se ve si se usa el ratón.
+	if (bMenuOpen && PlayerOwner)
+	{
+		PlayerOwner->SetShowMouseCursor(!IsUsingGamepad());
+	}
+}
+
+void ADreamHUD::OpenLevelUpMenu()
+{
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Viewport || !PlayerOwner)
+	{
+		return;
+	}
+
+	LevelUpMenu = SNew(SDreamLevelUpMenu).OwnerHUD(this);
+	Viewport->AddViewportWidgetContent(LevelUpMenu.ToSharedRef(), 10);
+	bMenuOpen = true;
+
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(LevelUpMenu);
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PlayerOwner->SetInputMode(InputMode);
+	PlayerOwner->SetShowMouseCursor(!IsUsingGamepad());
+}
+
+void ADreamHUD::CloseLevelUpMenu()
+{
+	if (!bMenuOpen)
+	{
+		return;
+	}
+	bMenuOpen = false;
+
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+	{
+		if (LevelUpMenu.IsValid())
+		{
+			Viewport->RemoveViewportWidgetContent(LevelUpMenu.ToSharedRef());
+		}
+	}
+	LevelUpMenu.Reset();
+
+	if (PlayerOwner)
+	{
+		PlayerOwner->SetInputMode(FInputModeGameOnly());
+		PlayerOwner->SetShowMouseCursor(false);
+	}
+
+	if (ADreamPlayerCharacter* Player = GetDreamPlayer())
+	{
+		Player->StopResting();
+	}
+}
+
+void ADreamHUD::RequestLevelUp(EDreamStat Stat)
+{
+	if (ADreamPlayerCharacter* Player = GetDreamPlayer())
+	{
+		Player->TryLevelUp(Stat);
+	}
+}
+
+// --- Canvas: barras sobre enemigos y objetivo fijado ----------------------------
+
+void ADreamHUD::DrawHUD()
+{
+	Super::DrawHUD();
+
+	if (bShowEnemyBars)
+	{
+		DrawEnemyBars();
+	}
+	DrawLockOnMarker();
+}
+
+void ADreamHUD::DrawEnemyBars()
+{
+	const ADreamPlayerCharacter* Player = GetDreamPlayer();
+	if (!Player || !PlayerOwner)
+	{
+		return;
+	}
+
+	FVector CamLoc;
+	FRotator CamRot;
+	PlayerOwner->GetPlayerViewPoint(CamLoc, CamRot);
+	const FVector CamDir = CamRot.Vector();
+
+	for (TActorIterator<ADreamEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		const ADreamEnemyCharacter* Enemy = *It;
+		if (!Enemy || Enemy->IsDead() || Enemy->IsHidden())
+		{
+			continue;
+		}
+
+		const FVector WorldPos = Enemy->GetActorLocation() + FVector(0.f, 0.f, Enemy->GetSimpleCollisionHalfHeight() + 30.f);
+		if (FVector::Dist(WorldPos, Player->GetActorLocation()) > EnemyBarRange
+			|| FVector::DotProduct(WorldPos - CamLoc, CamDir) <= 0.f)
+		{
+			continue;
+		}
+
+		FVector2D Screen;
+		if (!PlayerOwner->ProjectWorldLocationToScreen(WorldPos, Screen))
+		{
+			continue;
+		}
+
+		const UDreamAttributeComponent* A = Enemy->Attributes;
+		const float Width = 90.f;
+		const float X = Screen.X - Width * 0.5f;
+		const float Y = Screen.Y;
+
+		// Vida (los acorazados no la pierden: se muestra en gris)
+		const bool bArmored = Enemy->bOnlyDefeatedByHoles;
+		const float HealthPct = A->GetMaxHealth() > 0.f ? A->GetHealth() / A->GetMaxHealth() : 0.f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 1.f, Y - 1.f, Width + 2.f, 8.f);
+		DrawRect(bArmored ? FLinearColor(0.45f, 0.45f, 0.5f) : FLinearColor(0.75f, 0.12f, 0.15f), X, Y, Width * HealthPct, 6.f);
+
+		// Postura: se vacía con los golpes; rota = parpadea en dorado (momento de empujar)
+		const float PoisePct = A->MaxPoise > 0.f ? A->GetPoise() / A->MaxPoise : 0.f;
+		const bool bBroken = A->IsPoiseBroken();
+		const bool bBlinkOn = FMath::Fmod(GetWorld()->GetTimeSeconds(), 0.4f) < 0.2f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 1.f, Y + 8.f, Width + 2.f, 5.f);
+		DrawRect(bBroken ? (bBlinkOn ? FLinearColor(1.f, 0.8f, 0.2f) : FLinearColor(0.6f, 0.4f, 0.1f)) : FLinearColor(0.9f, 0.8f, 0.55f),
+			X, Y + 9.f, Width * (bBroken ? 1.f : PoisePct), 3.f);
+	}
+}
+
+void ADreamHUD::DrawLockOnMarker()
+{
+	const ADreamPlayerCharacter* Player = GetDreamPlayer();
+	const ADreamCharacterBase* Target = Player ? Player->GetLockOnTarget() : nullptr;
+	if (!Target || !PlayerOwner)
+	{
+		return;
+	}
+
+	FVector2D Screen;
+	if (PlayerOwner->ProjectWorldLocationToScreen(Target->GetActorLocation(), Screen))
+	{
+		const float Size = 10.f;
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.9f), Screen.X - Size * 0.5f, Screen.Y - Size * 0.5f, Size, Size);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.9f), Screen.X - 2.f, Screen.Y - 2.f, 4.f, 4.f);
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

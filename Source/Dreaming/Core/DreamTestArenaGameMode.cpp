@@ -1,0 +1,344 @@
+#include "Core/DreamTestArenaGameMode.h"
+
+#include "Characters/DreamEnemyCharacter.h"
+#include "Characters/DreamPlayerCharacter.h"
+#include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamProjectile.h"
+#include "Combat/DreamWeaponData.h"
+#include "Components/BoxComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "World/DreamHole.h"
+#include "World/DreamNightLight.h"
+
+#define LOCTEXT_NAMESPACE "DreamTestArena"
+
+namespace Arena
+{
+	constexpr float Tile = 400.f;		// tamaño de cada baldosa del suelo
+	constexpr int32 HalfTiles = 6;		// 12 x 12 baldosas = 4800 x 4800
+
+	const FLinearColor FloorA(0.18f, 0.17f, 0.26f);
+	const FLinearColor FloorB(0.22f, 0.2f, 0.3f);
+	const FLinearColor BridgeColor(0.32f, 0.26f, 0.22f);
+	const FLinearColor VoidColor(0.f, 0.f, 0.f);
+
+	/** Baldosas que NO existen (agujeros). i = eje X, j = eje Y, de -6 a 5. */
+	bool IsGap(int32 I, int32 J)
+	{
+		// Puente al este: solo quedan las dos filas centrales.
+		if (I >= 1 && J != -1 && J != 0)
+		{
+			return true;
+		}
+		// Agujero fijo en una esquina de la zona de inicio.
+		if (I == -5 && (J == 3 || J == 4))
+		{
+			return true;
+		}
+		return false;
+	}
+
+	FVector TileCenter(int32 I, int32 J)
+	{
+		return FVector((I + 0.5f) * Tile, (J + 0.5f) * Tile, 0.f);
+	}
+}
+
+ADreamTestArenaGameMode::ADreamTestArenaGameMode()
+{
+}
+
+void ADreamTestArenaGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	EnsureArenaBuilt();
+}
+
+AActor* ADreamTestArenaGameMode::FindPlayerStart_Implementation(AController* Player, const FString& IncomingName)
+{
+	EnsureArenaBuilt();
+	return ArenaPlayerStart ? ArenaPlayerStart.Get() : Super::FindPlayerStart_Implementation(Player, IncomingName);
+}
+
+void ADreamTestArenaGameMode::SetPlayerDefaults(APawn* PlayerPawn)
+{
+	Super::SetPlayerDefaults(PlayerPawn);
+
+	ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(PlayerPawn);
+	if (!Player)
+	{
+		return;
+	}
+
+	CreateTestWeapons();
+	if (Player->WeaponSlots.Num() == 0)
+	{
+		Player->WeaponSlots = TestWeapons;
+		Player->EquipWeapon(TestWeapons[0]);
+	}
+	if (Player->GetReality() == 0)
+	{
+		Player->AddReality(StartingReality);
+	}
+	Player->PlaceholderColor = FLinearColor(0.85f, 0.85f, 0.95f);
+	Player->RefreshPlaceholderColor();
+}
+
+void ADreamTestArenaGameMode::EnsureArenaBuilt()
+{
+	if (bArenaBuilt || !GetWorld())
+	{
+		return;
+	}
+	bArenaBuilt = true;
+
+	CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	PlaneMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	CylinderMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	ConeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+
+	BuildGeometry();
+	SpawnGameplayActors();
+}
+
+UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* Owner, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide)
+{
+	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(Owner);
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetupAttachment(Owner->GetRootComponent());
+	Comp->SetWorldLocation(Location);
+	Comp->SetWorldScale3D(Scale);
+	if (bCollide)
+	{
+		Comp->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	else
+	{
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	Comp->RegisterComponent();
+
+	if (UMaterialInstanceDynamic* MID = Comp->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+	return Comp;
+}
+
+void ADreamTestArenaGameMode::BuildGeometry()
+{
+	UWorld* World = GetWorld();
+
+	FActorSpawnParameters Params;
+	Params.Name = TEXT("DreamArenaGeometry");
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Geometry = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	USceneComponent* Root = NewObject<USceneComponent>(Geometry, TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Movable);
+	Geometry->SetRootComponent(Root);
+	Root->RegisterComponent();
+
+	// Suelo a baldosas (la cara superior queda en Z = 0). El cubo básico mide 100 uds.
+	for (int32 I = -Arena::HalfTiles; I < Arena::HalfTiles; ++I)
+	{
+		for (int32 J = -Arena::HalfTiles; J < Arena::HalfTiles; ++J)
+		{
+			if (Arena::IsGap(I, J))
+			{
+				continue;
+			}
+			const bool bBridge = I >= 1;
+			const FLinearColor Color = bBridge ? Arena::BridgeColor : (((I + J) & 1) ? Arena::FloorA : Arena::FloorB);
+			AddMesh(Geometry, CubeMesh, Arena::TileCenter(I, J) - FVector(0.f, 0.f, 25.f), FVector(Arena::Tile / 100.f, Arena::Tile / 100.f, 0.5f), Color, true);
+		}
+	}
+
+	// Algunos bloques para cubrirse y practicar empujes contra paredes.
+	AddMesh(Geometry, CubeMesh, FVector(-1400.f, -1400.f, 100.f), FVector(2.f, 2.f, 2.f), Arena::FloorB, true);
+	AddMesh(Geometry, CubeMesh, FVector(-600.f, 1500.f, 100.f), FVector(1.f, 4.f, 2.f), Arena::FloorB, true);
+
+	// Luz de luna fría + unas luces de relleno (el sueño es de noche).
+	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(Geometry, TEXT("Moon"));
+	Moon->SetMobility(EComponentMobility::Movable);
+	Moon->SetupAttachment(Root);
+	Moon->SetWorldRotation(FRotator(-50.f, 35.f, 0.f));
+	Moon->SetIntensity(3.f);
+	Moon->SetLightColor(FLinearColor(0.6f, 0.68f, 1.f));
+	Moon->RegisterComponent();
+
+	const FVector FillPositions[] = { FVector(-1600.f, 0.f, 700.f), FVector(0.f, -1600.f, 700.f), FVector(0.f, 1600.f, 700.f), FVector(1600.f, 0.f, 700.f) };
+	int32 FillIndex = 0;
+	for (const FVector& Pos : FillPositions)
+	{
+		UPointLightComponent* Fill = NewObject<UPointLightComponent>(Geometry, *FString::Printf(TEXT("Fill%d"), FillIndex++));
+		Fill->SetMobility(EComponentMobility::Movable);
+		Fill->SetupAttachment(Root);
+		Fill->SetWorldLocation(Pos);
+		Fill->SetIntensity(8000.f);
+		Fill->SetAttenuationRadius(2600.f);
+		Fill->SetLightColor(FLinearColor(0.55f, 0.55f, 0.9f));
+		Fill->SetCastShadows(false);
+		Fill->RegisterComponent();
+	}
+}
+
+void ADreamTestArenaGameMode::SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen, float CycleClosed)
+{
+	const FTransform Transform(Center);
+	ADreamHole* Hole = GetWorld()->SpawnActorDeferred<ADreamHole>(ADreamHole::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Hole)
+	{
+		return;
+	}
+	Hole->HoleArea->SetBoxExtent(FVector(HalfSize.X, HalfSize.Y, 150.f));
+	Hole->CycleOpenSeconds = CycleOpen;
+	Hole->CycleClosedSeconds = CycleClosed;
+
+	// Plano negro como "vacío". El plano básico mide 100 x 100.
+	Hole->HoleVisual->SetStaticMesh(PlaneMesh);
+	Hole->HoleVisual->SetRelativeLocation(FVector(0.f, 0.f, VisualZOffset));
+	Hole->HoleVisual->SetRelativeScale3D(FVector(HalfSize.X / 50.f, HalfSize.Y / 50.f, 1.f));
+
+	Hole->FinishSpawning(Transform);
+
+	if (UMaterialInstanceDynamic* MID = Hole->HoleVisual->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), Arena::VoidColor);
+	}
+}
+
+void ADreamTestArenaGameMode::SpawnGameplayActors()
+{
+	UWorld* World = GetWorld();
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// Inicio del jugador
+	ArenaPlayerStart = World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(-2000.f, 0.f, 120.f), FRotator::ZeroRotator, Params);
+
+	// Lucecita de enchufe
+	if (ADreamNightLight* Light = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(-2100.f, 450.f, 0.f), FRotator(0.f, -90.f, 0.f), Params))
+	{
+		Light->LightName = LOCTEXT("ArenaLight", "Bedroom corner");
+	}
+
+	// Agujeros donde faltan baldosas: el centro de la caja queda un poco por debajo del suelo.
+	// Esquina (2 baldosas en Y)
+	SpawnHole(FVector((-5 + 0.5f) * Arena::Tile, 4.f * Arena::Tile, -100.f), FVector2D(Arena::Tile * 0.5f, Arena::Tile), -140.f);
+	// Vacío a los dos lados del puente (X de 400 a 2400)
+	SpawnHole(FVector(1400.f, 1400.f, -100.f), FVector2D(1000.f, 1000.f), -140.f);
+	SpawnHole(FVector(1400.f, -1400.f, -100.f), FVector2D(1000.f, 1000.f), -140.f);
+	// Agujero que "respira": se abre 3 s y se cierra 4 s, sobre una baldosa normal.
+	SpawnHole(FVector(-200.f, -1000.f, 0.f), FVector2D(200.f, 200.f), 2.f, 3.f, 4.f);
+	// Red de seguridad bajo toda la arena (caerse por el borde también es caer al vacío).
+	SpawnHole(FVector(0.f, 0.f, -1400.f), FVector2D(8000.f, 8000.f), -400.f);
+
+	// Enemigos normales en la zona de inicio y cerca del agujero que respira
+	const FVector EnemySpots[] = { FVector(-900.f, 600.f, 120.f), FVector(-500.f, -700.f, 120.f), FVector(-1700.f, 1500.f, 120.f) };
+	for (const FVector& Spot : EnemySpots)
+	{
+		World->SpawnActor<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), Spot, FRotator(0.f, 180.f, 0.f), Params);
+	}
+
+	// Enemigo acorazado en mitad del puente: inmune al daño, hay que romperle la postura y tirarlo.
+	const FTransform ArmoredTransform(FRotator(0.f, 180.f, 0.f), FVector(1600.f, 0.f, 160.f), FVector(1.3f));
+	if (ADreamEnemyCharacter* Armored = World->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), ArmoredTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		Armored->bOnlyDefeatedByHoles = true;
+		Armored->RealityReward = 2000;
+		Armored->UnarmedDamage = 90.f;
+		Armored->AttackRange = 210.f;
+		Armored->AggroRange = 1100.f;
+		Armored->AttackCooldown = 2.2f;
+		Armored->PoiseBrokenKnockbackMultiplier = 2.5f;
+		Armored->Attributes->MaxPoise = 140.f;
+		Armored->Attributes->PoiseBrokenDuration = 4.f;
+		Armored->Attributes->PoiseRegenDelay = 3.f;
+		Armored->FinishSpawning(ArmoredTransform);
+	}
+}
+
+void ADreamTestArenaGameMode::CreateTestWeapons()
+{
+	if (TestWeapons.Num() > 0)
+	{
+		return;
+	}
+
+	auto Make = [this](const TCHAR* Id, FText Name, EDreamWeaponCategory Category) -> UDreamWeaponData*
+	{
+		UDreamWeaponData* W = NewObject<UDreamWeaponData>(this, Id);
+		W->DisplayName = Name;
+		W->WeaponCategory = Category;
+		TestWeapons.Add(W);
+		return W;
+	};
+
+	// Bate: lento, contundente, escala con Fuerza.
+	UDreamWeaponData* Bat = Make(TEXT("Weapon_Bat"), LOCTEXT("Bat", "Bat"), EDreamWeaponCategory::Energy);
+	Bat->Mesh = CylinderMesh;
+	Bat->MeshScale = FVector(0.12f, 0.12f, 0.9f);
+	Bat->BaseDamage = 110.f;
+	Bat->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::B);
+	Bat->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::E);
+	Bat->Requirements.Add(EDreamStat::Strength, 10);
+	Bat->KnockbackForce = 700.f;
+	Bat->PoiseDamage = 24.f;
+	Bat->StaminaCost = 22.f;
+	Bat->HitDelay = 0.3f;
+	Bat->Recovery = 0.75f;
+	Bat->MeleeRange = 190.f;
+
+	// Almohada: casi no hace daño, pero empuja muchísimo. El arma de "tirar a los agujeros".
+	UDreamWeaponData* Pillow = Make(TEXT("Weapon_Pillow"), LOCTEXT("Pillow", "Pillow"), EDreamWeaponCategory::Energy);
+	Pillow->Mesh = CubeMesh;
+	Pillow->MeshScale = FVector(0.5f, 0.35f, 0.15f);
+	Pillow->BaseDamage = 45.f;
+	Pillow->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::C);
+	Pillow->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);
+	Pillow->KnockbackForce = 1300.f;
+	Pillow->PoiseDamage = 32.f;
+	Pillow->StaminaCost = 18.f;
+	Pillow->HitDelay = 0.22f;
+	Pillow->Recovery = 0.55f;
+	Pillow->MeleeRadius = 80.f;
+
+	// Libro: lanza páginas. Escala con Imaginación.
+	UDreamWeaponData* Book = Make(TEXT("Weapon_Book"), LOCTEXT("Book", "Storybook"), EDreamWeaponCategory::Magic);
+	Book->Mesh = CubeMesh;
+	Book->MeshScale = FVector(0.3f, 0.22f, 0.08f);
+	Book->BaseDamage = 95.f;
+	Book->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::A);
+	Book->Requirements.Add(EDreamStat::Imagination, 10);
+	Book->ProjectileClass = ADreamProjectile::StaticClass();
+	Book->LucidityCost = 8.f;
+	Book->StaminaCost = 14.f;
+	Book->KnockbackForce = 500.f;
+	Book->PoiseDamage = 14.f;
+	Book->HitDelay = 0.35f;
+	Book->Recovery = 0.7f;
+
+	// Pistola de dedos: rápida y barata, poco daño.
+	UDreamWeaponData* FingerGun = Make(TEXT("Weapon_FingerGun"), LOCTEXT("FingerGun", "Finger gun"), EDreamWeaponCategory::Magic);
+	FingerGun->Mesh = ConeMesh;
+	FingerGun->MeshScale = FVector(0.1f, 0.1f, 0.2f);
+	FingerGun->BaseDamage = 45.f;
+	FingerGun->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::B);
+	FingerGun->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);
+	FingerGun->ProjectileClass = ADreamProjectile::StaticClass();
+	FingerGun->LucidityCost = 3.f;
+	FingerGun->StaminaCost = 8.f;
+	FingerGun->KnockbackForce = 200.f;
+	FingerGun->PoiseDamage = 5.f;
+	FingerGun->HitDelay = 0.12f;
+	FingerGun->Recovery = 0.3f;
+}
+
+#undef LOCTEXT_NAMESPACE

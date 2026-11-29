@@ -19,7 +19,27 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Combate | `ADreamCharacterBase` | Ataque ligero/pesado, esquiva con invulnerabilidad y fijar objetivo |
 | Empujes | `ADreamCharacterBase::ReceiveDreamHit` | Resistencia al empuje; con la postura rota salen volando |
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
+| Leche caliente (curación con cargas) | `ADreamPlayerCharacter::TryDrinkMilk` | 3 cargas que se rellenan al descansar |
+| HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel navegable con mando |
+| Arena de pruebas | `ADreamTestArenaGameMode` | Se genera por código al darle a Play, sin mapas ni assets |
 | Enemigos | `ADreamEnemyCharacter` | IA simple, recompensa (también si caen por un agujero), reaparecen al descansar. Variante acorazada que solo muere en un agujero |
+
+## Probar ya (arena de pruebas)
+
+Abre el proyecto y dale a **Play**. Mientras no haya mapas propios, el proyecto arranca en el mapa vacío
+del motor y `DreamTestArenaGameMode` construye una arena por código:
+
+- Zona de inicio con una **lucecita de enchufe** (interactúa para descansar y abrir el menú de subir nivel).
+- Tres enemigos normales, un agujero fijo en una esquina y otro que **se abre y se cierra** solo.
+- Al este, un **puente** con vacío a los lados y un **enemigo acorazado** (gris): no recibe daño,
+  así que hay que romperle la postura (barra dorada bajo su vida) y echarlo al vacío. La almohada es ideal.
+- Empiezas con Bate, Almohada, Libro y Pistola de dedos (cámbialas con Tab o la cruceta derecha)
+  y 6000 de realidad fragmentada para probar el menú de subir nivel.
+
+Los personajes son cilindros provisionales hasta que haya modelos: en cuanto un Blueprint del personaje
+tenga malla esquelética, el cilindro se oculta solo.
+
+> En el editor, **Esc** detiene el Play. Para cerrar el menú de la lucecita usa Retroceso o B / Círculo.
 
 ## Primeros pasos
 
@@ -27,7 +47,7 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 2. Haz clic derecho en `Dreaming.uproject` y elige *Generate Visual Studio project files*.
 3. Abre `Dreaming.sln` y compila `DreamingEditor` (Development Editor, Win64), o abre el `.uproject` y deja que el editor lo compile.
 4. En el editor:
-   - Crea un mapa de pruebas en `Content/Dreaming/Maps/` y ponlo como mapa por defecto.
+   - Cuando crees mapas propios en `Content/Dreaming/Maps/`, ponlos como mapa por defecto y cambia el GameMode por defecto a `DreamingGameMode` (o a tu Blueprint).
    - Crea `BP_DreamPlayer`, hijo de `DreamPlayerCharacter`, con malla y animaciones (vale el maniquí de la plantilla Third Person), y `BP_DreamingGameMode`, hijo de `DreamingGameMode`, que lo use.
    - Crea armas en `Content/Dreaming/Weapons/` (clic derecho > Miscellaneous > Data Asset > `DreamWeaponData`).
    - Coloca `DreamNightLight`, `DreamHole` y `DreamEnemyCharacter` en el mapa para probar.
@@ -47,6 +67,9 @@ Se pueden sustituir por assets propios desde el Blueprint del jugador.
 | Interactuar | E | A / Cruz |
 | Saltar | F | Y / Triángulo |
 | Fijar objetivo | Clic de rueda o Q | R3 |
+| Leche caliente | R | X / Cuadrado |
+| Cambiar arma | Tab | Cruceta derecha |
+| Menús | Ratón o flechas + Enter; Retroceso para salir | Cruceta o stick + A; B para salir |
 
 ## Localización (español / inglés)
 
