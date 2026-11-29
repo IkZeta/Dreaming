@@ -23,7 +23,9 @@ namespace Attic
 	const FLinearColor BedroomWall(0.55f, 0.5f, 0.7f);
 	const FLinearColor Hallway(0.45f, 0.42f, 0.38f);
 
-	constexpr float BedroomZ = -400.f;	// el suelo de la habitación está 4 m por debajo del desván
+	constexpr float BedroomZ = -400.f;			// el suelo de la habitación está 4 m por debajo del desván
+	constexpr float BullyRoomX = 7200.f;		// el pasillo del desván mide 72 m; aquí empieza la sala del Matón
+	constexpr float CorridorHalfWidth = 300.f;	// 6 m de ancho: estrecho pero con sitio para esquivar
 }
 
 ADreamAtticGameMode::ADreamAtticGameMode()
@@ -38,73 +40,90 @@ void ADreamAtticGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 
 void ADreamAtticGameMode::BuildGeometry()
 {
-	AActor* G = SpawnGeometryRoot(TEXT("DreamAtticGeometry"));
 	const float Z = Attic::BedroomZ;
+	const float R = Attic::BullyRoomX;	// todo lo que va tras el pasillo del desván se mide desde aquí
 
-	// --- Desván: pasillo (X 0..4200, Y -600..600) -------------------------------
-	AddMesh(G, CubeMesh, FVector(2100.f, 0.f, -25.f), FVector(42.f, 12.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(2100.f, 650.f, 200.f), FVector(42.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(2100.f, -650.f, 200.f), FVector(42.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(-50.f, 0.f, 200.f), FVector(1.f, 14.f, 4.f), Attic::Wall, true);
+	// Puerta que se cierra de golpe tras la escena (empieza oculta). Hace falta también con un mapa hecho a mano.
+	DoorBlockerActor = SpawnGeometryRoot(TEXT("DreamBedroomDoor"));
+	AddMesh(DoorBlockerActor, CubeMesh, FVector(R + 3600.f, 1250.f, Z + 200.f), FVector(4.f, 0.8f, 4.f), Attic::WoodDark, true);
 
-	// Trastos del desván para cubrirse
-	AddMesh(G, CubeMesh, FVector(1100.f, -450.f, 60.f), FVector(1.2f, 1.2f, 1.2f), Attic::WoodDark, true);
-	AddMesh(G, CubeMesh, FVector(2500.f, 420.f, 75.f), FVector(1.5f, 2.f, 1.5f), Attic::WoodDark, true);
-	AddMesh(G, CubeMesh, FVector(3600.f, -400.f, 50.f), FVector(1.f, 1.f, 1.f), Attic::WoodDark, true);
+	if (!bBuildProceduralGeometry)
+	{
+		return; // la geometría y las luces vienen del mapa (p. ej. L_Desvan con los modelos de Blender)
+	}
 
-	// --- Sala del Matón (X 4200..6200, Y -1200..1200) con un agujero en el centro --
-	// Agujero: X 5000..5600, Y -300..300
-	AddMesh(G, CubeMesh, FVector(4600.f, 0.f, -25.f), FVector(8.f, 24.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(5900.f, 0.f, -25.f), FVector(6.f, 24.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(5300.f, 750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(5300.f, -750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(5200.f, 1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(5200.f, -1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(4200.f, 950.f, 200.f), FVector(1.f, 6.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(4200.f, -950.f, 200.f), FVector(1.f, 6.f, 4.f), Attic::Wall, true);
+	AActor* G = SpawnGeometryRoot(TEXT("DreamAtticGeometry"));
+
+	// --- Desván: pasillo largo y estrecho (X 0..7200, Y -300..300) -----------------
+	// Lineal a propósito: el tutorial va de una lección a la siguiente sin perderse.
+	const float HalfW = Attic::CorridorHalfWidth;
+	AddMesh(G, CubeMesh, FVector(R * 0.5f, 0.f, -25.f), FVector(R / 100.f, HalfW / 50.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(R * 0.5f, HalfW + 25.f, 200.f), FVector(R / 100.f, 0.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R * 0.5f, -HalfW - 25.f, 200.f), FVector(R / 100.f, 0.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(-25.f, 0.f, 200.f), FVector(0.5f, HalfW / 50.f + 1.f, 4.f), Attic::Wall, true);
+
+	// Vigas del tejado cada 6 m, para que se lea como un desván largo (sin colisión)
+	for (float X = 300.f; X < R; X += 600.f)
+	{
+		AddMesh(G, CubeMesh, FVector(X, 0.f, 360.f), FVector(0.3f, HalfW / 50.f, 0.3f), Attic::WoodDark, false);
+	}
+
+	// Trastos alternando lados: obligan a zigzaguear sin cortar el paso
+	AddMesh(G, CubeMesh, FVector(1250.f, -200.f, 50.f), FVector(1.f, 1.f, 1.f), Attic::WoodDark, true);
+	AddMesh(G, CubeMesh, FVector(2900.f, 190.f, 60.f), FVector(1.2f, 1.2f, 1.2f), Attic::WoodDark, true);
+	AddMesh(G, CubeMesh, FVector(4300.f, -190.f, 60.f), FVector(1.2f, 1.2f, 1.2f), Attic::WoodDark, true);
+	AddMesh(G, CubeMesh, FVector(5700.f, 200.f, 50.f), FVector(1.f, 1.f, 1.f), Attic::WoodDark, true);
+
+	// --- Sala del Matón (X R..R+2000, Y -1200..1200) con un agujero en el centro --
+	// Agujero: X R+800..R+1400, Y -300..300
+	AddMesh(G, CubeMesh, FVector(R + 400.f, 0.f, -25.f), FVector(8.f, 24.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(R + 1700.f, 0.f, -25.f), FVector(6.f, 24.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(R + 1100.f, 750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(R + 1100.f, -750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(R + 1000.f, 1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 1000.f, -1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
+	// Pared de entrada con el hueco del pasillo (Y -300..300)
+	AddMesh(G, CubeMesh, FVector(R, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
 	// Pared del fondo con el hueco de las escaleras (Y -300..300)
-	AddMesh(G, CubeMesh, FVector(6250.f, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(6250.f, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2050.f, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2050.f, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
 
 	// --- Escaleras: 10 peldaños de 40 de alto y 100 de fondo bajando hacia +X ---
 	for (int32 Step = 0; Step < 10; ++Step)
 	{
 		const float Top = -40.f * (Step + 1);
-		AddMesh(G, CubeMesh, FVector(6250.f + 100.f * Step, 0.f, Top - 20.f), FVector(1.f, 6.f, 0.4f), Attic::WoodDark, true);
+		AddMesh(G, CubeMesh, FVector(R + 2050.f + 100.f * Step, 0.f, Top - 20.f), FVector(1.f, 6.f, 0.4f), Attic::WoodDark, true);
 	}
-	AddMesh(G, CubeMesh, FVector(6700.f, 350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(6700.f, -350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2500.f, 350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2500.f, -350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
 
-	// --- Habitación del jefe de la cama (X 7200..9400, Y -1200..1200, suelo en Z -400) ---
-	AddMesh(G, CubeMesh, FVector(8300.f, 0.f, Z - 25.f), FVector(22.f, 24.f, 0.5f), Attic::BedroomFloor, true);
-	AddMesh(G, CubeMesh, FVector(8300.f, -1250.f, Z + 200.f), FVector(22.f, 1.f, 4.f), Attic::BedroomWall, true);
-	AddMesh(G, CubeMesh, FVector(9450.f, 0.f, Z + 200.f), FVector(1.f, 24.f, 4.f), Attic::BedroomWall, true);
-	AddMesh(G, CubeMesh, FVector(7150.f, 800.f, Z + 200.f), FVector(1.f, 9.f, 4.f), Attic::BedroomWall, true);
-	AddMesh(G, CubeMesh, FVector(7150.f, -800.f, Z + 200.f), FVector(1.f, 9.f, 4.f), Attic::BedroomWall, true);
-	// Pared norte con la puerta al pasillo (X 7600..8000)
-	AddMesh(G, CubeMesh, FVector(7400.f, 1250.f, Z + 200.f), FVector(4.f, 1.f, 4.f), Attic::BedroomWall, true);
-	AddMesh(G, CubeMesh, FVector(8700.f, 1250.f, Z + 200.f), FVector(14.f, 1.f, 4.f), Attic::BedroomWall, true);
+	// --- Habitación del jefe de la cama (X R+3000..R+5200, Y -1200..1200, suelo en Z -400) ---
+	AddMesh(G, CubeMesh, FVector(R + 4100.f, 0.f, Z - 25.f), FVector(22.f, 24.f, 0.5f), Attic::BedroomFloor, true);
+	AddMesh(G, CubeMesh, FVector(R + 4100.f, -1250.f, Z + 200.f), FVector(22.f, 1.f, 4.f), Attic::BedroomWall, true);
+	AddMesh(G, CubeMesh, FVector(R + 5250.f, 0.f, Z + 200.f), FVector(1.f, 24.f, 4.f), Attic::BedroomWall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2950.f, 800.f, Z + 200.f), FVector(1.f, 9.f, 4.f), Attic::BedroomWall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2950.f, -800.f, Z + 200.f), FVector(1.f, 9.f, 4.f), Attic::BedroomWall, true);
+	// Pared norte con la puerta al pasillo (X R+3400..R+3800)
+	AddMesh(G, CubeMesh, FVector(R + 3200.f, 1250.f, Z + 200.f), FVector(4.f, 1.f, 4.f), Attic::BedroomWall, true);
+	AddMesh(G, CubeMesh, FVector(R + 4500.f, 1250.f, Z + 200.f), FVector(14.f, 1.f, 4.f), Attic::BedroomWall, true);
 
 	// --- Pasillo de la casa (Y 1300..2100) ---------------------------------------
-	AddMesh(G, CubeMesh, FVector(8400.f, 1700.f, Z - 25.f), FVector(40.f, 8.f, 0.5f), Attic::Hallway, true);
-	AddMesh(G, CubeMesh, FVector(8400.f, 2150.f, Z + 200.f), FVector(40.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(6350.f, 1700.f, Z + 200.f), FVector(1.f, 8.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(10450.f, 1700.f, Z + 200.f), FVector(1.f, 8.f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 4200.f, 1700.f, Z - 25.f), FVector(40.f, 8.f, 0.5f), Attic::Hallway, true);
+	AddMesh(G, CubeMesh, FVector(R + 4200.f, 2150.f, Z + 200.f), FVector(40.f, 1.f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2150.f, 1700.f, Z + 200.f), FVector(1.f, 8.f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 6250.f, 1700.f, Z + 200.f), FVector(1.f, 8.f, 4.f), Attic::Wall, true);
 
-	// Puerta que se cierra de golpe tras la escena (empieza oculta)
-	DoorBlockerActor = SpawnGeometryRoot(TEXT("DreamBedroomDoor"));
-	AddMesh(DoorBlockerActor, CubeMesh, FVector(7800.f, 1250.f, Z + 200.f), FVector(4.f, 0.8f, 4.f), Attic::WoodDark, true);
-
-	// --- Luz: noche tenue + lamparitas cálidas -----------------------------------
+	// --- Luz: noche tenue + lamparitas cálidas a lo largo del desván -------------
 	AddSkyAndFog(G, 2.f, FLinearColor(0.6f, 0.65f, 1.f), FRotator(-55.f, 20.f, 0.f));
-	for (float X = 300.f; X < 4200.f; X += 1000.f)
+	for (float X = 300.f; X < R; X += 900.f)
 	{
-		AddPointLight(G, FVector(X, 0.f, 350.f), 6000.f, 1400.f, FLinearColor(1.f, 0.75f, 0.5f));
+		AddPointLight(G, FVector(X, 0.f, 320.f), 5000.f, 1100.f, FLinearColor(1.f, 0.75f, 0.5f));
 	}
-	AddPointLight(G, FVector(5200.f, 0.f, 380.f), 9000.f, 2000.f, FLinearColor(1.f, 0.7f, 0.5f));
-	AddPointLight(G, FVector(8300.f, 0.f, Z + 380.f), 9000.f, 2200.f, FLinearColor(0.6f, 0.5f, 1.f));
-	AddPointLight(G, FVector(7600.f, 1700.f, Z + 350.f), 5000.f, 1500.f, FLinearColor(1.f, 0.8f, 0.6f));
-	AddPointLight(G, FVector(9400.f, 1700.f, Z + 350.f), 5000.f, 1500.f, FLinearColor(1.f, 0.8f, 0.6f));
+	AddPointLight(G, FVector(R + 1000.f, 0.f, 380.f), 9000.f, 2000.f, FLinearColor(1.f, 0.7f, 0.5f));
+	AddPointLight(G, FVector(R + 4100.f, 0.f, Z + 380.f), 9000.f, 2200.f, FLinearColor(0.6f, 0.5f, 1.f));
+	AddPointLight(G, FVector(R + 3400.f, 1700.f, Z + 350.f), 5000.f, 1500.f, FLinearColor(1.f, 0.8f, 0.6f));
+	AddPointLight(G, FVector(R + 5200.f, 1700.f, Z + 350.f), 5000.f, 1500.f, FLinearColor(1.f, 0.8f, 0.6f));
 }
 
 ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, float Yaw)
@@ -167,6 +186,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 {
 	UWorld* World = GetWorld();
 	const float Z = Attic::BedroomZ;
+	const float R = Attic::BullyRoomX;
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
@@ -177,7 +197,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 
 	// El bate y el primer pijama
 	{
-		const FTransform T(FVector(900.f, 300.f, 0.f));
+		const FTransform T(FVector(900.f, 150.f, 0.f));
 		if (ADreamItemPickup* BatPickup = World->SpawnActorDeferred<ADreamItemPickup>(ADreamItemPickup::StaticClass(), T))
 		{
 			BatPickup->Weapon = TestWeapons[0]; // Bate
@@ -185,7 +205,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		}
 	}
 	{
-		const FTransform T(FVector(1500.f, -300.f, 0.f));
+		const FTransform T(FVector(1650.f, -150.f, 0.f));
 		if (ADreamItemPickup* PajamaPickup = World->SpawnActorDeferred<ADreamItemPickup>(ADreamItemPickup::StaticClass(), T))
 		{
 			PajamaPickup->Pajama = GetStarterPajama();
@@ -193,35 +213,36 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		}
 	}
 
-	// El gato misterioso guía el tutorial
-	SpawnCatLine(FVector(550.f, 0.f, 200.f), LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Move with {Move} and look around with {Look}."));
-	SpawnCatLine(FVector(850.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), FVector(100.f, 600.f, 250.f));
-	SpawnCatLine(FVector(1400.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), FVector(100.f, 600.f, 250.f));
-	SpawnCatLine(FVector(1850.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to dodge. Mind your stamina."));
-	SpawnCatLine(FVector(3000.f, 0.f, 200.f), LOCTEXT("Cat6", "Careful: you have nothing to heal yourself with yet. Dodge with {Dodge} and don't get greedy."));
-	SpawnCatLine(FVector(4350.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Lock on with {LockOn}, break his poise (the golden bar) and push him into the hole. You don't need to empty his health."), FVector(150.f, 1100.f, 250.f));
+	// El gato misterioso guía el tutorial, una lección por tramo del pasillo
+	const FVector CorridorExtent(150.f, Attic::CorridorHalfWidth, 250.f);
+	SpawnCatLine(FVector(500.f, 0.f, 200.f), LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Move with {Move} and look around with {Look}."), CorridorExtent);
+	SpawnCatLine(FVector(750.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), CorridorExtent);
+	SpawnCatLine(FVector(1500.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), CorridorExtent);
+	SpawnCatLine(FVector(2300.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to dodge. Mind your stamina."), CorridorExtent);
+	SpawnCatLine(FVector(3900.f, 0.f, 200.f), LOCTEXT("Cat6", "Careful: you have nothing to heal yourself with yet. Dodge with {Dodge} and don't get greedy."), CorridorExtent);
+	SpawnCatLine(FVector(R - 150.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Lock on with {LockOn}, break his poise (the golden bar) and push him into the hole. You don't need to empty his health."), CorridorExtent);
 
-	// Foox
-	SpawnFoox(FVector(2050.f, 250.f, 100.f), 180.f);
-	SpawnFoox(FVector(2300.f, -250.f, 100.f), 180.f);
-	SpawnFoox(FVector(3500.f, 300.f, 100.f), 180.f);
-	SpawnFoox(FVector(3750.f, -200.f, 100.f), 180.f);
-	SpawnFoox(FVector(3950.f, 150.f, 100.f), 180.f);
+	// Foox: dos tandas, la segunda de tres
+	SpawnFoox(FVector(2700.f, 100.f, 100.f), 180.f);
+	SpawnFoox(FVector(3100.f, -100.f, 100.f), 180.f);
+	SpawnFoox(FVector(4700.f, 120.f, 100.f), 180.f);
+	SpawnFoox(FVector(5050.f, -120.f, 100.f), 180.f);
+	SpawnFoox(FVector(5400.f, 0.f, 100.f), 180.f);
 
 	// El Matón, junto al agujero
-	SpawnHole(FVector(5300.f, 0.f, -100.f), FVector2D(300.f, 300.f), -140.f);
-	SpawnBully(FVector(5300.f, 700.f, 180.f), -90.f);
+	SpawnHole(FVector(R + 1100.f, 0.f, -100.f), FVector2D(300.f, 300.f), -140.f);
+	SpawnBully(FVector(R + 1100.f, 700.f, 180.f), -90.f);
 
 	// Red de seguridad bajo todo el nivel
-	SpawnHole(FVector(5000.f, 0.f, -1800.f), FVector2D(9000.f, 9000.f), -400.f);
+	SpawnHole(FVector(6500.f, 0.f, -1800.f), FVector2D(10000.f, 10000.f), -400.f);
 
 	// Escena del jefe de la cama al llegar a la habitación
 	{
-		const FTransform T(FVector(7500.f, 0.f, Z + 200.f));
+		const FTransform T(FVector(R + 3300.f, 0.f, Z + 200.f));
 		if (ADreamBedBossIntro* Intro = World->SpawnActorDeferred<ADreamBedBossIntro>(ADreamBedBossIntro::StaticClass(), T))
 		{
-			Intro->ThrowTarget = FVector(7800.f, 1600.f, Z + 100.f);
-			Intro->LandingLookAt = FVector(7800.f, 2050.f, Z + 50.f);
+			Intro->ThrowTarget = FVector(R + 3600.f, 1600.f, Z + 100.f);
+			Intro->LandingLookAt = FVector(R + 3600.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
 			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Sit by it with {Interact}: you can rest to recover, or call me to grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
 			Intro->FinishSpawning(T);
@@ -229,11 +250,11 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	}
 
 	// Primera lucecita de enchufe: justo delante de donde Kroker cae en el pasillo, para que no tenga pérdida.
-	if (ADreamNightLight* HallLight = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(7800.f, 2050.f, Z), FRotator(0.f, -90.f, 0.f), Params))
+	if (ADreamNightLight* HallLight = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(R + 3600.f, 2050.f, Z), FRotator(0.f, -90.f, 0.f), Params))
 	{
 		HallLight->LightName = LOCTEXT("HallLight", "Hallway");
 	}
-	SpawnFoox(FVector(9800.f, 1700.f, Z + 100.f), 180.f);
+	SpawnFoox(FVector(R + 5600.f, 1700.f, Z + 100.f), 180.f);
 }
 
 #undef LOCTEXT_NAMESPACE

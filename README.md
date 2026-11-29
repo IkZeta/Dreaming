@@ -21,7 +21,7 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
 | Gotas para los ojos (el "estus") | `ADreamPlayerCharacter::TryUseEyeDrops` | Las regala el gato tras la primera subida de nivel. 3 cargas que se rellenan al descansar |
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel del gato a lo Dark Souls (reparto pendiente, previsualización y confirmar), navegable con mando |
-| Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play |
+| Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play (desván en forma de pasillo largo y lineal). En un mapa con geometría propia, desmarca `bBuildProceduralGeometry` |
 | Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |
 | Arena de pruebas | `ADreamTestArenaGameMode` | Todo a la vez, también por código |
 | Enemigos | `ADreamEnemyCharacter` | IA simple, recompensa (también si caen por un agujero), reaparecen al descansar. Variante acorazada que solo muere en un agujero |

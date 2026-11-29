@@ -19,6 +19,14 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 
 ### Tutorial en el desván (guiado por el gato misterioso, como en Dreamed)
 
+El desván es un **pasillo largo y estrecho** (unos 72 m de largo por 6 m de ancho, con vigas en el techo y trastos
+alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y lleva al siguiente. Al final se abre
+la sala del Matón (20 x 24 m, con el agujero en el centro) y, tras ella, las escaleras a la habitación.
+
+Disposición (X a lo largo del pasillo, en cm): despertar 200, bate 900, pijama 1650, primera tanda de Foox 2700-3100,
+segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), escaleras 9250-10150, habitación del jefe
+10200-12400 (4 m más abajo) y pasillo de la casa al norte, con la primera lucecita en X 10800.
+
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
 2. Recoge el **bate** y el **pijama de rayas**.
 3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
