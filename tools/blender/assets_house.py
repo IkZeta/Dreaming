@@ -1,0 +1,559 @@
+"""Escenario: el desván (donde empieza el juego) y la habitación de Kroker (el jefe de la Cama).
+
+Piezas modulares de 4 m para encajar con la rejilla de Unreal (400 uu). Pivote en el suelo.
+Los colores son los de la habitación de Dreamed: suelo de tablas moradas, pared azul petróleo
+con papel de rayas, muebles lila y detalles dorados.
+"""
+
+import math
+
+from mathutils import Vector
+
+import dreaming_kit as K
+from dreaming_kit import Asset, material as M
+from assets_world import hole_radius
+
+
+def _floor_mats():
+    return [M("M_Floor_A", "floor_a", roughness=0.8), M("M_Floor_B", "floor_b", roughness=0.8),
+            M("M_Floor_C", "floor_c", roughness=0.8)]
+
+
+# --------------------------------------------------------------------------------------------
+# Suelo, paredes, tejado
+# --------------------------------------------------------------------------------------------
+
+def floor_tile(collection=None, with_hole=False, seed=3):
+    """Suelo de tablas de 4 x 4 m (tablas de 20 cm a lo largo de X). Con with_hole deja el hueco
+    de SM_DreamHole en el centro (los bordes de las tablas quedan rotos)."""
+    name = "SM_Floor_4m_Hole" if with_hole else "SM_Floor_4m"
+    A = Asset(name, collection)
+    cols = _floor_mats()
+    gap = M("M_Floor_Gap", "floor_gap", roughness=1.0)
+    nail = M("M_Floor_Nail", "#8a84b0", roughness=0.4, metallic=0.6)
+    r = K.rng(seed)
+    w = 0.2
+    A.box(gap, (4.0, 4.0, 0.04), (0, 0, -0.07), smooth=None, outline=False) if not with_hole else None
+    for k in range(20):
+        y = -2.0 + w / 2 + k * w
+        x = -2.0
+        while x < 2.0 - 1e-6:
+            L = min(r.choice((0.8, 1.2, 1.6, 2.0)), 2.0 - x)
+            if with_hole:
+                # trozos cortos cerca del agujero para que el borde quede roto
+                seg = 0.25
+                xx = x
+                while xx < x + L - 1e-6:
+                    sl = min(seg, x + L - xx)
+                    cx = xx + sl / 2
+                    if math.hypot(cx, y) > hole_radius(math.atan2(y, cx)) - 0.05:
+                        A.box(cols[k % 3], (sl - 0.004, w - 0.012, 0.05), (cx, y, -0.025), smooth=None, outline=False)
+                    xx += sl
+            else:
+                A.box(cols[(k + int(x * 2)) % 3], (L - 0.012, w - 0.012, 0.05), (x + L / 2, y, -0.025), bevel=0.004,
+                      segments=1, smooth=None, outline=False)
+                if r.random() < 0.5:
+                    A.sphere(nail, 0.008, (x + 0.06, y, 0.0), segs=6, rings=3, outline=False)
+            x += L
+    return A.build()
+
+
+def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door=False):
+    """Pared de 4 m de ancho con papel de rayas, zócalo y moldura. La cara buena mira a -Y y la
+    pared ocupa de Y = 0 a Y = 0,2. window: hueco para SM_Window. door: hueco para SM_Door."""
+    A = Asset(name, collection)
+    paper = M("M_Wall_Paper", "wall", roughness=0.85)
+    stripe = M("M_Wall_Stripe", "wall_stripe", roughness=0.85)
+    trim = M("M_Wall_Trim", "trim", roughness=0.7)
+    T = 0.2
+    holes = []
+    if window:
+        holes.append((-0.8, 0.8, 1.0, 2.3))
+    if door:
+        holes.append((-0.55, 0.55, 0.0, 2.2))
+
+    def solid(x0, x1, z0, z1):
+        if x1 - x0 > 1e-4 and z1 - z0 > 1e-4:
+            A.box(paper, (x1 - x0, T, z1 - z0), ((x0 + x1) / 2, T / 2, (z0 + z1) / 2), smooth=None, outline=False)
+    if holes:
+        hx0, hx1, hz0, hz1 = holes[0]
+        solid(-2, hx0, 0, height)
+        solid(hx1, 2, 0, height)
+        solid(hx0, hx1, 0, hz0)
+        solid(hx0, hx1, hz1, height)
+    else:
+        solid(-2, 2, 0, height)
+    # rayas del papel (tiras finas en relieve)
+    for i in range(16):
+        x = -2 + 0.125 + i * 0.25
+        segs = [(0.14, height - 0.12)]
+        for (hx0, hx1, hz0, hz1) in holes:
+            if hx0 - 0.04 < x < hx1 + 0.04:
+                segs = [(0.14, hz0), (hz1, height - 0.12)]
+        for (z0, z1) in segs:
+            if z1 - z0 > 0.05:
+                A.box(stripe, (0.07, 0.01, z1 - z0), (x, -0.004, (z0 + z1) / 2), smooth=None, outline=False)
+    # zócalo y moldura
+    def run(z, h, d):
+        xs = [(-2, 2)]
+        for (hx0, hx1, hz0, hz1) in holes:
+            if hz0 <= z <= hz1:
+                xs = [(-2, hx0), (hx1, 2)]
+        for (x0, x1) in xs:
+            A.box(trim, (x1 - x0, d, h), ((x0 + x1) / 2, -d / 2 + 0.01, z + h / 2), bevel=0.01, smooth=None, outline=False)
+    run(0.0, 0.16, 0.05)
+    run(height - 0.12, 0.12, 0.06)
+    return A.build()
+
+
+def attic_roof(collection=None):
+    """Faldón del tejado del desván: 4 m de ancho, inclinado 45 grados, con tablas y vigas.
+    Pivote en el borde de abajo (encima de una pared de 1,4 m); sube hacia +Y."""
+    A = Asset("SM_Attic_Roof_4m", collection)
+    a = M("M_Roof_A", "roof_a", roughness=0.85)
+    b = M("M_Roof_B", "roof_b", roughness=0.85)
+    beam = M("M_Beam", "beam", roughness=0.8)
+    L = 3.0
+    ang = 45
+    d = Vector((0, math.cos(math.radians(ang)), math.sin(math.radians(ang))))
+    for k in range(int(L / 0.25)):
+        c = d * (0.125 + k * 0.25)
+        A.box(a if k % 2 else b, (4.0, 0.24, 0.05), (0, c.y + 0.03, c.z + 0.03), rot=(ang, 0, 0), smooth=None, outline=False)
+    for i in range(5):
+        x = -2 + i * 1.0
+        mid = d * (L / 2)
+        A.box(beam, (0.16, L + 0.1, 0.2), (x, mid.y - 0.06, mid.z - 0.06), rot=(ang, 0, 0), bevel=0.01, smooth=None,
+              outline=False)
+    return A.build()
+
+
+def beam(collection=None):
+    """Viga de madera de 4 m (a lo largo de X) con dos cuñas en los extremos."""
+    A = Asset("SM_Beam_4m", collection)
+    bm = M("M_Beam", "beam", roughness=0.8)
+    bl = M("M_BeamLight", "beam_light", roughness=0.8)
+    A.box(bm, (4.0, 0.24, 0.26), (0, 0, 0.13), bevel=0.015, smooth=None)
+    A.box(bl, (3.9, 0.02, 0.04), (0, -0.12, 0.2), smooth=None, outline=False)
+    for sx in (1, -1):
+        A.box(bm, (0.3, 0.2, 0.2), (sx * 1.85, 0, -0.08), rot=(0, sx * 45, 0), bevel=0.01, smooth=None)
+    return A.build()
+
+
+def round_window(collection=None):
+    """Ventana redonda del desván con cruceta y cristal que deja pasar la luz de la luna.
+    Pivote en el centro; el cristal mira a -Y."""
+    A = Asset("SM_Attic_Window_Round", collection)
+    frame = M("M_Window_Frame", "#e8e4f4", roughness=0.5)
+    glass = M("M_Window_MoonGlass", "#8fa0ff", emission=1.5, roughness=0.1)
+    A.torus(frame, 0.6, 0.07, 40, 8, rot=(90, 0, 0), outline=True)
+    A.cyl(glass, 0.6, depth=0.02, segs=40, rot=(90, 0, 0), loc=(0, 0.01, 0), outline=False)
+    A.box(frame, (1.2, 0.08, 0.06), (0, -0.01, 0), outline=False)
+    A.box(frame, (0.06, 0.08, 1.2), (0, -0.01, 0), outline=False)
+    A.box(frame, (1.0, 0.18, 0.08), (0, -0.06, -0.66), bevel=0.02, outline=False)
+    return A.build()
+
+
+def window_curtains(collection=None):
+    """Ventana de la habitación (1,6 x 1,3 m) con cuatro cristales, alféizar y cortinas lilas.
+    Encaja en el hueco de SM_Wall_4m_Window. Pivote abajo en el centro del hueco."""
+    A = Asset("SM_Window_Curtains", collection)
+    frame = M("M_Window_Frame", "#e8e4f4", roughness=0.5)
+    glass = M("M_Window_NightGlass", "#3a3f9a", emission=1.0, roughness=0.1)
+    curtain = M("M_Curtain", "#9a86d6", roughness=0.95)
+    curtain_d = M("M_CurtainShade", "#7a66b6", roughness=0.95)
+    rod = M("M_CurtainRod", "brass", roughness=0.3, metallic=0.8)
+    W, H = 1.6, 1.3
+    A.box(glass, (W, 0.02, H), (0, 0.1, H / 2), smooth=None, outline=False)
+    for x in (-W / 2, 0, W / 2):
+        A.box(frame, (0.08, 0.12, H + 0.08), (x, 0.08, H / 2), smooth=None)
+    for z in (0, H / 2, H):
+        A.box(frame, (W + 0.08, 0.12, 0.08), (0, 0.08, z), smooth=None)
+    A.box(frame, (W + 0.3, 0.25, 0.06), (0, -0.04, -0.04), bevel=0.02)
+    A.cyl(rod, 0.025, depth=W + 1.2, segs=10, loc=(-(W + 1.2) / 2, -0.12, H + 0.25), rot=(0, 90, 0))
+    for sx in (1, -1):
+        # cortina con pliegues (cilindros aplastados) recogida a un lado
+        for k in range(4):
+            x = sx * (W / 2 + 0.05 + k * 0.1)
+            A.cyl(curtain if k % 2 else curtain_d, 0.07, 0.05, H + 0.6, 10, loc=(x, -0.12, -0.3), scale=(1, 0.7, 1),
+                  outline=k == 3)
+        A.torus(rod, 0.2, 0.02, 16, 5, loc=(sx * (W / 2 + 0.2), -0.12, 0.45), rot=(90, 0, 0), scale=(1, 1, 0.5))
+    return A.build()
+
+
+def door(collection=None):
+    """Puerta de la habitación (sale al pasillo): blanca con cuarterones, pomo dorado y un cartel
+    de "KROKER". Encaja en el hueco de SM_Wall_4m_Door. Pivote abajo en la bisagra (X = -0,55)."""
+    A = Asset("SM_Door", collection)
+    wood = M("M_Door", "#dcd6ee", roughness=0.6)
+    wood_d = M("M_DoorPanel", "#bfb6dc", roughness=0.6)
+    brass = M("M_Door_Knob", "brass", roughness=0.3, metallic=0.85)
+    sign = M("M_Door_Sign", "#f2c94c", roughness=0.7)
+    ink = M("M_Door_SignInk", "#2b3d8f")
+    A.box(wood, (1.1, 0.06, 2.2), (0.55, 0.1, 1.1), bevel=0.01, smooth=None)
+    for z in (0.55, 1.55):
+        A.box(wood_d, (0.8, 0.02, 0.7), (0.55, 0.065, z), bevel=0.02, outline=False)
+    A.sphere(brass, 0.045, (0.95, 0.02, 1.0), segs=10, rings=6)
+    A.box(sign, (0.4, 0.02, 0.15), (0.55, 0.055, 1.82), rot=(0, 4, 0), bevel=0.01, outline=False)
+    A.prism(ink, K.star_points(0.04, 0.5), 0.01, loc=(0.42, 0.045, 1.83), rot=(90, 0, 0))
+    A.prism(ink, K.star_points(0.04, 0.5), 0.01, loc=(0.68, 0.045, 1.81), rot=(90, 0, 0))
+    return A.build()
+
+
+def attic_stairs(collection=None):
+    """Escalera de mano plegable del desván que baja por la trampilla a la habitación.
+    Pivote en el borde de la trampilla; baja hacia -Z y +Y. La trampilla mide 1 x 1,6 m."""
+    A = Asset("SM_Attic_Stairs", collection)
+    wood = M("M_Stairs_Wood", "wood", roughness=0.6)
+    wood_d = M("M_Stairs_WoodDark", "wood_dark", roughness=0.6)
+    void = M("M_Stairs_Opening", "#1a1236")
+    glow = M("M_Stairs_RoomGlow", "#8fa0ff", emission=0.8)
+    # marco de la trampilla
+    for sx in (1, -1):
+        A.box(wood_d, (0.1, 1.8, 0.1), (sx * 0.55, 0.8, -0.05), smooth=None)
+    for y in (-0.05, 1.65):
+        A.box(wood_d, (1.2, 0.1, 0.1), (0, y, -0.05), smooth=None)
+    A.box(glow, (1.0, 1.6, 0.01), (0, 0.8, -2.9), smooth=None, outline=False)
+    # largueros y peldaños
+    ang = 62
+    L = 3.2
+    d = Vector((0, math.cos(math.radians(ang)), -math.sin(math.radians(ang))))
+    for sx in (1, -1):
+        A.limb(wood, Vector((sx * 0.4, 0.15, 0.0)), Vector((sx * 0.4, 0.15, 0)) + d * L, 0.04, segs=6, smooth=None)
+    for k in range(11):
+        c = Vector((0, 0.15, 0)) + d * (0.2 + k * 0.28)
+        A.box(wood, (0.8, 0.14, 0.04), c, rot=(0, 0, 0), smooth=None)
+    return A.build()
+
+
+# --------------------------------------------------------------------------------------------
+# Atrezo del desván
+# --------------------------------------------------------------------------------------------
+
+def box_closed(collection=None):
+    """Caja de cartón cerrada con cinta (60 cm)."""
+    A = Asset("SM_Box_Closed", collection)
+    c = M("M_Cardboard", "cardboard", roughness=0.9)
+    cd = M("M_CardboardDark", "cardboard_dark", roughness=0.9)
+    t = M("M_Tape", "tape", roughness=0.5)
+    ink = M("M_BoxScribble", "#3b3a6a")
+    A.box(c, (0.6, 0.6, 0.55), (0, 0, 0.275), bevel=0.015, smooth=None)
+    A.box(cd, (0.6, 0.02, 0.55), (0, 0.0, 0.275), outline=False, smooth=None)
+    A.box(t, (0.1, 0.62, 0.005), (0, 0, 0.552), outline=False, smooth=None)
+    for sy in (1, -1):
+        A.box(t, (0.1, 0.005, 0.12), (0, sy * 0.302, 0.5), outline=False, smooth=None)
+    A.prism(ink, K.star_points(0.06, 0.5), 0.004, loc=(0.15, -0.301, 0.3), rot=(90, 0, 0))
+    A.box(ink, (0.18, 0.004, 0.02), (-0.12, -0.302, 0.36), outline=False, smooth=None)
+    A.box(ink, (0.12, 0.004, 0.02), (-0.14, -0.302, 0.31), outline=False, smooth=None)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def box_open(collection=None):
+    """Caja de cartón abierta con las solapas fuera y papeles dentro (70 x 50 cm)."""
+    A = Asset("SM_Box_Open", collection)
+    c = M("M_Cardboard", "cardboard", roughness=0.9)
+    cd = M("M_CardboardDark", "cardboard_dark", roughness=0.9)
+    inside = M("M_BoxInside", "#5a4434", roughness=1.0)
+    paper = M("M_Paper", "paper", roughness=0.9)
+    W, D, H = 0.7, 0.5, 0.45
+    for sx in (1, -1):
+        A.box(c, (0.02, D, H), (sx * W / 2, 0, H / 2), smooth=None)
+        A.box(cd, (0.02, D, 0.26), (sx * (W / 2 + 0.11), 0, H + 0.08), rot=(0, sx * 55, 0), smooth=None)
+    for sy in (1, -1):
+        A.box(cd, (W, 0.02, H), (0, sy * D / 2, H / 2), smooth=None)
+        A.box(c, (W, 0.02, 0.2), (0, sy * (D / 2 + 0.08), H + 0.06), rot=(sy * -60, 0, 0), smooth=None)
+    A.box(inside, (W - 0.02, D - 0.02, 0.02), (0, 0, 0.3), smooth=None, outline=False)
+    r = K.rng(4)
+    for i in range(5):
+        A.box(paper, (0.21, 0.004, 0.29), (r.uniform(-0.2, 0.2), r.uniform(-0.12, 0.12), 0.4),
+              rot=(r.uniform(-30, 30), r.uniform(-20, 20), r.uniform(0, 180)), smooth=None, outline=False)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def trunk(collection=None):
+    """Baúl lila con tapa curva, bandas de metal y un cierre de estrella dorada (1 m)."""
+    A = Asset("SM_Trunk", collection)
+    b = M("M_Trunk", "lilac", roughness=0.7)
+    l = M("M_TrunkLid", "lilac_light", roughness=0.7)
+    met = M("M_TrunkBands", "metal", roughness=0.4, metallic=0.7)
+    gold = M("M_TrunkStar", "star_gold", roughness=0.3, metallic=0.6, emission=0.3)
+    A.box(b, (1.0, 0.55, 0.45), (0, 0, 0.225), bevel=0.02, smooth=None)
+    A.cyl(l, 0.275, depth=1.0, segs=20, loc=(-0.5, 0, 0.45), rot=(0, 90, 0), scale=(0.6, 1, 1), smooth=50)
+    for x in (-0.38, 0.38):
+        A.box(met, (0.06, 0.57, 0.46), (x, 0, 0.23), smooth=None, outline=False)
+        A.torus(met, 0.275, 0.022, 20, 4, loc=(x, 0, 0.45), rot=(0, 90, 0), scale=(1, 1, 0.6), arc=0.5, outline=False)
+    A.prism(gold, K.star_points(0.07, 0.5), 0.02, loc=(0, -0.28, 0.42), rot=(90, 0, 0))
+    A.add_outline("outline", 0.01)
+    return A.build()
+
+
+def rocking_horse(collection=None):
+    """Caballito de balancín blanco con crin rosa, silla azul y balancines de madera."""
+    A = Asset("SM_RockingHorse", collection)
+    body = M("M_Horse_Body", "cream", roughness=0.5)
+    mane = M("M_Horse_Mane", "#ff9ab0", roughness=0.8)
+    saddle = M("M_Horse_Saddle", "#5b9ad6", roughness=0.6)
+    wood = M("M_Horse_Rockers", "wood", roughness=0.6)
+    eye = M("M_Horse_Eye", "eye")
+    A.sphere(body, 0.22, (0, 0, 0.62), scale=(0.75, 1.45, 0.75), segs=16, rings=10)
+    A.limb(body, (0, -0.28, 0.7), (0, -0.4, 0.92), 0.09, 0.08, 12)
+    A.sphere(body, 0.12, (0, -0.47, 0.95), scale=(0.8, 1.4, 0.85), segs=14, rings=8)
+    for sx in (1, -1):
+        A.cyl(body, 0.035, 0.003, 0.1, 6, loc=(sx * 0.05, -0.42, 1.04), rot=(-10, sx * 15, 0))
+        A.sphere(eye, 0.015, (sx * 0.08, -0.52, 0.98), segs=8, rings=5, outline=False)
+        for sy in (1, -1):
+            A.limb(body, (sx * 0.1, sy * 0.2, 0.52), (sx * 0.14, sy * 0.3, 0.17), 0.04, 0.035, 8)
+    for i in range(6):
+        A.sphere(mane, 0.05, (0, -0.42 + i * 0.07, 1.02 - i * 0.07), segs=10, rings=6)
+    A.tube(mane, [(0, 0.3, 0.68), (0, 0.42, 0.6), (0, 0.46, 0.42)], radii=[0.05, 0.045, 0.02], segs=8)
+    A.box(saddle, (0.36, 0.26, 0.05), (0, 0.02, 0.8), bevel=0.02)
+    pts = []
+    for sx in (1, -1):
+        pts = [(sx * 0.15, -0.65 + i * 0.1, 0.1 + 0.6 * ((i - 6.5) / 6.5) ** 2 * 0.25) for i in range(14)]
+        A.tube(wood, pts, radius=0.035, segs=8, outline=True)
+    for y in (-0.3, 0.3):
+        A.limb(wood, (-0.15, y, 0.13), (0.15, y, 0.13), 0.025, segs=8)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def clothes_rack(collection=None):
+    """Perchero de latón con el pijama de El Bateador colgado: aquí lo consigue Kroker."""
+    A = Asset("SM_ClothesRack_Pajama", collection)
+    brass = M("M_Rack_Brass", "brass", roughness=0.3, metallic=0.85)
+    brass_d = M("M_Rack_BrassDark", "brass_dark", roughness=0.35, metallic=0.85)
+    base = M("M_PJ_Bateador_Base", "pj_bat_base")
+    stripe = M("M_PJ_Bateador_Stripe", "pj_bat_stripe")
+    hang = M("M_Hanger", "wood_light", roughness=0.5)
+    H = 1.7
+    for sx in (1, -1):
+        A.cyl(brass, 0.025, depth=H, segs=10, loc=(sx * 0.6, 0, 0))
+        A.limb(brass_d, (sx * 0.6, -0.25, 0.02), (sx * 0.6, 0.25, 0.02), 0.03, segs=8)
+        for sy in (1, -1):
+            A.sphere(brass_d, 0.04, (sx * 0.6, sy * 0.25, 0.03), segs=8, rings=5, outline=False)
+        A.sphere(brass, 0.04, (sx * 0.6, 0, H), segs=10, rings=6)
+    A.limb(brass, (-0.6, 0, H - 0.06), (0.6, 0, H - 0.06), 0.022, segs=10)
+    # dos perchas: chaqueta y pantalón del pijama
+    for k, x in enumerate((-0.2, 0.25)):
+        A.torus(hang, 0.03, 0.006, 10, 4, loc=(x, 0, H - 0.03), rot=(90, 0, 0), arc=0.6)
+        A.raw(hang, [(x - 0.2, 0, H - 0.2), (x + 0.2, 0, H - 0.2), (x, 0, H - 0.08)], [(0, 1, 2)], outline=False)
+        A.limb(hang, (x - 0.2, 0, H - 0.2), (x + 0.2, 0, H - 0.2), 0.01, segs=6, outline=False)
+        A.limb(hang, (x - 0.2, 0, H - 0.2), (x, 0, H - 0.08), 0.01, segs=6, outline=False)
+        A.limb(hang, (x + 0.2, 0, H - 0.2), (x, 0, H - 0.08), 0.01, segs=6, outline=False)
+        if k == 0:
+            # chaqueta: cuerpo aplastado con rayas y mangas caídas
+            prof = [(0.0, H - 0.75), (0.21, H - 0.75), (0.22, H - 0.5), (0.2, H - 0.25), (0.12, H - 0.19), (0.0, H - 0.19)]
+            A.lathe(base, prof, 18, loc=(x, 0, 0), scale=(1, 0.3, 1), stripes=(stripe, 3, 1))
+            for sx in (1, -1):
+                A.limb(base, (x + sx * 0.19, 0, H - 0.26), (x + sx * 0.27, 0, H - 0.7), 0.055, 0.05, 18,
+                       stripes=(stripe, 3, 1))
+                A.limb(stripe, (x + sx * 0.27, 0, H - 0.69), (x + sx * 0.28, 0, H - 0.74), 0.052, segs=12, outline=False)
+            A.box(stripe, (0.03, 0.07, 0.5), (x, -0.04, H - 0.48), outline=False)
+        else:
+            # pantalón doblado sobre la percha
+            for sx in (1, -1):
+                A.limb(base, (x + sx * 0.08, 0, H - 0.2), (x + sx * 0.1, 0, H - 0.95), 0.08, 0.075, 18,
+                       stripes=(stripe, 3, 1))
+            A.box(base, (0.36, 0.06, 0.1), (x, 0, H - 0.22), bevel=0.02)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def rug(collection=None):
+    """Alfombra redonda de estrellas, como la de la habitación de Dreamed. Kroker se despierta encima.
+    2,6 m de diámetro."""
+    A = Asset("SM_Rug_Stars", collection)
+    base = M("M_Rug", "rug", roughness=1.0)
+    ring = M("M_RugRing", "rug_ring", roughness=1.0)
+    star = M("M_RugStar", "rug_star", roughness=1.0)
+    gold = M("M_RugMoon", "star_gold", roughness=1.0)
+    A.cyl(base, 1.3, depth=0.02, segs=48, smooth=None, outline=False)
+    A.torus(ring, 1.15, 0.018, 48, 4, loc=(0, 0, 0.02), scale=(1, 1, 0.4), outline=False)
+    A.torus(ring, 1.27, 0.03, 48, 4, loc=(0, 0, 0.015), scale=(1, 1, 0.4), outline=False)
+    r = K.rng(9)
+    for i in range(9):
+        a = r.random() * math.tau
+        d = r.uniform(0.2, 1.0)
+        A.prism(star, K.star_points(r.uniform(0.05, 0.09), 0.5), 0.006, loc=(d * math.cos(a), d * math.sin(a), 0.02),
+                rot=(0, 0, r.uniform(0, 70)))
+    A.prism(gold, K.crescent_points(0.18), 0.006, loc=(0.35, -0.3, 0.02), rot=(0, 0, 30))
+    return A.build()
+
+
+def abc_blocks(collection=None):
+    """Tres cubos de juguete (A, B, C) apilados, de colores pastel con la cara en relieve."""
+    A = Asset("SM_ABCBlocks", collection)
+    cols = [("#e98aa0", "#fbe3ea"), ("#7f9ce0", "#e3eafb"), ("#f2c94c", "#fdf3d2")]
+    pos = [((-0.11, 0, 0.1), 8), ((0.11, 0.02, 0.1), -6), ((0.0, 0.01, 0.3), 20)]
+    letters = {
+        0: [(-0.05, -0.06), (0.0, 0.06), (0.05, -0.06), (0.03, -0.06), (0.0, 0.02), (-0.03, -0.06)],  # A
+        1: [(-0.045, -0.06), (0.03, -0.06), (0.05, -0.03), (0.03, 0.0), (0.05, 0.03), (0.03, 0.06), (-0.045, 0.06)],  # B
+        2: [(0.05, 0.06), (-0.03, 0.06), (-0.05, 0.03), (-0.05, -0.03), (-0.03, -0.06), (0.05, -0.06), (0.05, -0.035),
+            (-0.02, -0.035), (-0.025, 0.035), (0.05, 0.035)],  # C
+    }
+    for i, ((loc, rz), (c, face)) in enumerate(zip(pos, cols)):
+        mc = M("M_Block_%d" % i, c, roughness=0.6)
+        mf = M("M_BlockFace_%d" % i, face, roughness=0.6)
+        A.box(mc, (0.2, 0.2, 0.2), loc, rot=(0, 0, rz), bevel=0.015)
+        m = K.mat4(loc, (0, 0, rz))
+        for k, (rot, off) in enumerate((((90, 0, 0), (0, -0.1, 0)), ((90, 0, 90), (0.1, 0, 0)))):
+            p = m @ Vector(off)
+            A.prism(mf if k == 0 else mc, letters[(i + k) % 3], 0.008, loc=tuple(p), rot=(rot[0], rot[1], rot[2] + rz),
+                    outline=False)
+    A.add_outline("outline", 0.006)
+    return A.build()
+
+
+def hanging_bulb(collection=None):
+    """Bombilla colgando de un cable (1,2 m). Pivote arriba, en el techo."""
+    A = Asset("SM_HangingBulb", collection)
+    cord = M("M_Cord", "#26223c")
+    sock = M("M_BulbSocket", "brass_dark", roughness=0.4, metallic=0.8)
+    glow = M("M_Bulb_Glow", "glow_warm", emission=12.0)
+    A.cyl(cord, 0.008, depth=1.1, segs=6, loc=(0, 0, -1.1), outline=False)
+    A.cyl(sock, 0.03, 0.025, 0.08, 10, loc=(0, 0, -1.18))
+    A.lathe(glow, [(0.0, -1.38), (0.04, -1.37), (0.07, -1.33), (0.075, -1.28), (0.05, -1.22), (0.025, -1.18), (0.0, -1.18)], 14,
+            outline=False)
+    return A.build()
+
+
+def garland(collection=None):
+    """Guirnalda de lucecitas de colores con estrellas de papel, 4 m (de X = 0 a X = 4)."""
+    A = Asset("SM_Garland_4m", collection)
+    cord = M("M_Cord", "#26223c")
+    cols = [M("M_Garland_%d" % i, c, emission=6.0) for i, c in enumerate(("#ffd36b", "#9fd8ff", "#ffa6c9", "#b8f5c8"))]
+    paper = M("M_PaperStar", "star_gold", roughness=0.8)
+    pts = [(x, 0, -0.45 * (1 - ((x - 2) / 2) ** 2)) for x in [i * 0.1 for i in range(41)]]
+    A.tube(cord, pts, radius=0.006, segs=5)
+    for i in range(1, 20):
+        x, _, z = pts[i * 2]
+        if i % 4 == 0:
+            A.prism(paper, K.star_points(0.06, 0.5), 0.004, loc=(x, -0.01, z - 0.08), rot=(90, 0, i * 9))
+        else:
+            A.sphere(cols[i % 4], 0.025, (x, 0, z - 0.04), scale=(1, 1, 1.3), segs=8, rings=5, outline=False)
+    return A.build()
+
+
+def book_stack(collection=None):
+    """Pila de cuentos viejos."""
+    A = Asset("SM_BookStack", collection)
+    cols = ["#e3a6c4", "#f6d993", "#8fb3e8", "#b6e0d6", "#c9b6f0"]
+    page = M("M_Paper", "paper", roughness=0.9)
+    z = 0.0
+    r = K.rng(2)
+    for i, c in enumerate(cols):
+        t = r.uniform(0.04, 0.07)
+        m = M("M_Book_%d" % i, c, roughness=0.7)
+        rz = r.uniform(-20, 20)
+        A.box(m, (0.32, 0.24, t), (0, 0, z + t / 2), rot=(0, 0, rz), bevel=0.005)
+        A.box(page, (0.3, 0.225, t - 0.012), (0.012, 0, z + t / 2), rot=(0, 0, rz), outline=False)
+        z += t
+    A.add_outline("outline", 0.005)
+    return A.build()
+
+
+def drawing(collection=None):
+    """Dibujo infantil pegado con celo (casita, sol y Kroker de monigote). Pivote detrás, en el
+    centro; mira a -Y. 40 x 30 cm."""
+    A = Asset("SM_KidDrawing", collection)
+    paper = M("M_Paper", "paper", roughness=0.9)
+    tape = M("M_Tape", "tape", roughness=0.5)
+    red = M("M_Crayon_Red", "#e2737e")
+    yel = M("M_Crayon_Yellow", "#f2c94c")
+    blue = M("M_Crayon_Blue", "#4a63c8")
+    dark = M("M_Crayon_Black", "#2a2440")
+    A.box(paper, (0.4, 0.006, 0.3), (0, -0.003, 0), rot=(0, 3, 0), smooth=None)
+    A.box(tape, (0.08, 0.004, 0.03), (0, -0.008, 0.15), rot=(0, -8, 0), outline=False)
+    A.prism(red, [(-0.14, -0.1), (-0.04, -0.1), (-0.04, -0.02), (-0.14, -0.02)], 0.002, loc=(0, -0.007, 0), rot=(90, 0, 0))
+    A.prism(red, [(-0.16, -0.02), (-0.02, -0.02), (-0.09, 0.05)], 0.002, loc=(0, -0.007, 0), rot=(90, 0, 0))
+    A.prism(yel, K.circle_points(0.04, 12), 0.002, loc=(0.12, -0.007, 0.08), rot=(90, 0, 0))
+    A.prism(blue, [(0.04, -0.1), (0.08, -0.1), (0.08, -0.02), (0.04, -0.02)], 0.002, loc=(0, -0.007, 0), rot=(90, 0, 0))
+    A.prism(dark, K.circle_points(0.022, 10), 0.002, loc=(0.06, -0.008, 0.005), rot=(90, 0, 0))
+    return A.build()
+
+
+# --------------------------------------------------------------------------------------------
+# Muebles de la habitación
+# --------------------------------------------------------------------------------------------
+
+def bookshelf(collection=None):
+    """Estantería de la habitación con tres baldas de cuentos de colores (1,2 x 1,8 m)."""
+    A = Asset("SM_Bookshelf", collection)
+    W1, W2, W3 = "#3a2f7a", "#5446a4", "#7564c8"
+    w1, w2, w3 = M("M_Shelf_Dark", W1), M("M_Shelf", W2), M("M_Shelf_Light", W3)
+    inside = M("M_Shelf_Inside", "#16123a")
+    books = [M("M_ShelfBook_%d" % i, c, roughness=0.7) for i, c in
+             enumerate(("#e3a6c4", "#f6d993", "#8fb3e8", "#b6e0d6", "#c9b6f0", "#f2a07a"))]
+    band = M("M_ShelfBookBand", "#fbfaff")
+    W, D, H = 1.2, 0.4, 1.8
+    A.box(inside, (W - 0.1, 0.02, H - 0.1), (0, D / 2 - 0.03, H / 2), smooth=None, outline=False)
+    for sx in (1, -1):
+        A.box(w2, (0.05, D, H), (sx * (W / 2 - 0.025), 0, H / 2), smooth=None)
+    A.box(w3, (W + 0.08, D + 0.06, 0.06), (0, 0, H + 0.03), bevel=0.01, smooth=None)
+    A.box(w1, (W, D, 0.08), (0, 0, 0.04), smooth=None)
+    r = K.rng(8)
+    for zb in (0.08, 0.66, 1.24):
+        A.box(w2, (W - 0.1, D - 0.02, 0.03), (0, 0, zb), smooth=None, outline=False)
+        x = -W / 2 + 0.07
+        while x < W / 2 - 0.12:
+            t = r.uniform(0.04, 0.08)
+            h = r.uniform(0.32, 0.48)
+            lean = r.choice((0, 0, 0, 12))
+            m = r.choice(books)
+            A.box(m, (t, 0.26, h), (x + t / 2, 0, zb + 0.015 + h / 2), rot=(0, lean, 0), bevel=0.004, smooth=None,
+                  outline=False)
+            A.box(band, (t + 0.002, 0.262, 0.02), (x + t / 2, 0, zb + 0.015 + h * 0.8), rot=(0, lean, 0), smooth=None,
+                  outline=False)
+            x += t + 0.005 + (0.03 if lean else 0)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def desk(collection=None):
+    """Escritorio lila con lámpara de luna, un cuaderno y lápices de colores, más su silla."""
+    A = Asset("SM_Desk", collection)
+    top = M("M_Desk", "#7c6bb8", roughness=0.6)
+    leg = M("M_DeskLegs", "#4a3c88", roughness=0.6)
+    lamp = M("M_DeskLamp", "#e8e4f4", roughness=0.4)
+    glow = M("M_DeskLamp_Glow", "moon", emission=6.0)
+    paper = M("M_Paper", "paper", roughness=0.9)
+    pens = [M("M_Pencil_%d" % i, c) for i, c in enumerate(("#e2737e", "#5fd6e8", "#f2c94c", "#8fd6a0"))]
+    A.box(top, (1.3, 0.65, 0.05), (0, 0, 0.75), bevel=0.01, smooth=None)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            A.box(leg, (0.05, 0.05, 0.73), (sx * 0.6, sy * 0.27, 0.365), smooth=None)
+    A.box(leg, (0.4, 0.6, 0.18), (0.42, 0, 0.64), bevel=0.01, smooth=None)
+    A.cyl(lamp, 0.09, 0.08, 0.03, 16, loc=(-0.48, 0.15, 0.775))
+    A.limb(lamp, (-0.48, 0.15, 0.8), (-0.42, 0.12, 1.15), 0.012, segs=6)
+    A.prism(glow, K.crescent_points(0.12), 0.05, loc=(-0.4, 0.1, 1.24), rot=(90, 0, 160))
+    A.box(paper, (0.3, 0.22, 0.012), (0.0, -0.05, 0.781), rot=(0, 0, 8), smooth=None)
+    for i, m in enumerate(pens):
+        A.limb(m, (0.2 + i * 0.03, -0.15, 0.785), (0.22 + i * 0.03, 0.0, 0.785), 0.007, segs=6, outline=False)
+    # silla
+    A.box(top, (0.42, 0.42, 0.05), (0, -0.55, 0.45), bevel=0.01, smooth=None)
+    A.box(top, (0.42, 0.04, 0.4), (0, -0.75, 0.68), bevel=0.01, smooth=None)
+    for sx in (1, -1):
+        for sy in (1, -1):
+            A.box(leg, (0.04, 0.04, 0.45), (sx * 0.18, -0.55 + sy * 0.18, 0.225), smooth=None)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def nightstand(collection=None):
+    """Mesilla con un cajón y un despertador redondo."""
+    A = Asset("SM_Nightstand", collection)
+    w = M("M_Nightstand", "#7c6bb8", roughness=0.6)
+    wd = M("M_NightstandDark", "#5a4a98", roughness=0.6)
+    knob = M("M_Bed_Knob", "#e8ecff", roughness=0.3)
+    clock = M("M_Clock", "#e2737e", roughness=0.4)
+    face = M("M_ClockFace", "#fbfaff", emission=0.5)
+    A.box(w, (0.5, 0.42, 0.55), (0, 0, 0.275), bevel=0.015, smooth=None)
+    A.box(wd, (0.42, 0.02, 0.18), (0, -0.21, 0.4), bevel=0.01, smooth=None, outline=False)
+    A.sphere(knob, 0.022, (0, -0.23, 0.4), segs=8, rings=5, outline=False)
+    A.cyl(clock, 0.08, depth=0.06, segs=18, loc=(0.08, 0.03, 0.64), rot=(90, 0, 0))
+    A.cyl(face, 0.065, depth=0.01, segs=18, loc=(0.08, -0.002, 0.64), rot=(90, 0, 0), outline=False)
+    for sx in (1, -1):
+        A.sphere(clock, 0.03, (0.08 + sx * 0.06, 0.0, 0.72), segs=8, rings=5)
+    A.add_outline("outline", 0.008)
+    return A.build()

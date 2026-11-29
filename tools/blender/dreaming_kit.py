@@ -1,0 +1,649 @@
+"""Kit común para generar las visuales de Dreaming con Blender (bpy).
+
+Todo se construye con código, como el arte de Dreamed: formas sencillas, colores planos sacados
+de la paleta de Dreamed y un contorno oscuro opcional (casco invertido) que recuerda al contorno
+del pixel art.
+
+Convenciones (las mismas para todos los assets):
+- Unidades en metros dentro de Blender (Unreal los recibe en centímetros al exportar).
+- Z arriba. Los personajes miran hacia -Y (vista frontal de Blender); su izquierda es +X.
+- El pivote de los personajes y de los objetos que se apoyan en el suelo está en el suelo (Z = 0).
+- Las armas tienen el pivote en la empuñadura y se extienden hacia +Z.
+
+Cada asset es UN objeto malla (más su esqueleto si es un personaje). Cada pieza lleva un material
+con nombre (M_...) y además su color se guarda como color de vértice "Col", así en Unreal se puede
+usar un único material que lea el color de vértice.
+"""
+
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector, Euler
+
+
+# --------------------------------------------------------------------------------------------
+# Paleta de Dreamed (tools/make_sprites.py y capturas del juego)
+# --------------------------------------------------------------------------------------------
+
+PALETTE = {
+    # Kroker
+    "skin": "#f1cfbb",
+    "skin_shade": "#d8aaa6",
+    "blush": "#f0a4ae",
+    "hair": "#16141f",
+    "hair_dark": "#0c0b14",
+    "hair_shine": "#3b4475",
+    "frame": "#2b2945",
+    "eye": "#1a1328",
+    "mouth": "#7a3a4a",
+    # Pijama de El Bateador
+    "pj_bat_base": "#33457f",
+    "pj_bat_stripe": "#ece6f4",
+    "pj_bat_slippers": "#c9536b",
+    # Noche / sueño
+    "night_deep": "#120e2a",
+    "night": "#1d1a4a",
+    "night_violet": "#3b2f7a",
+    "void": "#0b0714",
+    "void_edge": "#22183a",
+    "moon": "#f6ecc4",
+    "glow_warm": "#ffe3a0",
+    "star_gold": "#f6d993",
+    "star_cyan": "#c9ecff",
+    "star_pink": "#ffc6dc",
+    # Realidad fragmentada (los triangulitos del plano astral)
+    "shard_cyan": "#5fd6e8",
+    "shard_pink": "#e88aa8",
+    "shard_green": "#8fd6a0",
+    # Madera y desván
+    "floor_a": "#4b4378",
+    "floor_b": "#433b6c",
+    "floor_c": "#3c3462",
+    "floor_gap": "#231d3d",
+    "wall": "#2e4a63",
+    "wall_stripe": "#365671",
+    "trim": "#3a3158",
+    "roof_a": "#5a4a7e",
+    "roof_b": "#4f416f",
+    "beam": "#3b2f55",
+    "beam_light": "#4a3c68",
+    "wood": "#c99a68",
+    "wood_dark": "#8a5d3c",
+    "wood_light": "#f0cb9a",
+    "cardboard": "#b8916a",
+    "cardboard_dark": "#9a7552",
+    "tape": "#e8dcc0",
+    "lilac": "#b89bd6",
+    "lilac_light": "#d2bde8",
+    "metal": "#6e6a96",
+    "metal_light": "#c9cce0",
+    "brass": "#c8a050",
+    "brass_dark": "#8a6830",
+    "paper": "#fbf3dc",
+    "paper_shade": "#e6d8b4",
+    "cream": "#f4efe6",
+    "rug": "#55498c",
+    "rug_ring": "#7a6fae",
+    "rug_star": "#c9b8f0",
+    "outline": "#17142b",
+}
+
+
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def hex_rgb(h):
+    """'#rrggbb' -> (r, g, b) sRGB en 0..1."""
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
+def col(name_or_hex):
+    return PALETTE.get(name_or_hex, name_or_hex)
+
+
+# --------------------------------------------------------------------------------------------
+# Escena y materiales
+# --------------------------------------------------------------------------------------------
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+    return scene
+
+
+_MATS = {}
+
+
+def material(name, color, emission=0.0, roughness=0.75, metallic=0.0, alpha=1.0):
+    """Material Principled sencillo. Se reutiliza por nombre. 'emission' es la fuerza del brillo."""
+    if name in _MATS:
+        return _MATS[name]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    srgb = hex_rgb(col(color))
+    lin = tuple(srgb_to_linear(c) for c in srgb)
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*lin, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    if emission > 0:
+        bsdf.inputs["Emission Color"].default_value = (*lin, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = emission
+    if alpha < 1.0:
+        bsdf.inputs["Alpha"].default_value = alpha
+        try:
+            mat.surface_render_method = "BLENDED"
+        except AttributeError:
+            pass
+    mat.diffuse_color = (*lin, alpha)
+    mat["dream_srgb"] = list(srgb)  # para el color de vértice
+    _MATS[name] = mat
+    return mat
+
+
+def outline_material(name, color):
+    """Material del contorno. En Unreal basta un material opaco normal de UNA cara (el casco va
+    con las normales hacia dentro, asi que solo se ve el borde). En Blender se replica con
+    'backface culling' y, para Cycles, haciendo transparentes las caras traseras."""
+    if name in _MATS:
+        return _MATS[name]
+    mat = material(name, color, roughness=1.0)
+    mat.use_backface_culling = True
+    nt = mat.node_tree
+    out = nt.nodes.get("Material Output")
+    bsdf = nt.nodes.get("Principled BSDF")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = bsdf.inputs["Base Color"].default_value
+    em.inputs["Strength"].default_value = 1.0
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(lp.outputs["Is Camera Ray"], inv.inputs[1])
+    mx = nt.nodes.new("ShaderNodeMath")
+    mx.operation = "MAXIMUM"
+    nt.links.new(geo.outputs["Backfacing"], mx.inputs[0])
+    nt.links.new(inv.outputs[0], mx.inputs[1])
+    nt.links.new(mx.outputs[0], mix.inputs[0])
+    nt.links.new(em.outputs[0], mix.inputs[1])
+    nt.links.new(tr.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return mat
+
+
+def clear_material_cache():
+    _MATS.clear()
+
+
+# --------------------------------------------------------------------------------------------
+# Transformaciones
+# --------------------------------------------------------------------------------------------
+
+def mat4(loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+    """Matriz a partir de posición, rotación en grados (XYZ) y escala."""
+    if isinstance(scale, (int, float)):
+        scale = (scale, scale, scale)
+    r = Euler(tuple(math.radians(a) for a in rot), "XYZ").to_matrix().to_4x4()
+    s = Matrix.Diagonal((*scale, 1.0))
+    return Matrix.Translation(loc) @ r @ s
+
+
+def look_matrix(start, end):
+    """Matriz que lleva el eje Z (0..1) al segmento start->end (para cilindros entre dos puntos)."""
+    start, end = Vector(start), Vector(end)
+    d = end - start
+    length = d.length
+    quat = Vector((0, 0, 1)).rotation_difference(d.normalized())
+    return Matrix.Translation(start) @ quat.to_matrix().to_4x4() @ Matrix.Diagonal((1, 1, length, 1))
+
+
+# --------------------------------------------------------------------------------------------
+# Constructor de assets
+# --------------------------------------------------------------------------------------------
+
+class Asset:
+    """Junta piezas en una sola malla con materiales, pesos por hueso y color de vértice."""
+
+    def __init__(self, name, collection=None):
+        self.name = name
+        self.bm = bmesh.new()
+        self.deform = self.bm.verts.layers.deform.verify()
+        self.materials = []
+        self.bones = []
+        self.outline_parts = []  # (primer vértice, último) de las piezas con contorno
+        self.collection = collection
+
+    # -- utilidades internas --------------------------------------------------------------
+    def _mat_index(self, mat):
+        if mat not in self.materials:
+            self.materials.append(mat)
+        return self.materials.index(mat)
+
+    def _bone_index(self, bone):
+        if bone not in self.bones:
+            self.bones.append(bone)
+        return self.bones.index(bone)
+
+    def add_bmesh(self, tmp, mat, matrix=None, bone=None, smooth=40, stripes=None, outline=True):
+        """Añade un bmesh temporal a la malla del asset.
+
+        smooth: None = caras planas; un número = suave con aristas duras por encima de ese ángulo.
+        stripes: (material, cada, ancho) -> rayas verticales alrededor del eje Z local de la pieza
+                 (las caras cuyo sector angular cumple i % cada < ancho llevan el otro material).
+        """
+        mi = self._mat_index(mat)
+        si = None
+        if stripes:
+            smat, every, width = stripes[:3]
+            si = self._mat_index(smat)
+        for f in tmp.faces:
+            f.material_index = mi
+            if si is not None:
+                c = f.calc_center_median()
+                ang = math.atan2(c.y, c.x) % math.tau
+                seg = int(ang / math.tau * stripes[3])
+                if seg % every < width:
+                    f.material_index = si
+        if smooth is None:
+            for f in tmp.faces:
+                f.smooth = False
+        else:
+            lim = math.radians(smooth)
+            for f in tmp.faces:
+                f.smooth = True
+            for e in tmp.edges:
+                if len(e.link_faces) == 2 and e.calc_face_angle(0) > lim:
+                    e.smooth = False
+        if matrix is not None:
+            bmesh.ops.transform(tmp, matrix=matrix, verts=tmp.verts)
+            if matrix.determinant() < 0:
+                bmesh.ops.reverse_faces(tmp, faces=tmp.faces)
+        me = bpy.data.meshes.new("_tmp")
+        tmp.to_mesh(me)
+        tmp.free()
+        self.bm.verts.ensure_lookup_table()
+        start = len(self.bm.verts)
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        self.bm.verts.ensure_lookup_table()
+        end = len(self.bm.verts)
+        if bone is not None:
+            bi = self._bone_index(bone)
+            for i in range(start, end):
+                self.bm.verts[i][self.deform][bi] = 1.0
+        if outline:
+            self.outline_parts.append((start, end))
+        return start, end
+
+    # -- primitivas ---------------------------------------------------------------------
+    def box(self, mat, size=(1, 1, 1), loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segments=2, bone=None,
+            smooth=40, outline=True, scale=None):
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0)
+        bmesh.ops.scale(tmp, vec=Vector(size), verts=tmp.verts)
+        if bevel > 0:
+            bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=bevel, offset_type="OFFSET",
+                            segments=segments, profile=0.5, affect="EDGES", clamp_overlap=True)
+        return self.add_bmesh(tmp, mat, mat4(loc, rot, scale or 1), bone, smooth, outline=outline)
+
+    def cyl(self, mat, r1=0.5, r2=None, depth=1.0, segs=16, loc=(0, 0, 0), rot=(0, 0, 0), scale=1,
+            caps=True, bone=None, smooth=40, stripes=None, outline=True, matrix=None):
+        """Cilindro/cono a lo largo de Z, con la base en Z=0 y la tapa en Z=depth."""
+        r2 = r1 if r2 is None else r2
+        tmp = bmesh.new()
+        bmesh.ops.create_cone(tmp, cap_ends=caps, cap_tris=False, segments=segs, radius1=r1, radius2=r2,
+                              depth=depth, matrix=Matrix.Translation((0, 0, depth / 2)), calc_uvs=False)
+        if stripes:
+            stripes = (*stripes, segs)
+        m = matrix if matrix is not None else mat4(loc, rot, scale)
+        return self.add_bmesh(tmp, mat, m, bone, smooth, stripes, outline)
+
+    def limb(self, mat, a, b, r1, r2=None, segs=12, bone=None, stripes=None, caps=True, outline=True, smooth=40):
+        """Cilindro entre dos puntos (brazos, piernas, palos)."""
+        return self.cyl(mat, r1, r2, 1.0, segs, matrix=look_matrix(a, b), caps=caps, bone=bone,
+                        stripes=stripes, outline=outline, smooth=smooth)
+
+    def sphere(self, mat, r=0.5, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, segs=16, rings=10, bone=None,
+               smooth=40, outline=True, cut=None):
+        """Esfera (o elipsoide con 'scale'). cut(v_local) -> True borra ese vértice."""
+        tmp = bmesh.new()
+        bmesh.ops.create_uvsphere(tmp, u_segments=segs, v_segments=rings, radius=r)
+        if cut is not None:
+            dead = [v for v in tmp.verts if cut(v.co)]
+            bmesh.ops.delete(tmp, geom=dead, context="VERTS")
+        return self.add_bmesh(tmp, mat, mat4(loc, rot, scale), bone, smooth, outline=outline)
+
+    def torus(self, mat, R=0.5, r=0.1, segs=24, ring=8, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None,
+              arc=1.0, outline=False, smooth=60):
+        """Toro en el plano XY. arc < 1 hace solo un trozo del anillo (abierto)."""
+        tmp = bmesh.new()
+        closed = arc >= 0.999
+        n = segs if closed else segs + 1
+        rings_v = []
+        for i in range(n):
+            a = math.tau * arc * i / segs
+            ca, sa = math.cos(a), math.sin(a)
+            ring_v = []
+            for j in range(ring):
+                b = math.tau * j / ring
+                rr = R + r * math.cos(b)
+                ring_v.append(tmp.verts.new((rr * ca, rr * sa, r * math.sin(b))))
+            rings_v.append(ring_v)
+        for i in range(n if closed else n - 1):
+            r0, r1_ = rings_v[i], rings_v[(i + 1) % n]
+            for j in range(ring):
+                tmp.faces.new((r0[j], r1_[j], r1_[(j + 1) % ring], r0[(j + 1) % ring]))
+        return self.add_bmesh(tmp, mat, mat4(loc, rot, scale), bone, smooth, outline=outline)
+
+    def lathe(self, mat, profile, segs=16, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None, smooth=40,
+              stripes=None, outline=True, matrix=None):
+        """Sólido de revolución alrededor de Z. profile: lista de (radio, z) de abajo arriba.
+        Un radio 0 en un extremo cierra la forma en un punto."""
+        tmp = bmesh.new()
+        rows = []
+        for (rad, z) in profile:
+            if rad <= 1e-6:
+                rows.append([tmp.verts.new((0, 0, z))])
+            else:
+                rows.append([tmp.verts.new((rad * math.cos(math.tau * i / segs),
+                                            rad * math.sin(math.tau * i / segs), z)) for i in range(segs)])
+        for k in range(len(rows) - 1):
+            a, b = rows[k], rows[k + 1]
+            for i in range(segs):
+                i2 = (i + 1) % segs
+                if len(a) == 1 and len(b) == 1:
+                    continue
+                if len(a) == 1:
+                    tmp.faces.new((a[0], b[i], b[i2]))
+                elif len(b) == 1:
+                    tmp.faces.new((a[i], b[0], a[i2]))
+                else:
+                    tmp.faces.new((a[i], a[i2], b[i2], b[i]))
+        if len(rows[0]) > 1:
+            tmp.faces.new(list(reversed(rows[0])))
+        if len(rows[-1]) > 1:
+            tmp.faces.new(rows[-1])
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        if stripes:
+            stripes = (*stripes, segs)
+        m = matrix if matrix is not None else mat4(loc, rot, scale)
+        return self.add_bmesh(tmp, mat, m, bone, smooth, stripes, outline)
+
+    def prism(self, mat, points, depth=0.05, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None, smooth=None,
+              outline=False, bevel=0.0):
+        """Extruye un polígono 2D (en XY) hacia +Z. Sirve para estrellas, lunas y siluetas planas."""
+        tmp = bmesh.new()
+        vs = [tmp.verts.new((x, y, 0)) for (x, y) in points]
+        face = tmp.faces.new(vs)
+        if face.normal.z < 0:
+            face.normal_flip()
+        res = bmesh.ops.extrude_face_region(tmp, geom=[face])
+        top = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+        bmesh.ops.translate(tmp, vec=(0, 0, depth), verts=top)
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        if bevel > 0:
+            bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=bevel, segments=1, affect="EDGES",
+                            clamp_overlap=True, profile=0.5)
+        return self.add_bmesh(tmp, mat, mat4(loc, rot, scale), bone, smooth, outline=outline)
+
+    def tube(self, mat, points, radius=0.02, segs=8, bone=None, outline=False, radii=None, caps=True):
+        """Tubo que sigue una lista de puntos (cables, colas, cuerdas)."""
+        tmp = bmesh.new()
+        pts = [Vector(p) for p in points]
+        rings_v = []
+        prev_n = None
+        for k, p in enumerate(pts):
+            if k == 0:
+                t = (pts[1] - pts[0]).normalized()
+            elif k == len(pts) - 1:
+                t = (pts[-1] - pts[-2]).normalized()
+            else:
+                t = (pts[k + 1] - pts[k - 1]).normalized()
+            if prev_n is None:
+                up = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+                n = t.cross(up).normalized()
+            else:
+                n = (prev_n - t * prev_n.dot(t)).normalized()
+            prev_n = n
+            b = t.cross(n)
+            rad = radii[k] if radii else radius
+            rings_v.append([tmp.verts.new(p + (n * math.cos(math.tau * i / segs) + b * math.sin(math.tau * i / segs)) * rad)
+                            for i in range(segs)])
+        for k in range(len(rings_v) - 1):
+            a, c = rings_v[k], rings_v[k + 1]
+            for i in range(segs):
+                tmp.faces.new((a[i], a[(i + 1) % segs], c[(i + 1) % segs], c[i]))
+        if caps:
+            tmp.faces.new(list(reversed(rings_v[0])))
+            tmp.faces.new(rings_v[-1])
+        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        return self.add_bmesh(tmp, mat, None, bone, 50, outline=outline)
+
+    def raw(self, mat, verts, faces, matrix=None, bone=None, smooth=None, outline=False, fix_normals=True):
+        """Malla a mano: lista de vértices y caras (índices)."""
+        tmp = bmesh.new()
+        vs = [tmp.verts.new(v) for v in verts]
+        for f in faces:
+            try:
+                tmp.faces.new([vs[i] for i in f])
+            except ValueError:
+                pass
+        if fix_normals:
+            bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        return self.add_bmesh(tmp, mat, matrix, bone, smooth, outline=outline)
+
+    # -- final ----------------------------------------------------------------------------
+    def add_outline(self, color="outline", thickness=0.012):
+        """Casco invertido: copia las piezas marcadas, las hincha y les da la vuelta. En Unreal se
+        ve como un contorno oscuro con un material normal de una cara (como el contorno del pixel art)."""
+        omat = outline_material("M_Outline_" + color.lstrip("#"), color)
+        oi = self._mat_index(omat)
+        bm = self.bm
+        bm.verts.ensure_lookup_table()
+        bm.normal_update()
+        groups = [[bm.verts[i] for i in range(start, end)] for (start, end) in self.outline_parts]
+        for verts in groups:
+            vset = set(verts)
+            faces = {f for v in verts for f in v.link_faces if all(x in vset for x in f.verts)}
+            if not faces:
+                continue
+            ret = bmesh.ops.duplicate(bm, geom=list(faces))
+            vmap = ret["vert_map"]
+            new_faces = [g for g in ret["geom"] if isinstance(g, bmesh.types.BMFace)]
+            for old, new in vmap.items():
+                if isinstance(old, bmesh.types.BMVert):
+                    new.co = old.co + old.normal * thickness
+            for f in new_faces:
+                f.material_index = oi
+                f.smooth = True
+            bmesh.ops.reverse_faces(bm, faces=new_faces)
+
+    def build(self, color_layer=True, uv=True):
+        """Crea el objeto malla final con materiales, grupos de vértices, UVs y color de vértice."""
+        me = bpy.data.meshes.new(self.name)
+        self.bm.normal_update()
+        self.bm.to_mesh(me)
+        self.bm.free()
+        obj = bpy.data.objects.new(self.name, me)
+        (self.collection or bpy.context.scene.collection).objects.link(obj)
+        for m in self.materials:
+            me.materials.append(m)
+        for b in self.bones:
+            obj.vertex_groups.new(name=b)
+        if uv:
+            _box_uvs(me)
+        if color_layer:
+            _vertex_colors(me)
+        return obj
+
+
+def _box_uvs(me, scale=1.0):
+    """UVs por proyección de caja (1 unidad = 1 m). Útil para texturas triplanares o de ruido en Unreal."""
+    uvl = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        n = poly.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            if ax == 0:
+                u, v = co.y, co.z
+            elif ax == 1:
+                u, v = co.x, co.z
+            else:
+                u, v = co.x, co.y
+            uvl.data[li].uv = (u * scale, v * scale)
+
+
+def _vertex_colors(me):
+    attr = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+    cols = []
+    mats = me.materials
+    for poly in me.polygons:
+        m = mats[poly.material_index] if poly.material_index < len(mats) else None
+        c = list(m["dream_srgb"]) if m is not None and "dream_srgb" in m else [1, 1, 1]
+        for _ in poly.loop_indices:
+            cols.extend((*c, 1.0))
+    # Se escriben en sRGB
+    attr.data.foreach_set("color_srgb", cols)
+    me.color_attributes.active_color = attr
+
+
+# --------------------------------------------------------------------------------------------
+# Esqueletos
+# --------------------------------------------------------------------------------------------
+
+def make_armature(name, bones, collection=None):
+    """bones: lista de (nombre, cabeza, cola, padre). Devuelve el objeto armadura."""
+    arm = bpy.data.armatures.new(name)
+    obj = bpy.data.objects.new(name, arm)
+    (collection or bpy.context.scene.collection).objects.link(obj)
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.edit_bones
+    for (bname, head, tail, parent) in bones:
+        b = eb.new(bname)
+        b.head = head
+        b.tail = tail
+        b.roll = 0.0
+        if parent:
+            b.parent = eb[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm.display_type = "STICK"
+    obj.show_in_front = True
+    return obj
+
+
+def bind(mesh_obj, arm_obj):
+    """Une la malla al esqueleto con pesos rígidos (cada pieza sigue a su hueso)."""
+    mesh_obj.parent = arm_obj
+    mod = mesh_obj.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm_obj
+
+
+# --------------------------------------------------------------------------------------------
+# Exportación a FBX para Unreal
+# --------------------------------------------------------------------------------------------
+
+def export_fbx(objs, path, skeletal=False):
+    """Exporta solo 'objs'. Si es un personaje, el esqueleto se renombra a 'Armature' durante la
+    exportación para que Unreal no añada un hueso de más (lo descarta por ese nombre)."""
+    import os
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    arm = next((o for o in objs if o.type == "ARMATURE"), None)
+    old_name = None
+    if arm is not None:
+        old_name = arm.name
+        clash = bpy.data.objects.get("Armature")
+        if clash is not None and clash is not arm:
+            clash.name = "Armature_tmp"
+        arm.name = "Armature"
+    saved = {o: o.matrix_world.copy() for o in objs if o.parent is None}
+    for o in saved:
+        o.matrix_world = Matrix.Identity(4)
+    for o in objs:
+        o.select_set(True)
+    view_layer.objects.active = objs[0]
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={"MESH", "ARMATURE"},
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_ALL",
+        bake_space_transform=False,
+        use_mesh_modifiers=True,
+        mesh_smooth_type="FACE",
+        colors_type="SRGB",
+        use_tspace=False,
+        add_leaf_bones=False,
+        primary_bone_axis="Y",
+        secondary_bone_axis="X",
+        use_armature_deform_only=False,
+        armature_nodetype="NULL",
+        bake_anim=False,
+        path_mode="AUTO",
+        axis_forward="-Z",
+        axis_up="Y",
+    )
+    for o, m in saved.items():
+        o.matrix_world = m
+    if arm is not None:
+        arm.name = old_name
+        tmp = bpy.data.objects.get("Armature_tmp")
+        if tmp is not None:
+            tmp.name = "Armature"
+    for o in objs:
+        o.select_set(False)
+
+
+# --------------------------------------------------------------------------------------------
+# Formas 2D útiles
+# --------------------------------------------------------------------------------------------
+
+def star_points(r=1.0, inner=0.5, n=5, rot=90.0):
+    pts = []
+    for i in range(n * 2):
+        a = math.radians(rot) + math.pi * i / n
+        rr = r if i % 2 == 0 else r * inner
+        pts.append((rr * math.cos(a), rr * math.sin(a)))
+    return pts
+
+
+def circle_points(r=1.0, n=24, sx=1.0, sy=1.0):
+    return [(r * sx * math.cos(math.tau * i / n), r * sy * math.sin(math.tau * i / n)) for i in range(n)]
+
+
+def crescent_points(r=1.0, inner_offset=0.45, inner_r=0.85, n=24):
+    """Luna creciente (abierta hacia +X): circulo exterior menos un circulo desplazado hacia +X."""
+    d = inner_offset * r
+    ri = inner_r * r
+    x = (d * d + r * r - ri * ri) / (2 * d)
+    y = math.sqrt(max(r * r - x * x, 0.0))
+    a0 = math.atan2(y, x)
+    a1 = math.tau - a0
+    pts = [(r * math.cos(a0 + (a1 - a0) * i / n), r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+    bt = math.atan2(-y, x - d) % math.tau
+    tt = math.atan2(y, x - d) % math.tau
+    for i in range(1, n):
+        a = bt + (tt - bt) * i / n
+        pts.append((d + ri * math.cos(a), ri * math.sin(a)))
+    return pts
+
+
+def rng(seed):
+    return random.Random(seed)
