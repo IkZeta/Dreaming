@@ -42,7 +42,7 @@ private:
 	void SpawnGameplayActors();
 	void CreateTestWeapons();
 
-	UStaticMeshComponent* AddMesh(AActor* Owner, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide);
+	UStaticMeshComponent* AddMesh(AActor* TargetActor, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide);
 	void SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen = 0.f, float CycleClosed = 0.f);
 
 	UPROPERTY()

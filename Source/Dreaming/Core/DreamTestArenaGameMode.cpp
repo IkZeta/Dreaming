@@ -118,12 +118,12 @@ void ADreamTestArenaGameMode::EnsureArenaBuilt()
 #endif
 }
 
-UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* Owner, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide)
+UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* TargetActor, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide)
 {
-	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(Owner);
+	UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(TargetActor);
 	Comp->SetMobility(EComponentMobility::Movable);
 	Comp->SetStaticMesh(Mesh);
-	Comp->SetupAttachment(Owner->GetRootComponent());
+	Comp->SetupAttachment(TargetActor->GetRootComponent());
 	Comp->SetWorldLocation(Location);
 	Comp->SetWorldScale3D(Scale);
 	if (bCollide)
