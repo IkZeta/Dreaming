@@ -598,6 +598,8 @@ def build_level():
         if gm and world:
             world.get_world_settings().set_editor_property("default_game_mode", gm)
             log("GameMode Override = DreamAtticGameMode")
+        else:
+            unreal.log_warning("[Dreaming] DreamAtticGameMode no está compilado: compila el proyecto y vuelve a ejecutar")
     except Exception as exc:
         unreal.log_warning("[Dreaming] No pude poner DreamAtticGameMode (¿falta compilar la base jugable?): %s" % exc)
     les.save_current_level()
