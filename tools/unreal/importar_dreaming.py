@@ -289,8 +289,9 @@ def _fresh_skeletal(tasks):
                                    % (name, ", ".join(str(u) for u in others)))
                 doomed = [d for d in doomed if not isinstance(d, unreal.Skeleton)]
                 t.options.set_editor_property("skeleton", skel)
+        names = ", ".join(d.get_name() for d in doomed)  # antes de borrar: después ya no se pueden leer
         ok = EAL.delete_loaded_assets(doomed)
-        log("%s: importación de cero (%s) -> %s" % (name, ", ".join(d.get_name() for d in doomed), ok))
+        log("%s: importación de cero (%s) -> %s" % (name, names, ok))
 
 
 def import_fbx(made):
