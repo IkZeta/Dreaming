@@ -41,15 +41,21 @@ ADreamPlayerCharacter::ADreamPlayerCharacter()
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 420.f;
-	CameraBoom->SocketOffset = FVector(0.f, 40.f, 60.f);
+	// Cámara al hombro, como en el resto del género: cerca, desplazada a la derecha y un poco alta.
+	CameraBoom->TargetArmLength = 290.f;
+	CameraBoom->SocketOffset = FVector(0.f, 60.f, 55.f);
+	CameraBoom->TargetOffset = FVector(0.f, 0.f, 20.f);
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bEnableCameraLag = true;
-	CameraBoom->CameraLagSpeed = 12.f;
+	CameraBoom->CameraLagSpeed = 14.f;
+	CameraBoom->bEnableCameraRotationLag = true;
+	CameraBoom->CameraRotationLagSpeed = 18.f;
+	CameraBoom->ProbeSize = 14.f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
+	FollowCamera->SetFieldOfView(80.f);
 
 	RealityPickupClass = ADreamRealityPickup::StaticClass();
 }

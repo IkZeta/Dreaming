@@ -13,6 +13,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/Engine.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -203,6 +204,9 @@ void ADreamTestArenaGameMode::AddSkyAndFog(AActor* Geometry, float SunIntensity,
 	Sun->SetIntensity(SunIntensity);
 	Sun->SetLightColor(SunColor);
 	Sun->SetAtmosphereSunLight(true);
+	Sun->LightSourceAngle = 2.f;			// sombras suaves
+	Sun->bEnableLightShaftBloom = true;		// rayos de luz entre la niebla
+	Sun->SetVolumetricScatteringIntensity(1.5f);
 	Sun->RegisterComponent();
 
 	USkyAtmosphereComponent* Atmosphere = NewObject<USkyAtmosphereComponent>(Geometry, TEXT("DreamAtmosphere"));
@@ -221,7 +225,33 @@ void ADreamTestArenaGameMode::AddSkyAndFog(AActor* Geometry, float SunIntensity,
 	Fog->SetupAttachment(Root);
 	Fog->SetFogDensity(0.02f);
 	Fog->SetFogInscatteringColor(FLinearColor(0.45f, 0.4f, 0.7f));
+	Fog->SetVolumetricFog(true);				// niebla volumétrica: las luces "flotan" como en un sueño
+	Fog->SetVolumetricFogScatteringDistribution(0.4f);
 	Fog->RegisterComponent();
+
+	// Postproceso global con aire onírico: bloom suave, viñeta, algo de aberración y tono lila.
+	UPostProcessComponent* PostProcess = NewObject<UPostProcessComponent>(Geometry, TEXT("DreamPostProcess"));
+	PostProcess->SetupAttachment(Root);
+	PostProcess->bUnbound = true;
+	FPostProcessSettings& PP = PostProcess->Settings;
+	PP.bOverride_BloomIntensity = true;				PP.BloomIntensity = 0.9f;
+	PP.bOverride_BloomThreshold = true;				PP.BloomThreshold = 0.8f;
+	PP.bOverride_VignetteIntensity = true;			PP.VignetteIntensity = 0.5f;
+	PP.bOverride_SceneFringeIntensity = true;		PP.SceneFringeIntensity = 0.6f;
+	PP.bOverride_ColorSaturation = true;			PP.ColorSaturation = FVector4(1.05f, 1.f, 1.1f, 1.05f);
+	PP.bOverride_ColorGain = true;					PP.ColorGain = FVector4(1.f, 0.97f, 1.05f, 1.f);
+	PP.bOverride_ColorContrast = true;				PP.ColorContrast = FVector4(1.05f, 1.05f, 1.05f, 1.05f);
+	PP.bOverride_AmbientOcclusionIntensity = true;	PP.AmbientOcclusionIntensity = 0.7f;
+	PP.bOverride_MotionBlurAmount = true;			PP.MotionBlurAmount = 0.25f;
+	PP.bOverride_FilmGrainIntensity = true;			PP.FilmGrainIntensity = 0.08f;
+	PP.bOverride_AutoExposureMinBrightness = true;	PP.AutoExposureMinBrightness = -2.f;
+	PP.bOverride_AutoExposureMaxBrightness = true;	PP.AutoExposureMaxBrightness = 10.f;
+	PP.bOverride_AutoExposureSpeedUp = true;		PP.AutoExposureSpeedUp = 2.f;
+	PP.bOverride_AutoExposureSpeedDown = true;		PP.AutoExposureSpeedDown = 1.f;
+	PP.bOverride_LumenFinalGatherQuality = true;	PP.LumenFinalGatherQuality = 2.f;
+	PP.bOverride_LumenReflectionQuality = true;		PP.LumenReflectionQuality = 2.f;
+	PP.bOverride_LumenSceneLightingQuality = true;	PP.LumenSceneLightingQuality = 2.f;
+	PostProcess->RegisterComponent();
 }
 
 void ADreamTestArenaGameMode::AddPointLight(AActor* Geometry, const FVector& Location, float Intensity, float Radius, const FLinearColor& Color)
@@ -233,7 +263,9 @@ void ADreamTestArenaGameMode::AddPointLight(AActor* Geometry, const FVector& Loc
 	Light->SetIntensity(Intensity);
 	Light->SetAttenuationRadius(Radius);
 	Light->SetLightColor(Color);
-	Light->SetCastShadows(false);
+	Light->SetCastShadows(true);
+	Light->SetSourceRadius(15.f);
+	Light->SetVolumetricScatteringIntensity(2.f);
 	Light->RegisterComponent();
 }
 
