@@ -5,6 +5,7 @@
 #include "DreamTestArenaGameMode.generated.h"
 
 class UDreamWeaponData;
+class UDreamPajamaData;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -50,6 +51,9 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UDreamWeaponData>> TestWeapons;
+
+	UPROPERTY()
+	TObjectPtr<UDreamPajamaData> StarterPajama;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CubeMesh;

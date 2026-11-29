@@ -10,6 +10,7 @@ class UInputAction;
 class UInputMappingContext;
 class ADreamNightLight;
 class ADreamRealityPickup;
+class UDreamPajamaData;
 struct FInputActionValue;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDreamOnRealityChanged, int32, NewAmount);
@@ -114,6 +115,14 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
 	void CycleWeapon();
+
+	// --- Pijama (armadura) -----------------------------------------------
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Pajama")
+	void EquipPajama(UDreamPajamaData* NewPajama);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Pajama")
+	UDreamPajamaData* GetEquippedPajama() const { return EquippedPajama; }
 
 	// --- Esquiva ---------------------------------------------------------
 
@@ -274,6 +283,13 @@ private:
 
 	bool bIsResting = false;
 	bool bIsDrinking = false;
+
+	UPROPERTY(EditAnywhere, Category = "Dreaming|Pajama")
+	TObjectPtr<UDreamPajamaData> EquippedPajama;
+
+	/** Valores sin pijama, para poder cambiarlo sin acumular bonus. */
+	float BaseMaxPoise = -1.f;
+	float BaseKnockbackResistance = -1.f;
 
 	UPROPERTY(SaveGame)
 	int32 MilkCharges = 3;

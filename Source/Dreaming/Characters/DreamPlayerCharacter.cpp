@@ -2,7 +2,9 @@
 
 #include "Camera/CameraComponent.h"
 #include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamPajamaData.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/DreamingGameMode.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/OverlapResult.h"
@@ -62,6 +64,7 @@ void ADreamPlayerCharacter::BeginPlay()
 	{
 		EquipWeapon(WeaponSlots[0]);
 	}
+	EquipPajama(EquippedPajama);
 	LastSafeLocation = GetActorLocation();
 	SafeLocationCandidate = LastSafeLocation;
 }
@@ -314,6 +317,28 @@ void ADreamPlayerCharacter::FinishDrinking()
 {
 	bIsDrinking = false;
 	bIsAttacking = false;
+}
+
+void ADreamPlayerCharacter::EquipPajama(UDreamPajamaData* NewPajama)
+{
+	if (BaseMaxPoise < 0.f)
+	{
+		BaseMaxPoise = Attributes->MaxPoise;
+		BaseKnockbackResistance = KnockbackResistance;
+	}
+
+	EquippedPajama = NewPajama;
+
+	const float Reduction = NewPajama ? NewPajama->DamageReduction : 0.f;
+	Attributes->DamageTakenMultiplier = 1.f - FMath::Clamp(Reduction, 0.f, 0.9f);
+	Attributes->MaxPoise = BaseMaxPoise + (NewPajama ? NewPajama->PoiseBonus : 0.f);
+	KnockbackResistance = FMath::Min(BaseKnockbackResistance + (NewPajama ? NewPajama->KnockbackResistanceBonus : 0.f), 1.f);
+
+	if (NewPajama && !(GetMesh() && GetMesh()->GetSkeletalMeshAsset()))
+	{
+		PlaceholderColor = NewPajama->PlaceholderTint;
+		RefreshPlaceholderColor();
+	}
 }
 
 void ADreamPlayerCharacter::CycleWeapon()

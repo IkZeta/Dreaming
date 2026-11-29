@@ -10,6 +10,24 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 2. **Armas mágicas contra armas de energía**, que dan builds muy distintas.
 3. **El tono infantil y onírico:** las "hogueras" son lucecitas de enchufe, las que se dejan para que los niños no tengan miedo al dormir.
 
+## Protagonista e inicio
+
+- El protagonista es **Kroker**.
+- El juego empieza con Kroker despertándose, tirado en mitad del **desván** de la habitación.
+  Ahí consigue el **bate** y su **primer pijama**, y empieza el **tutorial** (moverse, atacar, esquivar,
+  la primera lucecita de enchufe, el primer agujero y el primer empuje).
+
+## Pijamas (armadura)
+
+Los pijamas son la armadura del juego. Cada uno es un `DreamPajamaData` con:
+
+- **Reducción de daño** (porcentaje que absorbe).
+- **Postura extra**: aguanta más golpes antes de que le rompan la guardia.
+- **Resistencia al empuje extra**: muy importante cerca de los agujeros.
+
+Ideas: pijama de rayas (el inicial), pijama de dinosaurio (más resistencia al empuje), mono de
+astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
+
 ## Bucle básico del género
 
 - Matar enemigos da **realidad fragmentada**, que es a la vez la moneda y la experiencia.
@@ -105,7 +123,8 @@ Nada de cadenas sueltas en la UI.
 1. ~~Arena de pruebas~~ (hecha por código: `DreamTestArenaGameMode`).
 2. ~~HUD~~ y ~~menú de subir nivel~~ (Slate por código). Falta el menú de pausa/opciones (idioma, sensibilidad, invertir cámara).
 3. ~~Leche caliente~~: 3 cargas, cura el 40 % de la vida y se rellena al descansar. Falta poder mejorarla.
-4. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
+4. Nivel del desván (tutorial) con el bate y el primer pijama. Inventario para cambiar de pijama.
+5. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
 5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
 6. Animaciones (montajes de ataque y esquiva) y efectos.
 7. IA de enemigos con StateTree en lugar de la IA simple.

@@ -3,6 +3,7 @@
 #include "Characters/DreamEnemyCharacter.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamPajamaData.h"
 #include "Combat/DreamProjectile.h"
 #include "Combat/DreamWeaponData.h"
 #include "Components/BoxComponent.h"
@@ -90,8 +91,19 @@ void ADreamTestArenaGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	{
 		Player->AddReality(StartingReality);
 	}
-	Player->PlaceholderColor = FLinearColor(0.85f, 0.85f, 0.95f);
-	Player->RefreshPlaceholderColor();
+	// El primer pijama de Kroker, el que encuentra en el desván.
+	if (!StarterPajama)
+	{
+		StarterPajama = NewObject<UDreamPajamaData>(this, TEXT("Pajama_Starter"));
+		StarterPajama->DisplayName = LOCTEXT("StarterPajama", "Striped pajamas");
+		StarterPajama->DamageReduction = 0.1f;
+		StarterPajama->PoiseBonus = 10.f;
+		StarterPajama->PlaceholderTint = FLinearColor(0.55f, 0.7f, 1.f);
+	}
+	if (!Player->GetEquippedPajama())
+	{
+		Player->EquipPajama(StarterPajama);
+	}
 }
 
 void ADreamTestArenaGameMode::EnsureArenaBuilt()
@@ -258,7 +270,7 @@ void ADreamTestArenaGameMode::SpawnGameplayActors()
 	// Lucecita de enchufe
 	if (ADreamNightLight* Light = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(-2100.f, 450.f, 0.f), FRotator(0.f, -90.f, 0.f), Params))
 	{
-		Light->LightName = LOCTEXT("ArenaLight", "Bedroom corner");
+		Light->LightName = LOCTEXT("ArenaLight", "Attic");
 	}
 
 	// Agujeros donde faltan baldosas: el centro de la caja queda un poco por debajo del suelo.
