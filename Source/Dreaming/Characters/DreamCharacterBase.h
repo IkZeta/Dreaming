@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/DreamTypes.h"
+#include "Animation/DreamAnimInstance.h"
 #include "DreamCharacterBase.generated.h"
 
 class UDreamAttributeComponent;
@@ -58,6 +59,31 @@ public:
 	/** Pone ModelAsset en el Mesh (pivote en los pies, mirando a +Y). Devuelve true si hay modelo. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Model")
 	bool ApplyModel();
+
+	/**
+	 * Velocidades (cm/s) a las que las animaciones de andar y correr no patinan, para una cápsula de 78 de
+	 * media altura (Kroker). Se escalan solas con ModelCapsuleHalfHeight.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float AnimWalkSpeed = 150.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float AnimRunSpeed = 330.f;
+
+	/**
+	 * Pone UDreamAnimInstance en la malla si no tiene ya un Anim Blueprint propio.
+	 * Las animaciones se buscan por el nombre de la malla (ver UDreamAnimInstance).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Model")
+	void SetupAnimation();
+
+	/** La animación nativa del personaje, o nullptr si usa un Anim Blueprint propio o no tiene modelo. */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Model")
+	UDreamAnimInstance* GetDreamAnim() const;
+
+	/** Atajo: reproduce una acción en la animación nativa si la hay. */
+	bool PlayDreamAnim(EDreamAnim Action, float Duration = -1.f, bool bLoop = false, bool bHold = false,
+		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::MAX);
 
 	/** Aplica PlaceholderColor al cuerpo provisional. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Placeholder")

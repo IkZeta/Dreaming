@@ -1,0 +1,683 @@
+"""Animaciones de Dreaming hechas por script sobre los esqueletos de assets_characters.py.
+
+Uso (desde la raíz del repo, con dreaming_kit.py y assets_characters.py en tools/blender):
+    blender -b -P tools/blender/anims_dreaming.py
+    blender -b -P tools/blender/anims_dreaming.py -- --only Kroker Foox      # solo esos personajes
+    blender -b -P tools/blender/anims_dreaming.py -- --preview               # además, tiras de imágenes
+    python tools/blender/anims_dreaming.py                                    # con el módulo bpy
+
+Salida:
+    Art/Anims/<Personaje>/A_<Personaje>_<Accion>.fbx   un FBX por animación, solo el esqueleto
+    docs/anims/<Personaje>_<Accion>.jpg                     (con --preview) fotogramas sueltos
+
+Cómo se escriben las poses
+--------------------------
+Cada pose es un diccionario {hueso: (x, y, z)} con giros en grados alrededor de los ejes de la
+armadura (no del hueso), como si el padre no se hubiera movido; el script los pasa al espacio de
+cada hueso. Los personajes miran a -Y y la Z es arriba, así que:
+    +X  inclina hacia delante lo que apunta arriba (columna, cabeza) y lleva hacia atrás lo que
+        cuelga (piernas, brazos).  -X adelanta una pierna o un brazo.
+    +Y  baja el brazo izquierdo / sube el derecho (los brazos están en pose A).
+    +Z  gira hacia la izquierda del personaje.
+"@hueso" es un desplazamiento en centímetros (ejes de la armadura) y "~hueso" una escala uniforme.
+Los huesos que no salen en una pose vuelven a su descanso, así que cada pose es completa.
+Los huesos del lado derecho se pueden generar con mirror() a partir de los del izquierdo.
+
+Las animaciones van en el sitio (sin desplazamiento de raíz): el movimiento lo pone el CharacterMovement.
+"""
+
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+
+import bpy  # noqa: E402
+from mathutils import Euler, Matrix, Quaternion, Vector  # noqa: E402
+
+import dreaming_kit as K  # noqa: E402
+import assets_characters as C  # noqa: E402
+
+FPS = 30
+
+
+# --------------------------------------------------------------------------------------------
+# Utilidades de poses
+# --------------------------------------------------------------------------------------------
+
+_SWAP = {"l": "r", "r": "l", "fl": "fr", "fr": "fl", "bl": "br", "br": "bl"}
+
+
+def _mirror_name(name):
+    sigil = name[0] if name[0] in "@~" else ""
+    parts = name[len(sigil):].split("_")
+    return sigil + "_".join(_SWAP.get(t, t) for t in parts)
+
+
+def mirror(pose):
+    """Intercambia los lados (_l/_r, _fl/_fr, _bl/_br, también en medio del nombre) y refleja los giros
+    (x se queda, y/z cambian de signo) y los desplazamientos (x cambia de signo)."""
+    out = {}
+    for k, v in pose.items():
+        nk = _mirror_name(k)
+        if k.startswith("~"):
+            out[nk] = v
+        elif k.startswith("@"):
+            out[nk] = (-v[0], v[1], v[2])
+        else:
+            out[nk] = (v[0], -v[1], -v[2])
+    return out
+
+
+def both(name, rot):
+    """El mismo gesto en los dos lados: name sin sufijo, rot del lado izquierdo."""
+    return {name + "_l": rot, **mirror({name + "_l": rot})}
+
+
+def merge(*poses):
+    out = {}
+    for p in poses:
+        for k, v in p.items():
+            if k in out and not k.startswith("~"):
+                out[k] = tuple(a + b for a, b in zip(out[k], v))
+            else:
+                out[k] = v
+    return out
+
+
+def scale_pose(pose, f):
+    return {k: (v if k.startswith("~") else tuple(c * f for c in v)) for k, v in pose.items()}
+
+
+class Anim:
+    """Una animación: fotogramas clave (frame, pose) que se interpolan con Catmull-Rom."""
+
+    def __init__(self, name, length, loop=False, keys=None):
+        self.name = name
+        self.length = length  # en fotogramas a 30 fps (el último fotograma = length)
+        self.loop = loop
+        self.keys = sorted(keys or [], key=lambda k: k[0])
+
+    def bones(self):
+        names = set()
+        for _, pose in self.keys:
+            names.update(pose.keys())
+        return names
+
+
+def _value(pose, name, default):
+    return pose.get(name, default)
+
+
+def _catmull(p0, p1, p2, p3, t):
+    t2, t3 = t * t, t * t * t
+    return tuple(0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
+                 for a, b, c, d in zip(p0, p1, p2, p3))
+
+
+def sample(anim, name, frame):
+    default = (1.0,) if name.startswith("~") else (0.0, 0.0, 0.0)
+    keys = anim.keys
+    vals = [(f, _value(p, name, default)) for f, p in keys]
+    vals = [(f, v if isinstance(v, tuple) else (v,)) for f, v in vals]
+    if anim.loop:
+        # el último clave tiene que coincidir con el primero; se tratan como cíclicos
+        frames = [f for f, _ in vals]
+        n = len(vals)
+        if frame >= frames[-1]:
+            frame = frames[-1]
+        i = max(j for j in range(n) if frames[j] <= frame)
+        if i == n - 1:
+            return vals[-1][1]
+        f1, v1 = vals[i]
+        f2, v2 = vals[i + 1]
+        v0 = vals[i - 1][1] if i > 0 else vals[n - 2][1]
+        v3 = vals[i + 2][1] if i + 2 < n else vals[1][1]
+    else:
+        frames = [f for f, _ in vals]
+        n = len(vals)
+        if frame <= frames[0]:
+            return vals[0][1]
+        if frame >= frames[-1]:
+            return vals[-1][1]
+        i = max(j for j in range(n) if frames[j] <= frame)
+        f1, v1 = vals[i]
+        f2, v2 = vals[i + 1]
+        v0 = vals[i - 1][1] if i > 0 else v1
+        v3 = vals[i + 2][1] if i + 2 < n else v2
+    t = (frame - f1) / max(f2 - f1, 1e-6)
+    return _catmull(v0, v1, v2, v3, t)
+
+
+# --------------------------------------------------------------------------------------------
+# Escribir la animación en el esqueleto
+# --------------------------------------------------------------------------------------------
+
+def bake(arm_obj, anim, prefix):
+    """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
+    action = bpy.data.actions.new("A_%s_%s" % (prefix, anim.name))
+    arm_obj.animation_data_create()
+    arm_obj.animation_data.action = action
+    used = anim.bones()
+    rest = {b.name: b.matrix_local.to_3x3() for b in arm_obj.data.bones}
+    for pb in arm_obj.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    prev_q = {}
+    for f in range(0, anim.length + 1):
+        for pb in arm_obj.pose.bones:
+            n = pb.name
+            r = rest[n]
+            rinv = r.inverted()
+            rot = sample(anim, n, f) if n in used else (0.0, 0.0, 0.0)
+            e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
+            q = (rinv @ e @ r).to_quaternion()
+            if n in prev_q and prev_q[n].dot(q) < 0:
+                q.negate()
+            prev_q[n] = q
+            pb.rotation_quaternion = q
+            loc = sample(anim, "@" + n, f) if ("@" + n) in used else (0.0, 0.0, 0.0)
+            # el esqueleto está en cm durante el horneado (ver prepare), así que el desplazamiento va tal cual
+            pb.location = rinv @ Vector(loc)
+            s = sample(anim, "~" + n, f)[0] if ("~" + n) in used else 1.0
+            pb.scale = (s, s, s)
+            pb.keyframe_insert("rotation_quaternion", frame=f)
+            pb.keyframe_insert("location", frame=f)
+            pb.keyframe_insert("scale", frame=f)
+    return action
+
+
+def prepare(arm_obj, mesh_obj):
+    """Pasa el personaje a centímetros (como hace dreaming_kit.export_fbx) para que los desplazamientos
+    de las poses casen con los SK_ de Unreal."""
+    to_cm = Matrix.Scale(100.0, 4)
+    arm_obj.data.transform(to_cm)
+    if mesh_obj is not None:
+        mesh_obj.data.transform(to_cm)
+    sc = bpy.context.scene
+    sc.render.fps = FPS
+
+
+def export_anim(arm_obj, action, path, length):
+    """Exporta solo el esqueleto con la acción activa. Mismos ejes que dreaming_kit.export_fbx."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    old = arm_obj.name
+    clash = bpy.data.objects.get("Armature")
+    if clash is not None and clash is not arm_obj:
+        clash.name = "Armature_tmp"
+    arm_obj.name = "Armature"
+    arm_obj.select_set(True)
+    view_layer.objects.active = arm_obj
+    arm_obj.animation_data.action = action
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 0, length
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={"ARMATURE"},
+        global_scale=0.01,
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_NONE",
+        bake_space_transform=False,
+        add_leaf_bones=False,
+        primary_bone_axis="Y",
+        secondary_bone_axis="X",
+        use_armature_deform_only=False,
+        armature_nodetype="NULL",
+        bake_anim=True,
+        bake_anim_use_all_bones=True,
+        bake_anim_use_nla_strips=False,
+        bake_anim_use_all_actions=False,
+        bake_anim_force_startend_keying=True,
+        bake_anim_step=1.0,
+        bake_anim_simplify_factor=0.0,
+        axis_forward="-Z",
+        axis_up="Y",
+    )
+    arm_obj.name = old
+    tmp = bpy.data.objects.get("Armature_tmp")
+    if tmp is not None:
+        tmp.name = "Armature"
+
+
+# --------------------------------------------------------------------------------------------
+# Humanoides: Kroker y el Matón (nombres del maniquí de UE5, pose en A)
+# --------------------------------------------------------------------------------------------
+
+def humanoid_anims(arm_down, heavy=False):
+    """arm_down: grados para bajar los brazos desde la pose en A hasta los costados.
+    heavy: andares de grandullón (más lentos y pesados)."""
+    relax = merge(both("upperarm", (0, arm_down, 0)), both("lowerarm", (-12, 0, 0)))
+
+    # --- Idle: respira y se balancea un poco, con el arma lista ----------------------------
+    guard = merge(relax, {"upperarm_r": (-18, 0, 8), "lowerarm_r": (-40, 0, 0)},
+                  both("thigh", (0, -3, 0)), both("calf", (4, 0, 0)), both("foot", (-4, 3, 0)), {"@pelvis": (0, 0, -1.0)})
+    breath = {"spine_02": (-2, 0, 0), "spine_03": (-2, 0, 0), "neck_01": (2, 0, 0), "@pelvis": (0, 0, 0.6)}
+    idle = Anim("Idle", 60, loop=True, keys=[
+        (0, guard),
+        (30, merge(guard, breath, both("upperarm", (0, -2, 0)))),
+        (60, guard),
+    ])
+
+    # --- Andar: 4 claves (contacto, paso, contacto espejo, paso espejo) ------------------
+    k = 0.8 if heavy else 1.0
+    contact = merge(relax, {
+        "thigh_l": (-26 * k, 0, 0), "calf_l": (6, 0, 0), "foot_l": (10, 0, 0),
+        "thigh_r": (18 * k, 0, 0), "calf_r": (22, 0, 0), "foot_r": (-18, 0, 0),
+        "upperarm_l": (16 * k, 0, 0), "upperarm_r": (-18 * k, 0, 0),
+        "lowerarm_l": (-6, 0, 0), "lowerarm_r": (-22, 0, 0),
+        "pelvis": (0, 0, -5), "spine_01": (3, 0, 4), "spine_03": (0, 0, 3), "neck_01": (-3, 0, 0),
+        "@pelvis": (0, 0, -2.5 if heavy else -1.8),
+    })
+    passing = merge(relax, {
+        "thigh_l": (2, 0, 0), "calf_l": (4, 0, 0), "foot_l": (-4, 0, 0),
+        "thigh_r": (-14 * k, 0, 0), "calf_r": (42, 0, 0), "foot_r": (-16, 0, 0),
+        "upperarm_l": (0, 0, 0), "upperarm_r": (0, 0, 0),
+        "spine_01": (3, 4 if heavy else 2, 0), "neck_01": (-3, 0, 0),
+        "@pelvis": (0, 0, 1.5 if heavy else 1.2),
+    })
+    walk_len = 32 if heavy else 26
+    q = walk_len // 4
+    walk = Anim("Walk", walk_len, loop=True, keys=[
+        (0, contact), (q, passing), (2 * q, mirror(contact)), (3 * q, mirror(passing)), (walk_len, contact),
+    ])
+
+    # --- Correr ---------------------------------------------------------------------------
+    run_arms = merge(both("upperarm", (0, arm_down - 10, 0)), both("lowerarm", (-70, 0, 0)))
+    r_contact = merge(run_arms, {
+        "thigh_l": (-38, 0, 0), "calf_l": (16, 0, 0), "foot_l": (10, 0, 0),
+        "thigh_r": (28, 0, 0), "calf_r": (60, 0, 0), "foot_r": (-10, 0, 0),
+        "upperarm_l": (32, 0, 0), "upperarm_r": (-36, 0, -10),
+        "pelvis": (0, 0, -8), "spine_01": (12, 0, 6), "spine_03": (2, 0, 4), "neck_01": (-10, 0, 0),
+        "@pelvis": (0, 0, -3.0),
+    })
+    r_air = merge(run_arms, {
+        "thigh_l": (-12, 0, 0), "calf_l": (30, 0, 0), "foot_l": (-6, 0, 0),
+        "thigh_r": (-30, 0, 0), "calf_r": (95, 0, 0), "foot_r": (-10, 0, 0),
+        "upperarm_l": (6, 0, 0), "upperarm_r": (-6, 0, 0),
+        "spine_01": (12, 0, 0), "neck_01": (-10, 0, 0),
+        "@pelvis": (0, 0, 2.5),
+    })
+    run_len = 22 if heavy else 18
+    q = run_len / 4.0
+    run = Anim("Run", run_len, loop=True, keys=[
+        (0, r_contact), (q, r_air), (2 * q, mirror(r_contact)), (3 * q, mirror(r_air)), (run_len, r_contact),
+    ])
+
+    stance = merge(both("calf", (12, 0, 0)), {"thigh_l": (-16, -4, 0), "thigh_r": (10, 4, 0), "foot_l": (4, 0, 0),
+                                               "foot_r": (-22, 0, 0), "@pelvis": (0, 0, -3)})
+
+    # --- Ataque ligero: barrido horizontal con la mano derecha (bate / almohada / puño) ---
+    # golpe hacia el 40 % (HitDelay 0.25 de Recovery 0.6)
+    a_wind = merge(stance, {"upperarm_r": (0, 50 + arm_down * 0.2, -45), "lowerarm_r": (-40, 0, 0),
+                            "upperarm_l": (-20, arm_down, 25), "lowerarm_l": (-50, 0, 0),
+                            "spine_01": (4, 0, -22), "spine_02": (0, 0, -14), "neck_01": (0, 0, 14)})
+    a_hit = merge(stance, {"upperarm_r": (-10, 50 + arm_down * 0.2, 70), "lowerarm_r": (-10, 0, 0),
+                           "upperarm_l": (10, arm_down, -10), "lowerarm_l": (-30, 0, 0),
+                           "spine_01": (8, 0, 18), "spine_02": (0, 0, 12), "neck_01": (0, 0, -10)})
+    a_follow = merge(stance, {"upperarm_r": (-10, 40, 115), "lowerarm_r": (-30, 0, 0),
+                              "upperarm_l": (16, arm_down, -10), "lowerarm_l": (-20, 0, 0),
+                              "spine_01": (8, 0, 32), "spine_02": (0, 0, 16), "neck_01": (0, 0, -18)})
+    attack_l = Anim("AttackLight", 18, keys=[
+        (0, guard), (5, a_wind), (7, a_hit), (10, a_follow), (18, guard),
+    ])
+
+    # --- Ataque pesado: golpe por encima de la cabeza con las dos manos --------------------
+    h_up = merge(stance, {"upperarm_r": (-165, 10, 20), "lowerarm_r": (-50, 0, 0),
+                          "upperarm_l": (-165, -10, -20), "lowerarm_l": (-50, 0, 0),
+                          "spine_01": (-14, 0, 0), "spine_02": (-8, 0, 0), "neck_01": (12, 0, 0), "@pelvis": (0, 4, 1)})
+    h_slam = merge(stance, both("calf", (14, 0, 0)), {
+        "upperarm_r": (-55, 10, 28), "lowerarm_r": (-5, 0, 0),
+        "upperarm_l": (-55, -10, -28), "lowerarm_l": (-5, 0, 0),
+        "spine_01": (24, 0, 0), "spine_02": (12, 0, 0), "neck_01": (-18, 0, 0), "@pelvis": (0, -6, -9)})
+    attack_h = Anim("AttackHeavy", 26, keys=[
+        (0, guard), (6, h_up), (8, h_slam), (14, h_slam), (26, guard),
+    ])
+
+    # --- Magia ligera: lanza con la mano derecha (libro / pistola de dedos) ---------------
+    c_wind = merge(stance, {"upperarm_r": (-40, 25, -30), "lowerarm_r": (-80, 0, 0),
+                            "upperarm_l": (-50, arm_down * 0.5, -30), "lowerarm_l": (-60, 0, 0),
+                            "spine_01": (-4, 0, -14)})
+    c_cast = merge(stance, {"upperarm_r": (-80, 15, 42), "lowerarm_r": (-4, 0, 0),
+                            "upperarm_l": (-40, arm_down * 0.5, -20), "lowerarm_l": (-70, 0, 0),
+                            "spine_01": (6, 0, 12), "neck_01": (-4, 0, -8)})
+    cast_l = Anim("CastLight", 18, keys=[(0, guard), (5, c_wind), (7, c_cast), (11, c_cast), (18, guard)])
+
+    # --- Magia pesada: carga con las dos manos y empuja --------------------------------
+    ch_charge = merge(stance, {"upperarm_r": (10, 30, -10), "lowerarm_r": (-100, 0, 0),
+                               "upperarm_l": (10, -30, 10), "lowerarm_l": (-100, 0, 0),
+                               "spine_01": (-10, 0, 0), "neck_01": (6, 0, 0), "@pelvis": (0, 3, -2)})
+    ch_push = merge(stance, {"upperarm_r": (-85, 10, 38), "lowerarm_r": (-2, 0, 0),
+                             "upperarm_l": (-85, -10, -38), "lowerarm_l": (-2, 0, 0),
+                             "spine_01": (10, 0, 0), "neck_01": (-8, 0, 0), "@pelvis": (0, -4, -4)})
+    cast_h = Anim("CastHeavy", 26, keys=[(0, guard), (6, ch_charge), (8, ch_push), (15, ch_push), (26, guard)])
+
+    # --- Voltereta hacia delante (DodgeDuration 0.6 s) -----------------------------------
+    tuck = merge(both("thigh", (-115, 0, 0)), both("calf", (130, 0, 0)), both("upperarm", (-60, arm_down * 0.6, 0)),
+                 both("lowerarm", (-90, 0, 0)), {"spine_01": (30, 0, 0), "spine_02": (20, 0, 0), "neck_01": (25, 0, 0)})
+    hip = 56 if not heavy else 95
+    roll = Anim("Roll", 18, keys=[
+        (0, relax),
+        (3, merge(tuck, scale_pose(tuck, -0.5), {"pelvis": (40, 0, 0), "@pelvis": (0, -10, -hip * 0.32)})),
+        (6, merge(tuck, {"pelvis": (120, 0, 0), "@pelvis": (0, -20, -hip * 0.36)})),
+        (9, merge(tuck, {"pelvis": (210, 0, 0), "@pelvis": (0, -25, -hip * 0.04)})),
+        (12, merge(tuck, {"pelvis": (290, 0, 0), "@pelvis": (0, -20, -hip * 0.4)})),
+        (15, merge(stance, both("calf", (40, 0, 0)), both("thigh", (-30, 0, 0)),
+                   {"pelvis": (360, 0, 0), "spine_01": (20, 0, 0), "@pelvis": (0, -8, -hip * 0.2)})),
+        (18, merge(relax, {"pelvis": (360, 0, 0)})),
+    ])
+
+    # --- Paso atrás (esquivar sin dirección) ---------------------------------------------
+    hop = merge(relax, {"thigh_l": (-30, 0, 0), "calf_l": (40, 0, 0), "thigh_r": (-10, 0, 0), "calf_r": (30, 0, 0),
+                        "spine_01": (16, 0, 0), "upperarm_l": (-30, -20, 0), "upperarm_r": (-30, 20, 0),
+                        "@pelvis": (0, 0, 6)})
+    land = merge(relax, both("thigh", (-30, 0, 0)), both("calf", (50, 0, 0)), both("foot", (-20, 0, 0)),
+                 {"spine_01": (20, 0, 0), "@pelvis": (0, 0, -8)})
+    backstep = Anim("Backstep", 15, keys=[(0, relax), (4, hop), (9, land), (15, relax)])
+
+    # --- Recibir golpe ------------------------------------------------------------------
+    flinch = merge(relax, {"spine_01": (-14, 0, 6), "spine_02": (-10, 0, 0), "neck_01": (-16, 0, -6),
+                           "upperarm_l": (-30, -20, 0), "upperarm_r": (-40, 30, 0), "lowerarm_l": (-50, 0, 0),
+                           "lowerarm_r": (-60, 0, 0), "thigh_l": (-14, 0, 0), "calf_l": (10, 0, 0),
+                           "thigh_r": (8, 0, 0), "calf_r": (16, 0, 0), "@pelvis": (0, 6, -3)})
+    hit = Anim("Hit", 14, keys=[(0, guard), (3, flinch), (6, scale_pose(flinch, 0.8)), (14, guard)])
+
+    # --- Morir: se tambalea hacia atrás y cae de espaldas (se queda en el último fotograma) ---
+    lie_z = -(hip - (27 if not heavy else 40))
+    die = Anim("Death", 40, keys=[
+        (0, relax),
+        (5, flinch),
+        (14, merge(relax, both("thigh", (-40, 0, 0)), both("calf", (80, 0, 0)), {
+            "spine_01": (24, 0, 0), "neck_01": (20, 0, 0), "upperarm_l": (-20, 10, 0), "upperarm_r": (-20, -10, 0),
+            "@pelvis": (0, 4, -hip * 0.35)})),
+        (24, merge(both("thigh", (-60, 0, 0)), both("calf", (40, 0, 0)), both("upperarm", (-40, -30, 0)), {
+            "pelvis": (-60, 0, 0), "neck_01": (10, 0, 0), "@pelvis": (0, 14, lie_z * 0.8)})),
+        (30, merge(both("thigh", (-14, -10, 0)), both("calf", (12, 0, 0)), both("upperarm", (-10, -40, 0)), {
+            "pelvis": (-92, 0, 0), "neck_01": (14, 0, 0), "@pelvis": (0, 18, lie_z)})),
+        (34, merge(both("thigh", (-8, -12, 0)), both("calf", (8, 0, 0)), both("upperarm", (0, -48, 0)), {
+            "pelvis": (-88, 0, 0), "neck_01": (12, 0, 8), "@pelvis": (0, 18, lie_z + 2)})),
+        (40, merge(both("thigh", (-4, -12, 0)), both("calf", (6, 0, 0)), both("upperarm", (0, -50, 0)), {
+            "pelvis": (-90, 0, 0), "neck_01": (10, 0, 14), "@pelvis": (0, 18, lie_z)})),
+    ])
+
+    # --- Caer por un agujero del sueño (bucle): brazos arriba y pataleo -----------------
+    fall_a = merge(both("upperarm", (-150, -20, 0)), both("lowerarm", (-20, 0, 0)),
+                   {"thigh_l": (-40, 0, 0), "calf_l": (60, 0, 0), "thigh_r": (10, 0, 0), "calf_r": (30, 0, 0),
+                    "spine_01": (-10, 0, 0), "neck_01": (-20, 0, 0), "upperarm_l": (20, 0, 0)})
+    fall = Anim("FallHole", 20, loop=True, keys=[(0, fall_a), (10, mirror(fall_a)), (20, fall_a)])
+
+    return [idle, walk, run, attack_l, attack_h, cast_l, cast_h, roll, backstep, hit, die, fall], relax, guard
+
+
+def kroker_anims():
+    anims, relax, guard = humanoid_anims(35)
+
+    # --- Gotas para los ojos (EyeDropUseDuration 0.9 s): mira arriba y se echa las gotas ---
+    up = merge(relax, {"upperarm_r": (-150, 20, 40), "lowerarm_r": (-80, 0, 0), "neck_01": (-18, 0, 0),
+                       "head": (-16, 0, 0), "spine_02": (-6, 0, 0), "upperarm_l": (-20, 0, 0)})
+    squeeze = merge(up, {"lowerarm_r": (-12, 0, 0), "hand_r": (10, 0, 0), "head": (-4, 0, 0)})
+    blink = merge(relax, {"neck_01": (8, 0, 0), "head": (6, 0, 0), "upperarm_r": (-20, 0, 10), "lowerarm_r": (-40, 0, 0)})
+    drink = Anim("Drink", 27, keys=[(0, guard), (7, up), (11, squeeze), (15, up), (20, blink), (27, guard)])
+
+    # --- Sentarse en la lucecita: se sienta en el suelo abrazando las rodillas -----------
+    seated = merge({"thigh_l": (-105, -14, 0), "thigh_r": (-105, 14, 0), "calf_l": (125, 0, 0), "calf_r": (125, 0, 0),
+                    "foot_l": (-20, 0, 0), "foot_r": (-20, 0, 0),
+                    "upperarm_l": (-55, 20, -10), "upperarm_r": (-55, -20, 10), "lowerarm_l": (-70, 0, -10),
+                    "lowerarm_r": (-70, 0, 10), "spine_01": (18, 0, 0), "spine_02": (8, 0, 0), "neck_01": (-8, 0, 0),
+                    "@pelvis": (0, 14, -46)})
+    crouch = merge(relax, both("thigh", (-70, 0, 0)), both("calf", (110, 0, 0)), both("foot", (-30, 0, 0)),
+                   {"spine_01": (30, 0, 0), "upperarm_l": (-30, 0, 0), "upperarm_r": (-30, 0, 0), "@pelvis": (0, 6, -26)})
+    sit_down = Anim("SitDown", 30, keys=[(0, guard), (10, crouch), (22, merge(seated, {"@pelvis": (0, 0, 2)})), (30, seated)])
+    sit_breath = merge(seated, {"spine_02": (-3, 0, 0), "neck_01": (-6, 0, 4), "head": (-4, 0, 0)})
+    sit_idle = Anim("SitIdle", 90, loop=True, keys=[(0, seated), (45, sit_breath), (90, seated)])
+    stand_up = Anim("StandUp", 24, keys=[(0, seated), (10, crouch), (24, guard)])
+
+    return anims + [drink, sit_down, sit_idle, stand_up]
+
+
+def maton_anims():
+    anims, relax, guard = humanoid_anims(22, heavy=True)
+    # El Matón pega a puñetazos: el ligero es un directo, el pesado un martillazo con los dos puños.
+    by = {a.name: a for a in anims}
+    stance = merge(both("calf", (12, 0, 0)), {"thigh_l": (-16, -4, 0), "thigh_r": (10, 4, 0), "@pelvis": (0, 0, -4)})
+    wind = merge(stance, {"upperarm_r": (30, 10, -20), "lowerarm_r": (-110, 0, 0), "upperarm_l": (-40, 22, -20),
+                          "lowerarm_l": (-90, 0, 0), "spine_01": (0, 0, -24), "neck_01": (0, 0, 16)})
+    jab = merge(stance, {"upperarm_r": (-85, 18, 30), "lowerarm_r": (-5, 0, 0), "upperarm_l": (-20, 22, 0),
+                         "lowerarm_l": (-100, 0, 0), "spine_01": (12, 0, 22), "neck_01": (-6, 0, -12),
+                         "@pelvis": (0, -8, -6)})
+    by["AttackLight"].keys = [(0, guard), (6, wind), (8, jab), (12, jab), (20, guard)]
+    by["AttackLight"].length = 20
+    return anims
+
+
+# --------------------------------------------------------------------------------------------
+# Foox: zorro fantasma que flota (root, body, head, tail_01..03)
+# --------------------------------------------------------------------------------------------
+
+def foox_anims():
+    tail_wave = lambda a: {"tail_01": (0, 0, a), "tail_02": (0, 0, a * 1.3), "tail_03": (0, 0, a * 1.6)}
+    float_a = merge({"@body": (0, 0, 5), "head": (-4, 0, 6)}, tail_wave(14))
+    float_b = merge({"@body": (0, 0, -5), "head": (4, 0, -6)}, tail_wave(-14))
+    idle = Anim("Idle", 48, loop=True, keys=[(0, float_a), (24, float_b), (48, float_a)])
+    glide_a = merge({"body": (10, 0, 0), "head": (-8, 0, 0), "@body": (0, 0, 3)}, tail_wave(20),
+                    {"tail_01": (-14, 0, 20)})
+    glide_b = merge({"body": (10, 0, 0), "head": (-8, 0, 0), "@body": (0, 0, -3)}, tail_wave(-20),
+                    {"tail_01": (-14, 0, -20)})
+    walk = Anim("Walk", 24, loop=True, keys=[(0, glide_a), (12, glide_b), (24, glide_a)])
+    run = Anim("Run", 16, loop=True, keys=[(0, scale_pose(glide_a, 1.4)), (8, scale_pose(glide_b, 1.4)),
+                                         (16, scale_pose(glide_a, 1.4))])
+    coil = merge({"body": (-12, 0, 0), "head": (14, 0, 0), "@body": (0, 18, -4)}, tail_wave(-30))
+    lunge = merge({"body": (14, 0, 0), "head": (-20, 0, 0), "@body": (0, -55, -6)}, tail_wave(30),
+                  {"tail_01": (-30, 0, 0)})
+    attack_l = Anim("AttackLight", 18, keys=[(0, float_a), (5, coil), (7, lunge), (10, lunge), (18, float_a)])
+    spin = lambda a: merge({"body": (0, 0, a), "@body": (0, -20, 10)}, tail_wave(-35))
+    attack_h = Anim("AttackHeavy", 26, keys=[(0, float_a), (5, merge(coil, {"@body": (0, 20, 14)})),
+                                             (8, spin(180)), (11, spin(360)), (14, merge(lunge, {"body": (14, 0, 360)})),
+                                             (26, merge(float_a, {"body": (0, 0, 360)}))])
+    recoil = merge({"body": (-24, 0, 10), "head": (24, 0, -10), "@body": (0, 22, 6)}, tail_wave(25))
+    hit = Anim("Hit", 14, keys=[(0, float_a), (3, recoil), (14, float_a)])
+    die = Anim("Death", 36, keys=[
+        (0, float_a), (5, recoil),
+        (20, merge({"body": (-30, 0, 160), "head": (30, 0, 0), "@body": (0, 10, 30), "~body": 0.75}, tail_wave(40))),
+        (34, merge({"body": (-40, 0, 340), "head": (40, 0, 0), "@body": (0, 10, 60), "~body": 0.02}, tail_wave(60))),
+        (36, merge({"body": (-40, 0, 360), "@body": (0, 10, 62), "~body": 0.0}, tail_wave(60))),
+    ])
+    fall = Anim("FallHole", 24, loop=True, keys=[
+        (0, merge({"body": (0, 0, 0), "head": (-30, 0, 0)}, tail_wave(30))),
+        (12, merge({"body": (180, 0, 0), "head": (-30, 0, 0)}, tail_wave(-30))),
+        (24, merge({"body": (360, 0, 0), "head": (-30, 0, 0)}, tail_wave(30))),
+    ])
+    return [idle, walk, run, attack_l, attack_h, hit, die, fall]
+
+
+# --------------------------------------------------------------------------------------------
+# El Armatoste: armario con puertas y cuatro patitas (body, door_l/r, leg_fl/fr/bl/br)
+# --------------------------------------------------------------------------------------------
+
+def armatoste_anims():
+    creak = {"door_l": (0, 0, 6), "door_r": (0, 0, -3)}
+    idle = Anim("Idle", 72, loop=True, keys=[
+        (0, {"@body": (0, 0, 0)}),
+        (36, merge(creak, {"@body": (0, 0, 2), "body": (-1, 1, 0)})),
+        (72, {"@body": (0, 0, 0)}),
+    ])
+    # anda a pasitos en diagonal (delante izq. + detrás der.) balanceándose de lado a lado
+    step = {"leg_fl": (-28, 0, 0), "leg_br": (-28, 0, 0), "leg_fr": (18, 0, 0), "leg_bl": (18, 0, 0),
+            "body": (0, -7, 4), "@body": (0, 0, 4), "door_l": (0, 0, 8), "door_r": (0, 0, -2)}
+    mid = {"body": (0, 0, 0), "@body": (0, 0, -1)}
+    walk = Anim("Walk", 28, loop=True, keys=[(0, step), (7, mid), (14, mirror(step)), (21, mid), (28, step)])
+    open_ = {"door_l": (0, 0, 95), "door_r": (0, 0, -95), "body": (-6, 0, 0), "@body": (0, 0, 5)}
+    slam = {"door_l": (0, 0, -4), "door_r": (0, 0, 4), "body": (10, 0, 0), "@body": (0, -10, 0)}
+    attack_l = Anim("AttackLight", 22, keys=[(0, {}), (6, open_), (9, slam), (12, slam), (22, {})])
+    lean = {"body": (-10, 0, 0), "leg_fl": (10, 0, 0), "leg_fr": (10, 0, 0), "@body": (0, 10, 0), "door_l": (0, 0, 20),
+            "door_r": (0, 0, -20)}
+    crash = {"body": (32, 0, 0), "leg_bl": (-30, 0, 0), "leg_br": (-30, 0, 0), "@body": (0, -30, 0),
+             "door_l": (0, 0, 40), "door_r": (0, 0, -40)}
+    attack_h = Anim("AttackHeavy", 30, keys=[(0, {}), (7, lean), (10, crash), (16, crash), (30, {})])
+    rock = {"body": (-9, 3, 0), "door_l": (0, 0, 25), "door_r": (0, 0, -18), "@body": (0, 6, 3)}
+    hit = Anim("Hit", 16, keys=[(0, {}), (3, rock), (8, {"body": (4, -1, 0)}), (16, {})])
+    die = Anim("Death", 40, keys=[
+        (0, {}), (6, rock),
+        (18, {"body": (-35, 4, 0), "door_l": (0, 0, 50), "door_r": (0, 0, -30), "leg_fl": (-20, 0, 0), "leg_fr": (-20, 0, 0)}),
+        (28, {"body": (-90, 4, 0), "door_l": (0, 0, 120), "door_r": (0, 0, -100), "@body": (0, 0, -10)}),
+        (34, {"body": (-86, 4, 0), "door_l": (0, 0, 100), "door_r": (0, 0, -110), "@body": (0, 0, -8)}),
+        (40, {"body": (-90, 4, 0), "door_l": (0, 0, 110), "door_r": (0, 0, -105), "@body": (0, 0, -10)}),
+    ])
+    flap = lambda a: {"door_l": (0, 0, 60 + a), "door_r": (0, 0, -60 + a)}
+    fall = Anim("FallHole", 24, loop=True, keys=[
+        (0, merge(flap(30), {"body": (0, 0, 0), "leg_fl": (-30, 0, 0), "leg_br": (30, 0, 0)})),
+        (12, merge(flap(-30), {"body": (0, 25, 15), "leg_fl": (30, 0, 0), "leg_br": (-30, 0, 0)})),
+        (24, merge(flap(30), {"body": (0, 0, 0), "leg_fl": (-30, 0, 0), "leg_br": (30, 0, 0)})),
+    ])
+    return [idle, walk, attack_l, attack_h, hit, die, fall]
+
+
+# --------------------------------------------------------------------------------------------
+# La Cama: cuatro patas (thigh/shin) y dos brazos con pinza (upper/lower/claw)
+# --------------------------------------------------------------------------------------------
+
+def bed_anims():
+    rest_arms = {"arm_l_claw": (0, 0, -10), "arm_r_claw": (0, 0, 10)}
+    idle = Anim("Idle", 60, loop=True, keys=[
+        (0, merge(rest_arms, {"@body": (0, 0, 0)})),
+        (30, merge(rest_arms, {"@body": (0, 0, 4), "arm_l_upper": (0, -6, 4), "arm_r_upper": (0, 6, -4),
+                               "arm_l_claw": (0, 0, 10), "arm_r_claw": (0, 0, -10)})),
+        (60, merge(rest_arms, {"@body": (0, 0, 0)})),
+    ])
+    stride = {"leg_fl_thigh": (-22, 0, 0), "leg_br_thigh": (-22, 0, 0), "leg_fr_thigh": (18, 0, 0),
+              "leg_bl_thigh": (18, 0, 0), "leg_fr_shin": (10, 0, 0), "leg_bl_shin": (10, 0, 0),
+              "body": (0, -3, 3), "@body": (0, 0, 4), "arm_l_upper": (8, 0, 0), "arm_r_upper": (-8, 0, 0)}
+    walk = Anim("Walk", 32, loop=True, keys=[(0, stride), (8, {"@body": (0, 0, -2)}), (16, mirror(stride)),
+                                             (24, {"@body": (0, 0, -2)}), (32, stride)])
+    raise_r = {"arm_r_upper": (-10, 25, -30), "arm_r_lower": (-30, 0, -20), "arm_r_claw": (0, 0, 30), "body": (0, 3, -6)}
+    swipe_r = {"arm_r_upper": (20, -10, 60), "arm_r_lower": (30, 0, 40), "arm_r_claw": (0, 0, -20), "body": (4, -3, 10),
+               "@body": (0, -10, -4)}
+    attack_l = Anim("AttackLight", 22, keys=[(0, {}), (6, raise_r), (9, swipe_r), (13, swipe_r), (22, {})])
+    up_both = merge({"arm_r_upper": (-20, 30, 0), "arm_r_lower": (-40, 0, 0)},
+                    mirror({"arm_r_upper": (-20, 30, 0), "arm_r_lower": (-40, 0, 0)}),
+                    {"body": (-6, 0, 0), "@body": (0, 10, 10)})
+    slam_both = merge({"arm_r_upper": (40, -10, 10), "arm_r_lower": (40, 0, 0), "arm_r_claw": (20, 0, 0)},
+                      mirror({"arm_r_upper": (40, -10, 10), "arm_r_lower": (40, 0, 0), "arm_r_claw": (20, 0, 0)}),
+                      {"body": (8, 0, 0), "@body": (0, -16, -10)})
+    attack_h = Anim("AttackHeavy", 32, keys=[(0, {}), (9, up_both), (12, slam_both), (18, slam_both), (32, {})])
+    shake = {"body": (-5, 4, 0), "arm_l_upper": (-10, 0, 10), "arm_r_upper": (-10, 0, -10), "@body": (0, 8, 3)}
+    hit = Anim("Hit", 16, keys=[(0, {}), (3, shake), (16, {})])
+    collapse = merge({
+        "leg_fl_thigh": (0, -40, 0), "leg_fr_thigh": (0, 40, 0), "leg_bl_thigh": (0, -40, 0), "leg_br_thigh": (0, 40, 0),
+        "leg_fl_shin": (0, -30, 0), "leg_fr_shin": (0, 30, 0), "leg_bl_shin": (0, -30, 0), "leg_br_shin": (0, 30, 0),
+        "arm_l_upper": (40, 20, 0), "arm_r_upper": (40, -20, 0), "arm_l_lower": (50, 0, 0), "arm_r_lower": (50, 0, 0),
+        "@body": (0, 0, -40), "body": (0, 3, 0)})
+    die = Anim("Death", 40, keys=[(0, {}), (6, shake), (26, collapse), (32, merge(collapse, {"@body": (0, 0, 5)})),
+                                  (40, collapse)])
+    fall = Anim("FallHole", 24, loop=True, keys=[
+        (0, merge(up_both, {"body": (0, 0, 0)})), (12, merge(slam_both, {"body": (0, 10, 0)})),
+        (24, merge(up_both, {"body": (0, 0, 0)})),
+    ])
+    return [idle, walk, attack_l, attack_h, hit, die, fall]
+
+
+# --------------------------------------------------------------------------------------------
+# El Gato Siniestro: flota tumbado (body, head, tail_01)
+# --------------------------------------------------------------------------------------------
+
+def cat_anims():
+    a = {"@body": (0, 0, 4), "head": (-3, 4, 5), "tail_01": (0, 10, 12)}
+    b = {"@body": (0, 0, -4), "head": (3, -4, -5), "tail_01": (0, -10, -12)}
+    idle = Anim("Idle", 72, loop=True, keys=[(0, a), (36, b), (72, a)])
+    t1 = {"@body": (0, 0, 2), "head": (-10, 8, 0), "tail_01": (0, 15, 20)}
+    t2 = {"@body": (0, 0, -2), "head": (6, -6, 0), "tail_01": (0, -5, -10)}
+    talk = Anim("Talk", 40, loop=True, keys=[(0, t1), (10, t2), (20, merge(t1, {"head": (-4, -14, 0)})), (30, t2), (40, t1)])
+    return [idle, talk]
+
+
+# --------------------------------------------------------------------------------------------
+
+CHARACTERS = [
+    # (prefijo, función del modelo, animaciones)
+    ("Kroker", C.kroker, kroker_anims),
+    ("Maton", C.maton, maton_anims),
+    ("Foox", C.foox, foox_anims),
+    ("Armatoste", C.armatoste, armatoste_anims),
+    ("BedBoss", C.bed_boss, bed_anims),
+    ("SinisterCat", C.sinister_cat, cat_anims),
+]
+
+
+def args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    only = []
+    if "--only" in argv:
+        i = argv.index("--only") + 1
+        while i < len(argv) and not argv[i].startswith("--"):
+            only.append(argv[i])
+            i += 1
+    out = os.path.join(ROOT, "Art", "Anims")
+    if "--out" in argv:
+        out = argv[argv.index("--out") + 1]
+    return {"only": set(only), "preview": "--preview" in argv, "out": out}
+
+
+def preview(arm_obj, mesh_obj, anim, path):
+    """Tira de 6 fotogramas de la animación, vista de lado, para revisarla sin abrir Unreal."""
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sc.display.shading.light = "STUDIO"
+    sc.display.shading.color_type = "MATERIAL"
+    sc.display.shading.show_object_outline = False
+    sc.view_settings.view_transform = "Standard"
+    sc.world = sc.world or bpy.data.worlds.new("PreviewWorld")
+    sc.world.color = (0.75, 0.75, 0.8)
+    sc.render.resolution_x, sc.render.resolution_y = 300, 300
+    sc.render.image_settings.file_format = "JPEG"
+    if "PreviewCam" not in bpy.data.objects:
+        cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
+        sc.collection.objects.link(cam)
+    cam = bpy.data.objects["PreviewCam"]
+    dims = mesh_obj.dimensions
+    size = max(dims.x, dims.y, dims.z)
+    cam.data.type = "ORTHO"
+    cam.data.clip_start, cam.data.clip_end = 1.0, 100000.0
+    cam.data.ortho_scale = size * 1.6
+    # vista de perfil desde la derecha del personaje, un poco por delante
+    cam.location = Vector((-size * 4.0, -size * 1.4, dims.z * 0.5 + size * 0.6))
+    target = Vector((0, 0, dims.z * 0.45))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sc.camera = cam
+    frames = [round(anim.length * i / 5) for i in range(6)]
+    imgs = []
+    base = os.path.splitext(path)[0]
+    for i, f in enumerate(frames):
+        sc.frame_set(f)
+        sc.render.filepath = "%s_%d.jpg" % (base, i)
+        bpy.ops.render.render(write_still=True)
+        imgs.append(sc.render.filepath)
+    return imgs
+
+
+def main():
+    opt = args()
+    done = []
+    for prefix, build, make in CHARACTERS:
+        if opt["only"] and prefix not in opt["only"]:
+            continue
+        K.reset_scene()
+        K.clear_material_cache()
+        arm, obj = build(None)
+        prepare(arm, obj)
+        for anim in make():
+            action = bake(arm, anim, prefix)
+            path = os.path.join(opt["out"], prefix, "A_%s_%s.fbx" % (prefix, anim.name))
+            export_anim(arm, action, path, anim.length)
+            if opt["preview"]:
+                preview(arm, obj, anim, os.path.join(ROOT, "docs", "anims", "%s_%s.jpg" % (prefix, anim.name)))
+            done.append(path)
+            print("Dreaming anim:", os.path.relpath(path, ROOT))
+    print("Dreaming: %d animaciones exportadas" % len(done))
+
+
+if __name__ == "__main__":
+    main()

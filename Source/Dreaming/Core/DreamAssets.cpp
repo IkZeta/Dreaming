@@ -1,5 +1,6 @@
 #include "Core/DreamAssets.h"
 
+#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -30,6 +31,17 @@ UStaticMesh* DreamAssets::LoadStatic(const TCHAR* Path)
 	return LoadIfExists<UStaticMesh>(Path);
 }
 
+UAnimSequence* DreamAssets::LoadAnim(const FString& Character, const TCHAR* Action)
+{
+	if (Character.IsEmpty() || !Action || !*Action)
+	{
+		return nullptr;
+	}
+	const FString Name = FString::Printf(TEXT("A_%s_%s"), *Character, Action);
+	const FString Path = FString::Printf(TEXT("/Game/Dreaming/Anims/%s/%s.%s"), *Character, *Name, *Name);
+	return LoadIfExists<UAnimSequence>(*Path);
+}
+
 USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 {
 	USkeletalMesh* CatMesh = Parent ? LoadSkeletal(SinisterCat) : nullptr;
@@ -43,5 +55,13 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 	Cat->SetupAttachment(Parent);
 	Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 	Cat->RegisterComponent();
+	// Flota respirando y moviendo la cola.
+	if (UAnimSequence* Idle = LoadAnim(TEXT("SinisterCat"), TEXT("Idle")))
+	{
+		if (Idle->GetSkeleton() == CatMesh->GetSkeleton())
+		{
+			Cat->PlayAnimation(Idle, true);
+		}
+	}
 	return Cat;
 }

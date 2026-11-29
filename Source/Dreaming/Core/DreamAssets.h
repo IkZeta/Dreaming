@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 
 class USkeletalMesh;
+class UAnimSequence;
 class UStaticMesh;
 class USceneComponent;
 class USkeletalMeshComponent;
@@ -41,6 +42,12 @@ namespace DreamAssets
 	/** Carga un esqueleto/malla sin avisos si no existe. */
 	DREAMING_API USkeletalMesh* LoadSkeletal(const TCHAR* Path);
 	DREAMING_API UStaticMesh* LoadStatic(const TCHAR* Path);
+
+	/**
+	 * Animaciones (tools/blender/anims_dreaming.py + tools/unreal/importar_animaciones.py):
+	 * /Game/Dreaming/Anims/<Personaje>/A_<Personaje>_<Accion>. nullptr si no está importada.
+	 */
+	DREAMING_API UAnimSequence* LoadAnim(const FString& Character, const TCHAR* Action);
 
 	/**
 	 * Crea en tiempo de ejecución un componente con el modelo del gato misterioso bajo Parent

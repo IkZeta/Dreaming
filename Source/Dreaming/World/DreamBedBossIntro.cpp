@@ -1,6 +1,7 @@
 #include "World/DreamBedBossIntro.h"
 
 #include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/DreamAssets.h"
 #include "Camera/CameraComponent.h"
@@ -108,6 +109,13 @@ void ADreamBedBossIntro::BeginPlay()
 		Bed->SetupAttachment(BedRoot);
 		Bed->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 		Bed->RegisterComponent();
+		if (UAnimSequence* BedIdle = DreamAssets::LoadAnim(TEXT("BedBoss"), TEXT("Idle")))
+		{
+			if (BedIdle->GetSkeleton() == BedModel->GetSkeleton())
+			{
+				Bed->PlayAnimation(BedIdle, true);
+			}
+		}
 		BedFrame->SetVisibility(false);
 		Headboard->SetVisibility(false);
 	}

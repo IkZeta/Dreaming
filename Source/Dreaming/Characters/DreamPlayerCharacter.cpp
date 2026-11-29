@@ -321,6 +321,7 @@ bool ADreamPlayerCharacter::TryUseEyeDrops()
 	bIsDrinking = true;
 	bIsAttacking = true; // bloquea atacar y esquivar mientras bebe
 	Attributes->Heal(Attributes->GetMaxHealth() * EyeDropHealFraction);
+	PlayDreamAnim(EDreamAnim::Drink, EyeDropUseDuration, false, false, true, 0.1f, 0.15f);
 	OnUsedEyeDrops();
 
 	GetWorldTimerManager().SetTimer(DrinkTimer, this, &ADreamPlayerCharacter::FinishDrinking, EyeDropUseDuration, false);
@@ -431,6 +432,12 @@ void ADreamPlayerCharacter::SitAtNightLight(ADreamNightLight* NightLight)
 	SetLockOnTarget(nullptr);
 	bIsAtNightLight = true;
 	LastNightLight = NightLight;
+	// Se sienta en el suelo junto a la lucecita y se queda ahí respirando.
+	GetCharacterMovement()->StopMovementImmediately();
+	if (!PlayDreamAnim(EDreamAnim::SitDown, -1.f, false, false, false, 0.15f, 0.15f, EDreamAnim::SitIdle))
+	{
+		PlayDreamAnim(EDreamAnim::SitIdle, -1.f, true, false, false, 0.3f);
+	}
 	OnSatAtNightLight(NightLight);
 }
 
@@ -462,6 +469,13 @@ void ADreamPlayerCharacter::LeaveNightLight()
 		return;
 	}
 	bIsAtNightLight = false;
+	if (!PlayDreamAnim(EDreamAnim::StandUp, 0.5f, false, false, false, 0.08f, 0.15f))
+	{
+		if (UDreamAnimInstance* Anim = GetDreamAnim())
+		{
+			Anim->StopAction(0.25f);
+		}
+	}
 	if (ADreamNightLight* Light = LastNightLight.Get())
 	{
 		Light->SetCatPresent(false);
@@ -539,7 +553,8 @@ bool ADreamPlayerCharacter::TryDodge()
 
 	// Rueda hacia donde apunta el stick/WASD; si no hay input, paso atrás.
 	FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
-	if (Direction.IsNearlyZero())
+	const bool bRoll = !Direction.IsNearlyZero();
+	if (!bRoll)
 	{
 		Direction = -GetActorForwardVector();
 	}
@@ -555,6 +570,11 @@ bool ADreamPlayerCharacter::TryDodge()
 	if (DodgeMontage)
 	{
 		PlayAnimMontage(DodgeMontage);
+	}
+	else
+	{
+		// Voltereta hacia donde va, o saltito atrás si no hay dirección.
+		PlayDreamAnim(bRoll ? EDreamAnim::Roll : EDreamAnim::Backstep, DodgeDuration, false, false, false, 0.05f, 0.12f);
 	}
 	OnDodged();
 

@@ -77,6 +77,7 @@ void ADreamCharacterBase::BeginPlay()
 
 	Attributes->OnDeath.AddDynamic(this, &ADreamCharacterBase::HandleDeath);
 	ApplyModel();
+	SetupAnimation();
 	EquipWeapon(EquippedWeapon);
 
 	const bool bHasRealMesh = GetMesh() && GetMesh()->GetSkeletalMeshAsset() != nullptr;
@@ -109,6 +110,39 @@ bool ADreamCharacterBase::ApplyModel()
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -ModelCapsuleHalfHeight), FRotator(0.f, -90.f, 0.f));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	return true;
+}
+
+void ADreamCharacterBase::SetupAnimation()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp || !MeshComp->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+	if (!MeshComp->GetAnimInstance() || MeshComp->GetAnimationMode() != EAnimationMode::AnimationBlueprint)
+	{
+		MeshComp->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		MeshComp->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
+	}
+	if (UDreamAnimInstance* Anim = GetDreamAnim())
+	{
+		Anim->ReloadAnimations();
+		const float SizeScale = FMath::Max(ModelCapsuleHalfHeight / 78.f, 0.3f);
+		Anim->WalkAnimSpeed = AnimWalkSpeed * SizeScale;
+		Anim->RunAnimSpeed = AnimRunSpeed * SizeScale;
+	}
+}
+
+UDreamAnimInstance* ADreamCharacterBase::GetDreamAnim() const
+{
+	return GetMesh() ? Cast<UDreamAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+}
+
+bool ADreamCharacterBase::PlayDreamAnim(EDreamAnim Action, float Duration, bool bLoop, bool bHold, bool bUpperBody,
+	float BlendIn, float BlendOut, EDreamAnim NextLoop)
+{
+	UDreamAnimInstance* Anim = GetDreamAnim();
+	return Anim && Anim->PlayAction(Action, Duration, bLoop, bHold, bUpperBody, BlendIn, BlendOut, NextLoop);
 }
 
 void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
@@ -183,14 +217,26 @@ bool ADreamCharacterBase::TryAttack(bool bHeavy)
 	bIsAttacking = true;
 
 	UAnimMontage* Montage = Weapon ? (bHeavy ? Weapon->HeavyAttackMontage : Weapon->LightAttackMontage).Get() : nullptr;
+	const float HitDelay = Weapon ? Weapon->HitDelay : 0.2f;
+	const float Recovery = Weapon ? Weapon->Recovery * (bHeavy ? 1.4f : 1.f) : 0.5f;
+
 	if (Montage)
 	{
 		PlayAnimMontage(Montage);
 	}
+	else
+	{
+		// Animación nativa: golpe de energía (bate, almohada, puño) o hechizo, ajustada a lo que dura el ataque.
+		const bool bMagic = Weapon && Weapon->WeaponCategory == EDreamWeaponCategory::Magic;
+		const EDreamAnim Action = bMagic ? (bHeavy ? EDreamAnim::CastHeavy : EDreamAnim::CastLight)
+		                                 : (bHeavy ? EDreamAnim::AttackHeavy : EDreamAnim::AttackLight);
+		const float Duration = FMath::Max(Recovery, HitDelay + 0.05f);
+		if (!PlayDreamAnim(Action, Duration, false, false, true, 0.06f, 0.15f) && bMagic)
+		{
+			PlayDreamAnim(bHeavy ? EDreamAnim::AttackHeavy : EDreamAnim::AttackLight, Duration, false, false, true, 0.06f, 0.15f);
+		}
+	}
 	OnAttackStarted(bHeavy);
-
-	const float HitDelay = Weapon ? Weapon->HitDelay : 0.2f;
-	const float Recovery = Weapon ? Weapon->Recovery * (bHeavy ? 1.4f : 1.f) : 0.5f;
 
 	FTimerManager& Timers = GetWorldTimerManager();
 	Timers.SetTimer(AttackHitTimer, FTimerDelegate::CreateUObject(this, &ADreamCharacterBase::ExecuteAttackHit, bHeavy), FMath::Max(HitDelay, 0.01f), false);
@@ -305,6 +351,12 @@ void ADreamCharacterBase::ReceiveDreamHit(float Damage, float PoiseDamage, FVect
 			? KnockbackForce * PoiseBrokenKnockbackMultiplier
 			: KnockbackForce * (1.f - KnockbackResistance);
 		ApplyKnockback(Direction, Force);
+
+		// Encoge al recibir el golpe, salvo a mitad de un ataque o esquiva (no se corta la animación).
+		if (!IsBusy())
+		{
+			PlayDreamAnim(EDreamAnim::Hit, -1.f, false, false, true, 0.05f, 0.15f);
+		}
 	}
 
 	OnHitReceived(DamageDone, bPoiseBroken);
@@ -341,6 +393,7 @@ void ADreamCharacterBase::FallIntoHole(ADreamHole* Hole, float FallDuration)
 	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 	GetCharacterMovement()->Velocity = FVector(0.f, 0.f, -200.f);
 
+	PlayDreamAnim(EDreamAnim::FallHole, -1.f, true, false, false, 0.15f);
 	OnStartedFalling();
 
 	GetWorldTimerManager().SetTimer(FallTimer, this, &ADreamCharacterBase::FinishFall, FMath::Max(FallDuration, 0.05f), false);
@@ -370,6 +423,11 @@ void ADreamCharacterBase::ResetFallState()
 	Capsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+
+	if (UDreamAnimInstance* Anim = GetDreamAnim())
+	{
+		Anim->ResetToLocomotion();
+	}
 }
 
 void ADreamCharacterBase::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
@@ -379,6 +437,12 @@ void ADreamCharacterBase::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
 	Timers.ClearTimer(AttackRecoveryTimer);
 	bIsAttacking = false;
 	bIsDodging = false;
+
+	// Al caer por un agujero sigue la animación de caída; si no, cae al suelo y se queda ahí.
+	if (Cause != EDreamDeathCause::DreamHole)
+	{
+		PlayDreamAnim(EDreamAnim::Death, -1.f, false, true, false, 0.1f);
+	}
 
 	OnDied(Killer, Cause);
 }
