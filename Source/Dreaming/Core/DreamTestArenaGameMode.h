@@ -37,11 +37,21 @@ protected:
 	virtual AActor* FindPlayerStart_Implementation(AController* Player, const FString& IncomingName) override;
 	virtual void SetPlayerDefaults(APawn* PlayerPawn) override;
 
-private:
+	// --- Piezas reutilizables para otros niveles generados por código (p. ej. el desván) ---
+
 	void EnsureArenaBuilt();
-	void BuildGeometry();
-	void SpawnGameplayActors();
+	virtual void BuildGeometry();
+	virtual void SpawnGameplayActors();
 	void CreateTestWeapons();
+	UDreamPajamaData* GetStarterPajama();
+
+	/** Actor vacío con raíz para colgar suelo, paredes y luces. */
+	AActor* SpawnGeometryRoot(const TCHAR* Name);
+
+	/** Sol, atmósfera, luz de cielo y niebla. */
+	void AddSkyAndFog(AActor* Geometry, float SunIntensity, const FLinearColor& SunColor, const FRotator& SunRotation);
+
+	void AddPointLight(AActor* Geometry, const FVector& Location, float Intensity, float Radius, const FLinearColor& Color);
 
 	UStaticMeshComponent* AddMesh(AActor* TargetActor, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide);
 	void SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen = 0.f, float CycleClosed = 0.f);

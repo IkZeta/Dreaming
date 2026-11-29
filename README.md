@@ -21,13 +21,23 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
 | Leche caliente (curación con cargas) | `ADreamPlayerCharacter::TryDrinkMilk` | 3 cargas que se rellenan al descansar |
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel navegable con mando |
-| Arena de pruebas | `ADreamTestArenaGameMode` | Se genera por código al darle a Play, sin mapas ni assets |
+| Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play |
+| Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |
+| Arena de pruebas | `ADreamTestArenaGameMode` | Todo a la vez, también por código |
 | Enemigos | `ADreamEnemyCharacter` | IA simple, recompensa (también si caen por un agujero), reaparecen al descansar. Variante acorazada que solo muere en un agujero |
 
-## Probar ya (arena de pruebas)
+## Probar ya
 
 Abre el proyecto y dale a **Play**. Mientras no haya mapas propios, el proyecto arranca en el mapa vacío
-del motor y `DreamTestArenaGameMode` construye una arena por código:
+del motor y se genera por código el **inicio del juego** (`DreamAtticGameMode`):
+
+- Kroker despierta en el desván y el **gato misterioso** le guía (sus frases muestran las teclas del mando o del teclado según lo que uses).
+- Recoge el bate y el pijama de rayas, pelea con unos Foox, descansa en la lucecita y tira al **Matón** por el agujero.
+- Baja las escaleras: el **jefe de la cama** te agarra con un brazo mecánico y te lanza al pasillo.
+
+### Arena de pruebas
+
+Para probar todo a la vez, en *World Settings* pon `DreamTestArenaGameMode` como *GameMode Override* y dale a Play:
 
 - Zona de inicio con una **lucecita de enchufe** (interactúa para descansar y abrir el menú de subir nivel).
 - Tres enemigos normales, un agujero fijo en una esquina y otro que **se abre y se cierra** solo.

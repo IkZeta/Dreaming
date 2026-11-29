@@ -92,17 +92,9 @@ void ADreamTestArenaGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 		Player->AddReality(StartingReality);
 	}
 	// El primer pijama de Kroker, el que encuentra en el desván.
-	if (!StarterPajama)
-	{
-		StarterPajama = NewObject<UDreamPajamaData>(this, TEXT("Pajama_Starter"));
-		StarterPajama->DisplayName = LOCTEXT("StarterPajama", "Striped pajamas");
-		StarterPajama->DamageReduction = 0.1f;
-		StarterPajama->PoiseBonus = 10.f;
-		StarterPajama->PlaceholderTint = FLinearColor(0.55f, 0.7f, 1.f);
-	}
 	if (!Player->GetEquippedPajama())
 	{
-		Player->EquipPajama(StarterPajama);
+		Player->EquipPajama(GetStarterPajama());
 	}
 }
 
@@ -157,16 +149,7 @@ UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* TargetActor, USta
 
 void ADreamTestArenaGameMode::BuildGeometry()
 {
-	UWorld* World = GetWorld();
-
-	FActorSpawnParameters Params;
-	Params.Name = TEXT("DreamArenaGeometry");
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AActor* Geometry = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
-	USceneComponent* Root = NewObject<USceneComponent>(Geometry, TEXT("Root"));
-	Root->SetMobility(EComponentMobility::Movable);
-	Geometry->SetRootComponent(Root);
-	Root->RegisterComponent();
+	AActor* Geometry = SpawnGeometryRoot(TEXT("DreamArenaGeometry"));
 
 	// Suelo a baldosas (la cara superior queda en Z = 0). El cubo básico mide 100 uds.
 	for (int32 I = -Arena::HalfTiles; I < Arena::HalfTiles; ++I)
@@ -187,14 +170,38 @@ void ADreamTestArenaGameMode::BuildGeometry()
 	AddMesh(Geometry, CubeMesh, FVector(-1400.f, -1400.f, 100.f), FVector(2.f, 2.f, 2.f), Arena::FloorB, true);
 	AddMesh(Geometry, CubeMesh, FVector(-600.f, 1500.f, 100.f), FVector(1.f, 4.f, 2.f), Arena::FloorB, true);
 
-	// Iluminación completa de exterior generada por código: sol de atardecer (tono de sueño),
-	// atmósfera para que haya cielo, luz de cielo en tiempo real y niebla.
+	AddSkyAndFog(Geometry, 8.f, FLinearColor(1.f, 0.85f, 0.95f), FRotator(-35.f, 35.f, 0.f));
+
+	// Luces de relleno lilas para el ambiente onírico.
+	AddPointLight(Geometry, FVector(-1600.f, 0.f, 700.f), 8000.f, 2600.f, FLinearColor(0.7f, 0.6f, 1.f));
+	AddPointLight(Geometry, FVector(0.f, -1600.f, 700.f), 8000.f, 2600.f, FLinearColor(0.7f, 0.6f, 1.f));
+	AddPointLight(Geometry, FVector(0.f, 1600.f, 700.f), 8000.f, 2600.f, FLinearColor(0.7f, 0.6f, 1.f));
+	AddPointLight(Geometry, FVector(1600.f, 0.f, 700.f), 8000.f, 2600.f, FLinearColor(0.7f, 0.6f, 1.f));
+}
+
+AActor* ADreamTestArenaGameMode::SpawnGeometryRoot(const TCHAR* Name)
+{
+	FActorSpawnParameters Params;
+	Params.Name = MakeUniqueObjectName(GetWorld()->GetCurrentLevel(), AActor::StaticClass(), Name);
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Geometry = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	USceneComponent* Root = NewObject<USceneComponent>(Geometry, TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Movable);
+	Geometry->SetRootComponent(Root);
+	Root->RegisterComponent();
+	return Geometry;
+}
+
+void ADreamTestArenaGameMode::AddSkyAndFog(AActor* Geometry, float SunIntensity, const FLinearColor& SunColor, const FRotator& SunRotation)
+{
+	USceneComponent* Root = Geometry->GetRootComponent();
+
 	UDirectionalLightComponent* Sun = NewObject<UDirectionalLightComponent>(Geometry, TEXT("DreamSun"));
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetupAttachment(Root);
-	Sun->SetWorldRotation(FRotator(-35.f, 35.f, 0.f));
-	Sun->SetIntensity(8.f);
-	Sun->SetLightColor(FLinearColor(1.f, 0.85f, 0.95f));
+	Sun->SetWorldRotation(SunRotation);
+	Sun->SetIntensity(SunIntensity);
+	Sun->SetLightColor(SunColor);
 	Sun->SetAtmosphereSunLight(true);
 	Sun->RegisterComponent();
 
@@ -215,22 +222,33 @@ void ADreamTestArenaGameMode::BuildGeometry()
 	Fog->SetFogDensity(0.02f);
 	Fog->SetFogInscatteringColor(FLinearColor(0.45f, 0.4f, 0.7f));
 	Fog->RegisterComponent();
+}
 
-	// Luces de relleno lilas para el ambiente onírico.
-	const FVector FillPositions[] = { FVector(-1600.f, 0.f, 700.f), FVector(0.f, -1600.f, 700.f), FVector(0.f, 1600.f, 700.f), FVector(1600.f, 0.f, 700.f) };
-	int32 FillIndex = 0;
-	for (const FVector& Pos : FillPositions)
+void ADreamTestArenaGameMode::AddPointLight(AActor* Geometry, const FVector& Location, float Intensity, float Radius, const FLinearColor& Color)
+{
+	UPointLightComponent* Light = NewObject<UPointLightComponent>(Geometry);
+	Light->SetMobility(EComponentMobility::Movable);
+	Light->SetupAttachment(Geometry->GetRootComponent());
+	Light->SetWorldLocation(Location);
+	Light->SetIntensity(Intensity);
+	Light->SetAttenuationRadius(Radius);
+	Light->SetLightColor(Color);
+	Light->SetCastShadows(false);
+	Light->RegisterComponent();
+}
+
+UDreamPajamaData* ADreamTestArenaGameMode::GetStarterPajama()
+{
+	if (!StarterPajama)
 	{
-		UPointLightComponent* Fill = NewObject<UPointLightComponent>(Geometry, *FString::Printf(TEXT("Fill%d"), FillIndex++));
-		Fill->SetMobility(EComponentMobility::Movable);
-		Fill->SetupAttachment(Root);
-		Fill->SetWorldLocation(Pos);
-		Fill->SetIntensity(8000.f);
-		Fill->SetAttenuationRadius(2600.f);
-		Fill->SetLightColor(FLinearColor(0.7f, 0.6f, 1.f));
-		Fill->SetCastShadows(false);
-		Fill->RegisterComponent();
+		StarterPajama = NewObject<UDreamPajamaData>(this, TEXT("Pajama_Starter"));
+		StarterPajama->DisplayName = LOCTEXT("StarterPajama", "Striped pajamas");
+		StarterPajama->Description = LOCTEXT("StarterPajamaDesc", "Kroker's first pajamas. Soft, a bit too big, and smells like home.");
+		StarterPajama->DamageReduction = 0.1f;
+		StarterPajama->PoiseBonus = 10.f;
+		StarterPajama->PlaceholderTint = FLinearColor(0.55f, 0.7f, 1.f);
 	}
+	return StarterPajama;
 }
 
 void ADreamTestArenaGameMode::SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen, float CycleClosed)

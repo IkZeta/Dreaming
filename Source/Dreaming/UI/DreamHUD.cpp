@@ -4,6 +4,8 @@
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
 #include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -39,6 +41,13 @@ FText ADreamHUD::GetKeyLabel(FName ActionId) const
 	if (ActionId == TEXT("Interact"))		{ return bPad ? LOCTEXT("PadA", "A / Cross") : FText::FromString(TEXT("E")); }
 	if (ActionId == TEXT("Heal"))			{ return bPad ? LOCTEXT("PadX", "X / Square") : FText::FromString(TEXT("R")); }
 	if (ActionId == TEXT("SwitchWeapon"))	{ return bPad ? LOCTEXT("PadRight", "D-pad Right") : FText::FromString(TEXT("Tab")); }
+	if (ActionId == TEXT("Move"))			{ return bPad ? LOCTEXT("PadLeftStick", "Left stick") : FText::FromString(TEXT("WASD")); }
+	if (ActionId == TEXT("Look"))			{ return bPad ? LOCTEXT("PadRightStick", "Right stick") : LOCTEXT("KeyMouse", "Mouse"); }
+	if (ActionId == TEXT("Attack"))			{ return bPad ? LOCTEXT("PadRB", "RB / R1") : LOCTEXT("KeyLMB", "Left click"); }
+	if (ActionId == TEXT("Heavy"))			{ return bPad ? LOCTEXT("PadRT", "RT / R2") : LOCTEXT("KeyRMB", "Right click"); }
+	if (ActionId == TEXT("Dodge"))			{ return bPad ? LOCTEXT("PadBDodge", "B / Circle") : LOCTEXT("KeySpace", "Space"); }
+	if (ActionId == TEXT("Jump"))			{ return bPad ? LOCTEXT("PadY", "Y / Triangle") : FText::FromString(TEXT("F")); }
+	if (ActionId == TEXT("LockOn"))			{ return bPad ? LOCTEXT("PadR3", "R3") : LOCTEXT("KeyMMB", "Middle click / Q"); }
 	if (ActionId == TEXT("Back"))			{ return bPad ? LOCTEXT("PadB", "B / Circle") : LOCTEXT("KeyBack", "Esc / Backspace"); }
 	return FText::GetEmpty();
 }
@@ -93,6 +102,8 @@ void ADreamHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void ADreamHUD::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	CatLineTimeLeft = FMath::Max(CatLineTimeLeft - DeltaSeconds, 0.f);
 
 	const ADreamPlayerCharacter* Player = GetDreamPlayer();
 	const bool bResting = Player && Player->IsResting() && !Player->IsDead();
@@ -159,6 +170,29 @@ void ADreamHUD::CloseLevelUpMenu()
 	{
 		Player->StopResting();
 	}
+}
+
+void ADreamHUD::ShowCatLine(const FText& InLine, float Duration)
+{
+	CatLine = InLine;
+	CatLineTimeLeft = FMath::Max(Duration, 1.f);
+}
+
+FText ADreamHUD::GetCatLineText() const
+{
+	if (CatLineTimeLeft <= 0.f)
+	{
+		return FText::GetEmpty();
+	}
+
+	FFormatNamedArguments Args;
+	for (const TCHAR* Id : { TEXT("Move"), TEXT("Look"), TEXT("Attack"), TEXT("Heavy"), TEXT("Dodge"), TEXT("Interact"),
+							 TEXT("Heal"), TEXT("LockOn"), TEXT("Switch"), TEXT("Jump") })
+	{
+		const FName ActionId = FCString::Strcmp(Id, TEXT("Switch")) == 0 ? FName(TEXT("SwitchWeapon")) : FName(Id);
+		Args.Add(Id, FText::Format(LOCTEXT("KeyBracketFmt", "[{0}]"), GetKeyLabel(ActionId)));
+	}
+	return FText::Format(CatLine, Args);
 }
 
 void ADreamHUD::RequestLevelUp(EDreamStat Stat)
@@ -234,6 +268,16 @@ void ADreamHUD::DrawEnemyBars()
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 1.f, Y + 8.f, Width + 2.f, 5.f);
 		DrawRect(bBroken ? (bBlinkOn ? FLinearColor(1.f, 0.8f, 0.2f) : FLinearColor(0.6f, 0.4f, 0.1f)) : FLinearColor(0.9f, 0.8f, 0.55f),
 			X, Y + 9.f, Width * (bBroken ? 1.f : PoisePct), 3.f);
+
+		if (!Enemy->EnemyName.IsEmpty() && GEngine)
+		{
+			float TextW = 0.f;
+			float TextH = 0.f;
+			const FString Label = Enemy->EnemyName.ToString();
+			UFont* Font = GEngine->GetSmallFont();
+			GetTextSize(Label, TextW, TextH, Font);
+			DrawText(Label, FLinearColor(0.95f, 0.92f, 0.85f), Screen.X - TextW * 0.5f, Y - TextH - 3.f, Font);
+		}
 	}
 }
 

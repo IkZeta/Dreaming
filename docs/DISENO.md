@@ -17,6 +17,23 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
   Ahí consigue el **bate** y su **primer pijama**, y empieza el **tutorial** (moverse, atacar, esquivar,
   la primera lucecita de enchufe, el primer agujero y el primer empuje).
 
+### Tutorial en el desván (guiado por el gato misterioso, como en Dreamed)
+
+1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
+2. Recoge el **bate** y el **pijama de rayas**.
+3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
+4. Primera **lucecita de enchufe** (descansar, subir nivel) y la **leche caliente**.
+5. Al final, un **Matón**: demasiado duro para vaciarle la vida a golpes. El gato enseña por primera vez
+   a romperle la postura y **tirarlo por un agujero**.
+
+### La habitación y el jefe de la cama
+
+- Al bajar las escaleras del desván se llega a la **habitación**, donde está el **jefe de la cama** con sus
+  **brazos mecánicos** (como en Dreamed).
+- Todavía es pronto para la pelea: salta una **cinemática** en la que un brazo agarra a Kroker y lo
+  **lanza contra la puerta**, sacándolo al **pasillo**. La puerta se cierra de golpe.
+- A partir de ahí toca **explorar la casa** para prepararse y volver a por él.
+
 ## Pijamas (armadura)
 
 Los pijamas son la armadura del juego. Cada uno es un `DreamPajamaData` con:
@@ -123,7 +140,8 @@ Nada de cadenas sueltas en la UI.
 1. ~~Arena de pruebas~~ (hecha por código: `DreamTestArenaGameMode`).
 2. ~~HUD~~ y ~~menú de subir nivel~~ (Slate por código). Falta el menú de pausa/opciones (idioma, sensibilidad, invertir cámara).
 3. ~~Leche caliente~~: 3 cargas, cura el 40 % de la vida y se rellena al descansar. Falta poder mejorarla.
-4. Nivel del desván (tutorial) con el bate y el primer pijama. Inventario para cambiar de pijama.
+4. ~~Desván (tutorial) y escena del jefe de la cama~~ (por código: `DreamAtticGameMode`). Falta: la casa a explorar,
+   la pelea con el jefe de la cama, una cinemática de verdad con Sequencer e inventario para cambiar de pijama.
 5. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
 5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
 6. Animaciones (montajes de ataque y esquiva) y efectos.

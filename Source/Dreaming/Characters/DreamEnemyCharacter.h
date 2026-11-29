@@ -19,6 +19,10 @@ class DREAMING_API ADreamEnemyCharacter : public ADreamCharacterBase
 public:
 	ADreamEnemyCharacter();
 
+	/** Nombre visible sobre la barra de vida (localizable). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Enemy")
+	FText EnemyName;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dreaming|Enemy", meta = (ClampMin = 0))
 	int32 RealityReward = 120;
 

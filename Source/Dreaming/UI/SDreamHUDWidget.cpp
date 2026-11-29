@@ -122,6 +122,41 @@ void SDreamHUDWidget::Construct(const FArguments& InArgs)
 			]
 		]
 
+		// El gato misterioso (tutorial), arriba en el centro
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Top)
+		.Padding(0.f, 70.f, 0.f, 0.f)
+		[
+			SNew(SBorder)
+			.Visibility(this, &SDreamHUDWidget::GetCatVisibility)
+			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+			.BorderBackgroundColor(FLinearColor(0.05f, 0.03f, 0.1f, 0.8f))
+			.Padding(FMargin(22.f, 12.f))
+			[
+				SNew(SBox)
+				.MaxDesiredWidth(760.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+					[
+						SNew(STextBlock)
+						.Font(SmallFont)
+						.ColorAndOpacity(FLinearColor(0.75f, 0.6f, 1.f))
+						.Text(LOCTEXT("CatName", "Mysterious cat"))
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock)
+						.Font(PromptFont)
+						.AutoWrapText(true)
+						.ColorAndOpacity(DreamHUDStyle::TextColor)
+						.Text(this, &SDreamHUDWidget::GetCatText)
+					]
+				]
+			]
+		]
+
 		// Pantalla de muerte
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
@@ -218,6 +253,18 @@ EVisibility SDreamHUDWidget::GetDeathVisibility() const
 	const ADreamHUD* HUD = OwnerHUD.Get();
 	const ADreamPlayerCharacter* Player = HUD ? HUD->GetDreamPlayer() : nullptr;
 	return (Player && Player->IsDead()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+}
+
+EVisibility SDreamHUDWidget::GetCatVisibility() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	return (HUD && HUD->IsCatSpeaking()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+}
+
+FText SDreamHUDWidget::GetCatText() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	return HUD ? HUD->GetCatLineText() : FText::GetEmpty();
 }
 
 EVisibility SDreamHUDWidget::GetGameplayVisibility() const

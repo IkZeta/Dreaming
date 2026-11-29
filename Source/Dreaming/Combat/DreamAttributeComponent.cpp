@@ -44,7 +44,7 @@ bool UDreamAttributeComponent::RaiseStat(EDreamStat Stat)
 
 float UDreamAttributeComponent::GetMaxHealth() const
 {
-	return 300.f + DreamStats::SoftCapped(Stats.Vitality, 40, 30.f, 8.f);
+	return (300.f + DreamStats::SoftCapped(Stats.Vitality, 40, 30.f, 8.f)) * MaxHealthScale;
 }
 
 float UDreamAttributeComponent::GetMaxStamina() const

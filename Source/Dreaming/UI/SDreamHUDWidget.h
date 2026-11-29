@@ -24,6 +24,8 @@ private:
 	FText GetPromptText() const;
 	EVisibility GetPromptVisibility() const;
 	EVisibility GetDeathVisibility() const;
+	EVisibility GetCatVisibility() const;
+	FText GetCatText() const;
 	EVisibility GetGameplayVisibility() const;
 
 	TWeakObjectPtr<ADreamHUD> OwnerHUD;

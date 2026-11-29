@@ -90,6 +90,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Attributes")
 	void RestoreAll();
 
+	/** Escala la vida máxima (enemigos flojos < 1, matones y jefes > 1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = 0.05))
+	float MaxHealthScale = 1.f;
+
 	/** Multiplicador de daño recibido. 1 = normal, 0 = inmune al daño (solo se le vence tirándolo a un agujero). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = 0))
 	float DamageTakenMultiplier = 1.f;

@@ -71,6 +71,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hole")
 	bool IsOpen() const { return bIsOpen; }
 
+	/** ¿Pisar este punto (a la altura de los pies) haría caer por el agujero? La IA lo usa para no tirarse sola. */
+	UFUNCTION(BlueprintPure, Category = "Hole")
+	bool IsFootOverHole(const FVector& FootLocation) const;
+
 	UPROPERTY(BlueprintAssignable, Category = "Hole")
 	FDreamOnHoleSwallowed OnSwallowed;
 

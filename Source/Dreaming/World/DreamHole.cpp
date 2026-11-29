@@ -112,3 +112,14 @@ void ADreamHole::Tick(float DeltaSeconds)
 		}
 	}
 }
+
+bool ADreamHole::IsFootOverHole(const FVector& FootLocation) const
+{
+	if (!bIsOpen)
+	{
+		return false;
+	}
+	const FVector Local = HoleArea->GetComponentTransform().InverseTransformPosition(FootLocation);
+	const FVector Extent = HoleArea->GetUnscaledBoxExtent();
+	return FMath::Abs(Local.X) <= Extent.X && FMath::Abs(Local.Y) <= Extent.Y && FMath::Abs(Local.Z) <= Extent.Z + 50.f;
+}

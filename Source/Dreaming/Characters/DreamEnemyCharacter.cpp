@@ -7,6 +7,9 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "World/DreamHole.h"
+#include "Components/CapsuleComponent.h"
 #include "TimerManager.h"
 
 ADreamEnemyCharacter::ADreamEnemyCharacter()
@@ -75,7 +78,43 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 
 	if (Distance > AttackRange)
 	{
-		AddMovementInput(ToPlayer.GetSafeNormal2D(), 1.f);
+		// No se tira solo a los agujeros: solo caen si los empujan.
+		const FVector Dir = ToPlayer.GetSafeNormal2D();
+		const FVector Foot = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+		const FVector Probe = Foot + Dir * (GetCapsuleComponent()->GetScaledCapsuleRadius() + 80.f);
+		bool bHoleAhead = false;
+		for (TActorIterator<ADreamHole> It(GetWorld()); It; ++It)
+		{
+			if (It->IsFootOverHole(Probe))
+			{
+				bHoleAhead = true;
+				break;
+			}
+		}
+		if (!bHoleAhead)
+		{
+			AddMovementInput(Dir, 1.f);
+		}
+		else
+		{
+			// Rodea el agujero por un lado.
+			const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector);
+			const FVector SideProbe = Foot + Side * 120.f;
+			bool bSideBlocked = false;
+			for (TActorIterator<ADreamHole> It(GetWorld()); It; ++It)
+			{
+				if (It->IsFootOverHole(SideProbe))
+				{
+					bSideBlocked = true;
+					break;
+				}
+			}
+			if (!bSideBlocked)
+			{
+				AddMovementInput(Side, 0.8f);
+			}
+			SetActorRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
+		}
 		return;
 	}
 
