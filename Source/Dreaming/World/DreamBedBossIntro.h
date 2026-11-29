@@ -60,6 +60,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
 	FVector ThrowTarget = FVector::ZeroVector;
 
+	/** Al terminar, Kroker y la cámara quedan mirando a este punto (la primera lucecita). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
+	FVector LandingLookAt = FVector::ZeroVector;
+
 	/** Actor que tapa la puerta cuando se cierra de golpe (opcional). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
 	TObjectPtr<AActor> DoorBlocker;

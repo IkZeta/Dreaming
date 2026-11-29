@@ -227,8 +227,20 @@ void ADreamBedBossIntro::FinishIntro()
 
 	if (ADreamPlayerCharacter* Player = Victim.Get())
 	{
+		// Queda mirando a la primera lucecita para que no tenga pérdida.
+		const FVector ToLook = LandingLookAt - Player->GetActorLocation();
+		const bool bHasLookAt = !LandingLookAt.IsZero() && !ToLook.IsNearlyZero();
+		if (bHasLookAt)
+		{
+			Player->SetActorRotation(FRotator(0.f, ToLook.Rotation().Yaw, 0.f));
+		}
+
 		if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
 		{
+			if (bHasLookAt)
+			{
+				PC->SetControlRotation(FRotator(-15.f, ToLook.Rotation().Yaw, 0.f));
+			}
 			Player->EnableInput(PC);
 			PC->SetViewTargetWithBlend(Player, 0.6f);
 

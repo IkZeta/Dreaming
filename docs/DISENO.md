@@ -22,7 +22,7 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
 2. Recoge el **bate** y el **pijama de rayas**.
 3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
-4. Primera **lucecita de enchufe** (descansar, subir nivel) y la **leche caliente**.
+4. La **leche caliente** (pocas cargas: todavía no hay dónde rellenarla).
 5. Al final, un **Matón**: demasiado duro para vaciarle la vida a golpes. El gato enseña por primera vez
    a romperle la postura y **tirarlo por un agujero**.
 
@@ -32,6 +32,8 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
   **brazos mecánicos** (como en Dreamed).
 - Todavía es pronto para la pelea: salta una **cinemática** en la que un brazo agarra a Kroker y lo
   **lanza contra la puerta**, sacándolo al **pasillo**. La puerta se cierra de golpe.
+- Kroker cae mirando a la **primera lucecita de enchufe**, nada más llegar al pasillo, para que no tenga
+  pérdida. El gato explica descansar y subir de nivel ahí.
 - A partir de ahí toca **explorar la casa** para prepararse y volver a por él.
 
 ## Pijamas (armadura)

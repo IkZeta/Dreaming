@@ -198,15 +198,8 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	SpawnCatLine(FVector(850.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), FVector(100.f, 600.f, 250.f));
 	SpawnCatLine(FVector(1400.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), FVector(100.f, 600.f, 250.f));
 	SpawnCatLine(FVector(1850.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to dodge. Mind your stamina."));
-	SpawnCatLine(FVector(2750.f, 0.f, 200.f), LOCTEXT("Cat5", "A night light. Rest there with {Interact}: you'll recover, the dream will reset... and you can use fragmented reality to grow stronger."));
-	SpawnCatLine(FVector(3300.f, 0.f, 200.f), LOCTEXT("Cat6", "If they hurt you, drink some warm milk with {Heal}. The night lights refill it."));
+	SpawnCatLine(FVector(3000.f, 0.f, 200.f), LOCTEXT("Cat6", "If they hurt you, drink some warm milk with {Heal}. You only have a few sips, so use them well."));
 	SpawnCatLine(FVector(4350.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Lock on with {LockOn}, break his poise (the golden bar) and push him into the hole. You don't need to empty his health."), FVector(150.f, 1100.f, 250.f));
-
-	// Primera lucecita de enchufe
-	if (ADreamNightLight* Light = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(2900.f, 450.f, 0.f), FRotator(0.f, -90.f, 0.f), Params))
-	{
-		Light->LightName = LOCTEXT("AtticLight", "Attic");
-	}
 
 	// Foox
 	SpawnFoox(FVector(2050.f, 250.f, 100.f), 180.f);
@@ -228,14 +221,15 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		if (ADreamBedBossIntro* Intro = World->SpawnActorDeferred<ADreamBedBossIntro>(ADreamBedBossIntro::StaticClass(), T))
 		{
 			Intro->ThrowTarget = FVector(7800.f, 1600.f, Z + 100.f);
+			Intro->LandingLookAt = FVector(7800.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
-			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. Explore the house, find what you need, grow stronger. Then we'll come back for it.");
+			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Rest there with {Interact}: you'll recover, refill your warm milk and grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
 			Intro->FinishSpawning(T);
 		}
 	}
 
-	// El pasillo: segunda lucecita y empieza la exploración de la casa
-	if (ADreamNightLight* HallLight = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(8600.f, 1950.f, Z), FRotator(0.f, -90.f, 0.f), Params))
+	// Primera lucecita de enchufe: justo delante de donde Kroker cae en el pasillo, para que no tenga pérdida.
+	if (ADreamNightLight* HallLight = World->SpawnActor<ADreamNightLight>(ADreamNightLight::StaticClass(), FVector(7800.f, 2050.f, Z), FRotator(0.f, -90.f, 0.f), Params))
 	{
 		HallLight->LightName = LOCTEXT("HallLight", "Hallway");
 	}
