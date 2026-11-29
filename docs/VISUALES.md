@@ -115,7 +115,8 @@ En el diálogo de importación:
 
 - **Skeletal Mesh** activado y **Skeleton** vacío (crea uno nuevo) la primera vez.
   `SK_Kroker` y `SK_Maton` comparten nombres de hueso, pero tienen proporciones distintas: déjales esqueletos separados.
-- **Import Uniform Scale** = 1. **Import Animations** desactivado.
+- Los FBX van en metros. Con el importador nuevo (Interchange) salen a su tamaño; con el clásico, pon
+  **Import Uniform Scale** = 100 (o activa *Convert Scene Unit*). **Import Animations** desactivado.
 - **Normals**: *Import Normals*. **Materials**: *Create New Materials* (o *Do Not Create* si vas a usar el material de color de vértice).
 - Si sale tumbado o 100 veces más grande, revisa que no hayas cambiado la escala de unidades de la escena de Blender.
 

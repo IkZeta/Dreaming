@@ -286,6 +286,11 @@ def import_fbx(made):
                 sm.set_editor_property("auto_generate_collision", True)
                 sm.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
                 sm.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+            # Los FBX de Blender guardan la geometría en metros (UnitScaleFactor = 100). El importador clásico
+            # no convierte unidades por su cuenta, así que sin esto todo sale 100 veces más pequeño.
+            data = ui.skeletal_mesh_import_data if skeletal else ui.static_mesh_import_data
+            data.set_editor_property("import_uniform_scale", 100.0)
+            data.set_editor_property("convert_scene_unit", False)
             t = unreal.AssetImportTask()
             t.filename = os.path.join(folder, f)
             t.destination_path = GAME + "/" + cat
