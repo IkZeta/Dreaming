@@ -298,6 +298,22 @@ def import_fbx(made):
             t.save = False
             t.options = ui
             tasks.append(t)
+    # Si la malla ya existe, Unreal hace una "reimportación" y usa los ajustes guardados en el asset en vez de
+    # los de arriba: se corrigen antes para que no arrastre una escala de una importación anterior.
+    for t in tasks:
+        name = os.path.splitext(os.path.basename(t.filename))[0]
+        path = t.destination_path + "/" + name
+        if not EAL.does_asset_exist(path):
+            continue
+        old = EAL.load_asset(path)
+        try:
+            data = old.get_editor_property("asset_import_data")
+            data.set_editor_property("import_uniform_scale", 1.0)
+            data.set_editor_property("convert_scene_unit", False)
+            data.set_editor_property("import_translation", unreal.Vector(0, 0, 0))
+            data.set_editor_property("import_rotation", unreal.Rotator(0, 0, 0))
+        except Exception as exc:
+            unreal.log_warning("[Dreaming] No pude ajustar la reimportación de %s: %s" % (name, exc))
     TOOLS.import_asset_tasks(tasks)
     _set_cvar("Interchange.FeatureFlags.Import.FBX 1")
 
