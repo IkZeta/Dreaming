@@ -488,11 +488,12 @@ def attic_layout():
     z = -400
     _floor(L, 10200, 12400, -1200, 1200, z)
     _wall(L, "x", -1200, 10200, 12400, z, 1, special={11300: "House/SM_Wall_4m_Window"})
-    _wall(L, "x", 1200, 10200, 12400, z, -1, special={10800: "House/SM_Wall_4m_Door"})
+    # hueco de 4 m: la Cama lanza a Kroker a través de él hasta el pasillo (y luego el código lo bloquea)
+    _wall(L, "x", 1200, 10200, 12400, z, -1, gaps=[(10600, 11000)])
     _wall(L, "y", 10200, -1200, 1200, z, 1, gaps=[(-300, 300)])
     _wall(L, "y", 12400, -1200, 1200, z, -1)
     L += [
-        ("House/SM_Door", 10855, 1200, z, 180, 1),
+        ("House/SM_Door", 10560, 1250, z, 120, 1),  # la puerta, arrancada y tirada junto al hueco
         ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
         ("Props/SM_Bookshelf", 12000, -1170, z, 0, 1),
         ("Props/SM_Nightstand", 10650, -1150, z, 0, 1),
@@ -590,6 +591,15 @@ def build_level():
             tags = list(a.get_editor_property("tags"))
             tags.append(unreal.Name(TAG))
             a.set_editor_property("tags", tags)
+    # GameMode de la base jugable: en mapas "L_..." solo coloca la parte jugable (no genera geometría)
+    try:
+        gm = unreal.load_class(None, "/Script/Dreaming.DreamAtticGameMode")
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        if gm and world:
+            world.get_world_settings().set_editor_property("default_game_mode", gm)
+            log("GameMode Override = DreamAtticGameMode")
+    except Exception as exc:
+        unreal.log_warning("[Dreaming] No pude poner DreamAtticGameMode (¿falta compilar la base jugable?): %s" % exc)
     les.save_current_level()
     log("Nivel montado: %s (%d actores)" % (LEVEL, len(spawned)))
 
