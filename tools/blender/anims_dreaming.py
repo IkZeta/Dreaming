@@ -484,7 +484,7 @@ def foox_anims():
         (0, float_a), (5, recoil),
         (20, merge({"body": (-30, 0, 160), "head": (30, 0, 0), "@body": (0, 10, 30), "~body": 0.75}, tail_wave(40))),
         (34, merge({"body": (-40, 0, 340), "head": (40, 0, 0), "@body": (0, 10, 60), "~body": 0.02}, tail_wave(60))),
-        (36, merge({"body": (-40, 0, 360), "@body": (0, 10, 62), "~body": 0.0}, tail_wave(60))),
+        (36, merge({"body": (-40, 0, 360), "@body": (0, 10, 62), "~body": 0.01}, tail_wave(60))),
     ])
     fall = Anim("FallHole", 24, loop=True, keys=[
         (0, merge({"body": (0, 0, 0), "head": (-30, 0, 0)}, tail_wave(30))),
