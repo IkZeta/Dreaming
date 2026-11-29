@@ -46,6 +46,31 @@ public:
 
 	// --- Valores derivados -----------------------------------------------
 
+	/** Valores derivados para un bloque de stats cualquiera (para previsualizar al subir de nivel). */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Attributes")
+	float ComputeMaxHealth(const FDreamStatBlock& InStats) const;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Attributes")
+	float ComputeMaxStamina(const FDreamStatBlock& InStats) const;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Attributes")
+	float ComputeMaxLucidity(const FDreamStatBlock& InStats) const;
+
+	/** Coste total de subir Count niveles seguidos empezando en FromLevel. */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Stats")
+	static int32 GetCostForLevels(int32 FromLevel, int32 Count);
+
+	/**
+	 * Aplica de golpe un reparto de puntos (cada stat >= el actual). Sube un nivel por punto.
+	 * No cobra: lo hace quien llama.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Stats")
+	bool ApplyStatAllocation(const FDreamStatBlock& NewStats);
+
+	/** Puntos de diferencia entre NewStats y los stats actuales (-1 si alguno baja o se pasa de 99). */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Stats")
+	int32 CountAllocatedPoints(const FDreamStatBlock& NewStats) const;
+
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Attributes")
 	float GetMaxHealth() const;
 

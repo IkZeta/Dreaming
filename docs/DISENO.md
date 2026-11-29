@@ -54,6 +54,10 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
   (si mueres en un agujero, en el último suelo seguro). Se recupera tocándola. Si mueres otra vez antes, desaparece.
 - Descansar en una **lucecita de enchufe** recupera la vida, la estamina y la lucidez, la fija como punto de reaparición,
   devuelve a los enemigos a su sitio y permite **subir de nivel** gastando realidad fragmentada.
+- Al descansar aparece el **gato misterioso** junto a la lucecita y se encarga de la subida de nivel, con el
+  mismo sistema que Dark Souls: repartes puntos con [-] / [+] en una asignación pendiente, ves el nivel
+  resultante, el coste total frente a tu realidad y cómo cambian vida, aguante, lucidez y el daño del arma
+  equipada. Solo al **confirmar** se cobra todo de golpe; salir sin confirmar no gasta nada.
 
 ## Stats
 

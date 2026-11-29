@@ -432,6 +432,7 @@ void ADreamPlayerCharacter::RestAt(ADreamNightLight* NightLight)
 		GM->ResetWorld();
 	}
 
+	NightLight->SetCatPresent(true);
 	OnRested(NightLight);
 }
 
@@ -442,6 +443,10 @@ void ADreamPlayerCharacter::StopResting()
 		return;
 	}
 	bIsResting = false;
+	if (ADreamNightLight* Light = LastNightLight.Get())
+	{
+		Light->SetCatPresent(false);
+	}
 	OnStoppedResting();
 }
 
@@ -461,6 +466,27 @@ bool ADreamPlayerCharacter::TryLevelUp(EDreamStat Stat)
 		return false;
 	}
 	Attributes->RaiseStat(Stat);
+	Attributes->RestoreAll();
+	return true;
+}
+
+bool ADreamPlayerCharacter::TryConfirmLevelUp(const FDreamStatBlock& NewStats)
+{
+	if (!bIsResting)
+	{
+		return false;
+	}
+	const int32 Points = Attributes->CountAllocatedPoints(NewStats);
+	if (Points <= 0)
+	{
+		return false;
+	}
+	const int32 Cost = UDreamAttributeComponent::GetCostForLevels(Attributes->Level, Points);
+	if (!SpendReality(Cost))
+	{
+		return false;
+	}
+	Attributes->ApplyStatAllocation(NewStats);
 	Attributes->RestoreAll();
 	return true;
 }

@@ -5,12 +5,17 @@
 #include "Core/DreamTypes.h"
 
 class ADreamHUD;
+class ADreamPlayerCharacter;
+class UDreamAttributeComponent;
 class SButton;
 
 /**
- * Menú de la lucecita: subir stats gastando realidad fragmentada.
+ * Subida de nivel con el gato misterioso, al estilo Dark Souls:
+ * se reparten puntos en una asignación pendiente ([-] / [+]), se ve el coste total,
+ * el nivel resultante y cómo cambian vida, aguante, lucidez y el daño del arma,
+ * y solo al confirmar se cobra la realidad fragmentada.
  * Se navega con ratón, con teclado (flechas + Enter) o con mando (cruceta/stick + A).
- * B / Escape / Retroceso cierran el menú.
+ * B / Escape / Retroceso cierran el menú sin gastar nada.
  */
 class SDreamLevelUpMenu : public SCompoundWidget
 {
@@ -27,12 +32,30 @@ public:
 
 private:
 	TSharedRef<SWidget> MakeStatRow(EDreamStat Stat);
+	TSharedRef<SWidget> MakePreviewRow(const FText& Label, TFunction<FText()> CurrentValue, TFunction<FText()> NewValue);
 
-	int32 GetLevel() const;
+	ADreamPlayerCharacter* GetPlayer() const;
+	UDreamAttributeComponent* GetAttributes() const;
+
+	/** Copia los stats actuales a la asignación pendiente. */
+	void ResetPending();
+
+	int32 GetCurrentLevel() const;
+	int32 GetPendingPoints() const;
+	int32 GetPendingCost() const;
+	int32 GetCostWithOneMore() const;
 	int32 GetReality() const;
-	int32 GetCost() const;
-	bool CanAffordLevel() const;
+
+	bool CanIncrease(EDreamStat Stat) const;
+	bool CanDecrease(EDreamStat Stat) const;
+	void Increase(EDreamStat Stat);
+	void Decrease(EDreamStat Stat);
+	void Confirm();
+
+	FText GetWeaponDamageText(bool bPending) const;
 
 	TWeakObjectPtr<ADreamHUD> OwnerHUD;
 	TSharedPtr<SButton> FirstButton;
+	TSharedPtr<SButton> LeaveButton;
+	FDreamStatBlock PendingStats;
 };

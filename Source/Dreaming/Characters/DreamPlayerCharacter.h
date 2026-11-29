@@ -81,6 +81,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Rest")
 	int32 GetNextLevelCost() const;
 
+	/**
+	 * Sistema "a lo Dark Souls": el gato recibe un reparto de puntos ya previsualizado
+	 * y lo confirma de golpe, cobrando el coste de todos los niveles. Solo descansando.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
+	bool TryConfirmLevelUp(const FDreamStatBlock& NewStats);
+
 	/** Sube un stat pagando realidad. Solo funciona descansando en una lucecita. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
 	bool TryLevelUp(EDreamStat Stat);

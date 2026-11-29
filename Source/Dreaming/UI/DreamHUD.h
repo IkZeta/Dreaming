@@ -43,6 +43,9 @@ public:
 	bool IsCatSpeaking() const { return CatLineTimeLeft > 0.f; }
 
 	void RequestLevelUp(EDreamStat Stat);
+
+	/** Confirma el reparto de puntos del menú del gato (cobra todos los niveles de golpe). */
+	bool RequestConfirmLevelUp(const FDreamStatBlock& NewStats);
 	void CloseLevelUpMenu();
 
 	/** Muestra u oculta las barras sobre los enemigos. */

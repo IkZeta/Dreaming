@@ -203,6 +203,12 @@ void ADreamHUD::RequestLevelUp(EDreamStat Stat)
 	}
 }
 
+bool ADreamHUD::RequestConfirmLevelUp(const FDreamStatBlock& NewStats)
+{
+	ADreamPlayerCharacter* Player = GetDreamPlayer();
+	return Player && Player->TryConfirmLevelUp(NewStats);
+}
+
 // --- Canvas: barras sobre enemigos y objetivo fijado ----------------------------
 
 void ADreamHUD::DrawHUD()
