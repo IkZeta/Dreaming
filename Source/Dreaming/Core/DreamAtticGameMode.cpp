@@ -5,6 +5,9 @@
 #include "Combat/DreamAttributeComponent.h"
 #include "Combat/DreamWeaponData.h"
 #include "Components/BoxComponent.h"
+#include "Core/DreamAssets.h"
+#include "Engine/StaticMesh.h"
+#include "World/DreamHole.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "World/DreamBedBossIntro.h"
@@ -130,10 +133,11 @@ void ADreamAtticGameMode::BuildGeometry()
 
 ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, float Yaw)
 {
-	const FTransform T(FRotator(0.f, Yaw, 0.f), Location, FVector(0.75f));
+	FTransform T(FRotator(0.f, Yaw, 0.f), Location, FVector(0.75f));
 	ADreamEnemyCharacter* Foox = GetWorld()->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (Foox)
 	{
+		SetupEnemyModel(Foox, DreamAssets::Foox, 40.f, 52.f, T);
 		Foox->EnemyName = LOCTEXT("Foox", "Foox");
 		Foox->RealityReward = 60;
 		Foox->UnarmedDamage = 25.f;
@@ -150,10 +154,11 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 
 ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, float Yaw)
 {
-	const FTransform T(FRotator(0.f, Yaw, 0.f), Location, FVector(1.5f));
+	FTransform T(FRotator(0.f, Yaw, 0.f), Location, FVector(1.5f));
 	ADreamEnemyCharacter* Bully = GetWorld()->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (Bully)
 	{
+		SetupEnemyModel(Bully, DreamAssets::Maton, 70.f, 120.f, T);
 		Bully->EnemyName = LOCTEXT("Bully", "Bully");
 		Bully->RealityReward = 800;
 		Bully->UnarmedDamage = 70.f;
@@ -232,7 +237,15 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	SpawnFoox(FVector(5400.f, 0.f, 100.f), 180.f);
 
 	// El Matón, junto al agujero
-	SpawnHole(FVector(R + 1100.f, 0.f, -100.f), FVector2D(300.f, 300.f), -140.f);
+	ADreamHole* BullyHole = SpawnHole(FVector(R + 1100.f, 0.f, -100.f), FVector2D(300.f, 300.f), -140.f);
+	if (UStaticMesh* HoleModel = BullyHole ? DreamAssets::LoadStatic(DreamAssets::DreamHole) : nullptr)
+	{
+		// El modelo del agujero de sueño, a ras de suelo, donde L_Desvan tiene el suelo roto.
+		BullyHole->HoleVisual->SetStaticMesh(HoleModel);
+		BullyHole->HoleVisual->SetWorldLocation(FVector(R + 1100.f, 0.f, 0.f));
+		BullyHole->HoleVisual->SetWorldScale3D(FVector(1.875f));
+		BullyHole->HoleVisual->SetMaterial(0, nullptr);
+	}
 	SpawnBully(FVector(R + 1100.f, 700.f, 180.f), -90.f);
 
 	// Red de seguridad bajo todo el nivel

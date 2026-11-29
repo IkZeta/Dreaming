@@ -1,5 +1,8 @@
 #include "Characters/DreamPlayerCharacter.h"
 
+#include "Core/DreamAssets.h"
+#include "Engine/SkeletalMesh.h"
+
 #include "Camera/CameraComponent.h"
 #include "Combat/DreamAttributeComponent.h"
 #include "Combat/DreamPajamaData.h"
@@ -58,6 +61,11 @@ ADreamPlayerCharacter::ADreamPlayerCharacter()
 	FollowCamera->SetFieldOfView(80.f);
 
 	RealityPickupClass = ADreamRealityPickup::StaticClass();
+
+	// Modelo de Kroker importado de Blender (si aún no está, se usan las formas provisionales).
+	ModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::Kroker));
+	ModelCapsuleRadius = 35.f;
+	ModelCapsuleHalfHeight = 78.f;
 }
 
 void ADreamPlayerCharacter::BeginPlay()

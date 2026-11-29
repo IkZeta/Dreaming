@@ -1,5 +1,8 @@
 #include "World/DreamBedBossIntro.h"
 
+#include "Engine/SkeletalMesh.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/DreamAssets.h"
 #include "Camera/CameraComponent.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Components/BoxComponent.h"
@@ -95,8 +98,24 @@ void ADreamBedBossIntro::BeginPlay()
 			MID->SetVectorParameterValue(TEXT("Color"), Color);
 		}
 	};
-	Paint(BedFrame, Wood);
-	Paint(Headboard, Wood);
+	// Modelo de la cama: sustituye al somier y al cabecero provisionales. Los brazos mecánicos de la escena
+	// siguen siendo piezas aparte mientras no haya animaciones; el modelo mira hacia el jugador (-X).
+	if (USkeletalMesh* BedModel = DreamAssets::LoadSkeletal(DreamAssets::BedBoss))
+	{
+		USkeletalMeshComponent* Bed = NewObject<USkeletalMeshComponent>(this, TEXT("BedModel"));
+		Bed->SetSkeletalMesh(BedModel);
+		Bed->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Bed->SetupAttachment(BedRoot);
+		Bed->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+		Bed->RegisterComponent();
+		BedFrame->SetVisibility(false);
+		Headboard->SetVisibility(false);
+	}
+	else
+	{
+		Paint(BedFrame, Wood);
+		Paint(Headboard, Wood);
+	}
 	Paint(GrabArm, Metal);
 	Paint(OtherArm, Metal);
 

@@ -91,4 +91,7 @@ protected:
 
 private:
 	void UpdateGlow();
+
+	/** true si se usa el modelo importado en vez de la bolita provisional. */
+	bool bUsingModel = false;
 };

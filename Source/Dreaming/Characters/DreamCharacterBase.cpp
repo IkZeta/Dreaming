@@ -1,5 +1,7 @@
 #include "Characters/DreamCharacterBase.h"
 
+#include "Engine/SkeletalMesh.h"
+#include "Core/DreamAssets.h"
 #include "Animation/AnimMontage.h"
 #include "Engine/StaticMesh.h"
 
@@ -74,6 +76,7 @@ void ADreamCharacterBase::BeginPlay()
 	Super::BeginPlay();
 
 	Attributes->OnDeath.AddDynamic(this, &ADreamCharacterBase::HandleDeath);
+	ApplyModel();
 	EquipWeapon(EquippedWeapon);
 
 	const bool bHasRealMesh = GetMesh() && GetMesh()->GetSkeletalMeshAsset() != nullptr;
@@ -83,6 +86,29 @@ void ADreamCharacterBase::BeginPlay()
 	{
 		RefreshPlaceholderColor();
 	}
+}
+
+bool ADreamCharacterBase::ApplyModel()
+{
+	if (GetMesh()->GetSkeletalMeshAsset())
+	{
+		return true; // ya tiene modelo (p. ej. puesto en un Blueprint)
+	}
+	if (ModelAsset.IsNull())
+	{
+		return false;
+	}
+	USkeletalMesh* Model = DreamAssets::LoadSkeletal(*ModelAsset.ToSoftObjectPath().ToString());
+	if (!Model)
+	{
+		return false;
+	}
+
+	GetCapsuleComponent()->SetCapsuleSize(ModelCapsuleRadius, ModelCapsuleHalfHeight);
+	GetMesh()->SetSkeletalMesh(Model);
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -ModelCapsuleHalfHeight), FRotator(0.f, -90.f, 0.f));
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	return true;
 }
 
 void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)

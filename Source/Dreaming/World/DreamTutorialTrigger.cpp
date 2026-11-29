@@ -1,5 +1,6 @@
 #include "World/DreamTutorialTrigger.h"
 
+#include "Core/DreamAssets.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -54,11 +55,26 @@ void ADreamTutorialTrigger::BeginPlay()
 
 	TriggerArea->OnComponentBeginOverlap.AddDynamic(this, &ADreamTutorialTrigger::HandleOverlap);
 
-	for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
+	// Si está el modelo del gato misterioso, sustituye a las formas provisionales.
+	if (DreamAssets::SpawnCatModel(CatSpot))
 	{
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
+			Part->DestroyComponent();
+		}
+		CatBody = nullptr;
+		CatHead = nullptr;
+		CatEarLeft = nullptr;
+		CatEarRight = nullptr;
+	}
+	else
+	{
+		for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
+		{
+			if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
+			}
 		}
 	}
 	SetCatVisible(false);

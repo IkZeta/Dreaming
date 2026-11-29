@@ -16,6 +16,8 @@
 #include "Components/PostProcessComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
+#include "Core/DreamAssets.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -123,6 +125,19 @@ void ADreamTestArenaGameMode::EnsureArenaBuilt()
 		GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::Cyan, TEXT("Dreaming: arena de pruebas construida"));
 	}
 #endif
+}
+
+bool ADreamTestArenaGameMode::SetupEnemyModel(ADreamEnemyCharacter* Enemy, const TCHAR* ModelPath, float CapsuleRadius, float CapsuleHalfHeight, FTransform& InOutTransform) const
+{
+	if (!Enemy || !DreamAssets::LoadSkeletal(ModelPath))
+	{
+		return false;
+	}
+	Enemy->ModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(ModelPath));
+	Enemy->ModelCapsuleRadius = CapsuleRadius;
+	Enemy->ModelCapsuleHalfHeight = CapsuleHalfHeight;
+	InOutTransform.SetScale3D(FVector::OneVector);
+	return true;
 }
 
 UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* TargetActor, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide)
@@ -285,13 +300,13 @@ UDreamPajamaData* ADreamTestArenaGameMode::GetStarterPajama()
 	return StarterPajama;
 }
 
-void ADreamTestArenaGameMode::SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen, float CycleClosed)
+ADreamHole* ADreamTestArenaGameMode::SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen, float CycleClosed)
 {
 	const FTransform Transform(Center);
 	ADreamHole* Hole = GetWorld()->SpawnActorDeferred<ADreamHole>(ADreamHole::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!Hole)
 	{
-		return;
+		return nullptr;
 	}
 	Hole->HoleArea->SetBoxExtent(FVector(HalfSize.X, HalfSize.Y, 150.f));
 	Hole->CycleOpenSeconds = CycleOpen;
@@ -308,6 +323,7 @@ void ADreamTestArenaGameMode::SpawnHole(const FVector& Center, const FVector2D& 
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Arena::VoidColor);
 	}
+	return Hole;
 }
 
 void ADreamTestArenaGameMode::SpawnGameplayActors()
@@ -344,9 +360,10 @@ void ADreamTestArenaGameMode::SpawnGameplayActors()
 	}
 
 	// Enemigo acorazado en mitad del puente: inmune al daño, hay que romperle la postura y tirarlo.
-	const FTransform ArmoredTransform(FRotator(0.f, 180.f, 0.f), FVector(1600.f, 0.f, 160.f), FVector(1.3f));
+	FTransform ArmoredTransform(FRotator(0.f, 180.f, 0.f), FVector(1600.f, 0.f, 200.f), FVector(1.3f));
 	if (ADreamEnemyCharacter* Armored = World->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), ArmoredTransform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 	{
+		SetupEnemyModel(Armored, DreamAssets::Armatoste, 90.f, 158.f, ArmoredTransform);
 		Armored->bOnlyDefeatedByHoles = true;
 		Armored->RealityReward = 2000;
 		Armored->UnarmedDamage = 90.f;
@@ -381,6 +398,11 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 	UDreamWeaponData* Bat = Make(TEXT("Weapon_Bat"), LOCTEXT("Bat", "Bat"), EDreamWeaponCategory::Energy);
 	Bat->Mesh = CylinderMesh;
 	Bat->MeshScale = FVector(0.12f, 0.12f, 0.9f);
+	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::Bat))
+	{
+		Bat->Mesh = Model;
+		Bat->MeshScale = FVector::OneVector;
+	}
 	Bat->BaseDamage = 110.f;
 	Bat->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::B);
 	Bat->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::E);
@@ -396,6 +418,11 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 	UDreamWeaponData* Pillow = Make(TEXT("Weapon_Pillow"), LOCTEXT("Pillow", "Pillow"), EDreamWeaponCategory::Energy);
 	Pillow->Mesh = CubeMesh;
 	Pillow->MeshScale = FVector(0.5f, 0.35f, 0.15f);
+	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::Pillow))
+	{
+		Pillow->Mesh = Model;
+		Pillow->MeshScale = FVector::OneVector;
+	}
 	Pillow->BaseDamage = 45.f;
 	Pillow->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::C);
 	Pillow->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);
@@ -410,6 +437,11 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 	UDreamWeaponData* Book = Make(TEXT("Weapon_Book"), LOCTEXT("Book", "Storybook"), EDreamWeaponCategory::Magic);
 	Book->Mesh = CubeMesh;
 	Book->MeshScale = FVector(0.3f, 0.22f, 0.08f);
+	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::StoryBook))
+	{
+		Book->Mesh = Model;
+		Book->MeshScale = FVector::OneVector;
+	}
 	Book->BaseDamage = 95.f;
 	Book->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::A);
 	Book->Requirements.Add(EDreamStat::Imagination, 10);
@@ -425,6 +457,11 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 	UDreamWeaponData* FingerGun = Make(TEXT("Weapon_FingerGun"), LOCTEXT("FingerGun", "Finger gun"), EDreamWeaponCategory::Magic);
 	FingerGun->Mesh = ConeMesh;
 	FingerGun->MeshScale = FVector(0.1f, 0.1f, 0.2f);
+	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::FingerGun))
+	{
+		FingerGun->Mesh = Model;
+		FingerGun->MeshScale = FVector::OneVector;
+	}
 	FingerGun->BaseDamage = 45.f;
 	FingerGun->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::B);
 	FingerGun->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);

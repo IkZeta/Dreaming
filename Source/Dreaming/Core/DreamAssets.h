@@ -1,0 +1,50 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+class USkeletalMesh;
+class UStaticMesh;
+class USceneComponent;
+class USkeletalMeshComponent;
+
+/**
+ * Rutas de los modelos importados desde Blender (tools/unreal/importar_dreaming.py)
+ * y ayudas para cargarlos sin romper nada si todavía no están en el proyecto:
+ * si un asset no existe se devuelve nullptr y el juego sigue con las formas provisionales.
+ *
+ * Convenciones de los modelos: pivote en los pies, miran a +Y (Yaw -90 para mirar a +X),
+ * sin socket de arma (se usa el hueso "hand_r"); las armas tienen el pivote en la empuñadura y apuntan a +Z.
+ */
+namespace DreamAssets
+{
+	// Personajes
+	inline const TCHAR* Kroker = TEXT("/Game/Dreaming/Characters/SK_Kroker.SK_Kroker");
+	inline const TCHAR* SinisterCat = TEXT("/Game/Dreaming/Characters/SK_SinisterCat.SK_SinisterCat");
+	inline const TCHAR* Foox = TEXT("/Game/Dreaming/Enemies/SK_Foox.SK_Foox");
+	inline const TCHAR* Maton = TEXT("/Game/Dreaming/Enemies/SK_Maton.SK_Maton");
+	inline const TCHAR* Armatoste = TEXT("/Game/Dreaming/Enemies/SK_Armatoste.SK_Armatoste");
+	inline const TCHAR* BedBoss = TEXT("/Game/Dreaming/Bosses/SK_BedBoss.SK_BedBoss");
+
+	// Armas
+	inline const TCHAR* Bat = TEXT("/Game/Dreaming/Weapons/SM_Bat.SM_Bat");
+	inline const TCHAR* Pillow = TEXT("/Game/Dreaming/Weapons/SM_Pillow.SM_Pillow");
+	inline const TCHAR* StoryBook = TEXT("/Game/Dreaming/Weapons/SM_StoryBook.SM_StoryBook");
+	inline const TCHAR* FingerGun = TEXT("/Game/Dreaming/Weapons/SM_FingerGun.SM_FingerGun");
+
+	// Mundo
+	inline const TCHAR* NightLightWall = TEXT("/Game/Dreaming/World/SM_NightLight_Wall.SM_NightLight_Wall");
+	inline const TCHAR* NightLightFloor = TEXT("/Game/Dreaming/World/SM_NightLight_Floor.SM_NightLight_Floor");
+	inline const TCHAR* DreamHole = TEXT("/Game/Dreaming/World/SM_DreamHole.SM_DreamHole");
+	inline const TCHAR* RealityShard = TEXT("/Game/Dreaming/World/SM_RealityShard.SM_RealityShard");
+	inline const TCHAR* RealityStain = TEXT("/Game/Dreaming/World/SM_RealityStain.SM_RealityStain");
+
+	/** Carga un esqueleto/malla sin avisos si no existe. */
+	DREAMING_API USkeletalMesh* LoadSkeletal(const TCHAR* Path);
+	DREAMING_API UStaticMesh* LoadStatic(const TCHAR* Path);
+
+	/**
+	 * Crea en tiempo de ejecución un componente con el modelo del gato misterioso bajo Parent
+	 * (mirando hacia el +X de Parent). Devuelve nullptr si el modelo no está.
+	 */
+	DREAMING_API USkeletalMeshComponent* SpawnCatModel(USceneComponent* Parent);
+}

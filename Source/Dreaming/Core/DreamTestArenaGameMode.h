@@ -4,6 +4,8 @@
 #include "Core/DreamingGameMode.h"
 #include "DreamTestArenaGameMode.generated.h"
 
+class ADreamEnemyCharacter;
+class ADreamHole;
 class UDreamWeaponData;
 class UDreamPajamaData;
 class UStaticMesh;
@@ -53,8 +55,14 @@ protected:
 
 	void AddPointLight(AActor* Geometry, const FVector& Location, float Intensity, float Radius, const FLinearColor& Color);
 
+	/**
+	 * Pone un modelo importado a un enemigo recién creado con SpawnActorDeferred. Si el modelo existe,
+	 * deja la escala del transform en 1 (los modelos ya tienen su tamaño real) y devuelve true.
+	 */
+	bool SetupEnemyModel(ADreamEnemyCharacter* Enemy, const TCHAR* ModelPath, float CapsuleRadius, float CapsuleHalfHeight, FTransform& InOutTransform) const;
+
 	UStaticMeshComponent* AddMesh(AActor* TargetActor, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide);
-	void SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen = 0.f, float CycleClosed = 0.f);
+	ADreamHole* SpawnHole(const FVector& Center, const FVector2D& HalfSize, float VisualZOffset, float CycleOpen = 0.f, float CycleClosed = 0.f);
 
 	UPROPERTY()
 	TObjectPtr<AActor> ArenaPlayerStart;

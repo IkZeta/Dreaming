@@ -20,6 +20,7 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Empujes | `ADreamCharacterBase::ReceiveDreamHit` | Resistencia al empuje; con la postura rota salen volando |
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
 | Gotas para los ojos (el "estus") | `ADreamPlayerCharacter::TryUseEyeDrops` | Las regala el gato tras la primera subida de nivel. 3 cargas que se rellenan al descansar |
+| Modelos de Blender | `DreamAssets` (Core/DreamAssets.h) | Kroker, Foox, Matón, Armatoste, cama, gato, armas, lucecita, agujero y mancha se cargan por ruta (/Game/Dreaming/...). Si un asset no está, se usan las formas provisionales |
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel del gato a lo Dark Souls (reparto pendiente, previsualización y confirmar), navegable con mando |
 | Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play (desván en forma de pasillo largo y lineal). En mapas con geometría propia (nombre `L_...`, como L_Desvan) no genera geometría, solo la parte jugable |
 | Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |

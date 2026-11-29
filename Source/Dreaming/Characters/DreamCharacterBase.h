@@ -8,6 +8,7 @@
 class UDreamAttributeComponent;
 class UDreamWeaponData;
 class UStaticMeshComponent;
+class USkeletalMesh;
 class ADreamHole;
 
 /**
@@ -40,6 +41,23 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Placeholder")
 	FLinearColor PlaceholderColor = FLinearColor(0.8f, 0.8f, 0.9f);
+
+	/**
+	 * Modelo importado (p. ej. SK_Kroker). Si existe se pone en el Mesh al empezar, con la cápsula indicada,
+	 * y se ocultan las formas provisionales. Si no está en el proyecto, se siguen usando las formas.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	TSoftObjectPtr<USkeletalMesh> ModelAsset;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float ModelCapsuleRadius = 35.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float ModelCapsuleHalfHeight = 78.f;
+
+	/** Pone ModelAsset en el Mesh (pivote en los pies, mirando a +Y). Devuelve true si hay modelo. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Model")
+	bool ApplyModel();
 
 	/** Aplica PlaceholderColor al cuerpo provisional. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Placeholder")

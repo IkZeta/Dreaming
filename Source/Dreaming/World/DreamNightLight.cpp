@@ -1,5 +1,6 @@
 #include "World/DreamNightLight.h"
 
+#include "Core/DreamAssets.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
@@ -72,13 +73,37 @@ ADreamNightLight::ADreamNightLight()
 void ADreamNightLight::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Modelo de la lucecita de pared: pegado a la pared que queda detrás (el -X del actor).
+	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::NightLightWall))
+	{
+		PlugMesh->SetStaticMesh(Model);
+		PlugMesh->SetRelativeLocationAndRotation(FVector(-45.f, 0.f, 35.f), FRotator(0.f, -90.f, 0.f));
+		PlugMesh->SetRelativeScale3D(FVector::OneVector);
+		bUsingModel = true;
+	}
 	UpdateGlow();
 
-	for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
+	// Si está el modelo del gato misterioso, sustituye a las formas provisionales.
+	if (DreamAssets::SpawnCatModel(CatSpot))
 	{
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
+			Part->DestroyComponent();
+		}
+		CatBody = nullptr;
+		CatHead = nullptr;
+		CatEarLeft = nullptr;
+		CatEarRight = nullptr;
+	}
+	else
+	{
+		for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
+		{
+			if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
+			}
 		}
 	}
 	SetCatPresent(false);
@@ -105,7 +130,7 @@ void ADreamNightLight::UpdateGlow()
 {
 	Glow->SetIntensity(bLit ? LitIntensity : UnlitIntensity);
 
-	if (UMaterialInstanceDynamic* MID = PlugMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = bUsingModel ? nullptr : PlugMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), bLit ? FLinearColor(1.f, 0.8f, 0.4f) : FLinearColor(0.3f, 0.25f, 0.2f));
 	}
