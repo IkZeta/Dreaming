@@ -5,6 +5,7 @@
 #include "DreamTutorialTrigger.generated.h"
 
 class UBoxComponent;
+class ADreamPlayerCharacter;
 class UStaticMeshComponent;
 class USceneComponent;
 
@@ -52,11 +53,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial")
 	bool bShowCat = true;
 
+	/** A qué distancia delante de Kroker aparece el gato. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial")
+	float CatDistance = 230.f;
+
+	/** Desplazamiento lateral (positivo = a la derecha de Kroker), para que no tape el camino. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial")
+	float CatSideOffset = 70.f;
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "Tutorial")
 	void OnCatAppeared();
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION()
 	void HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,
@@ -65,6 +75,10 @@ protected:
 private:
 	void SetCatVisible(bool bVisible);
 	void HideCat();
+	void PlaceCatNear(const ADreamPlayerCharacter* Player);
+	void FaceCatTo(const FVector& Location);
+
+	TWeakObjectPtr<ADreamPlayerCharacter> WatchedPlayer;
 
 	bool bTriggered = false;
 	FTimerHandle HideCatTimer;

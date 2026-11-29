@@ -5,6 +5,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "TimerManager.h"
@@ -13,7 +14,8 @@
 
 ADreamTutorialTrigger::ADreamTutorialTrigger()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	TriggerArea = CreateDefaultSubobject<UBoxComponent>(TEXT("TriggerArea"));
 	TriggerArea->SetBoxExtent(FVector(150.f, 600.f, 200.f));
@@ -100,9 +102,10 @@ void ADreamTutorialTrigger::HandleOverlap(UPrimitiveComponent* OverlappedComp, A
 
 	if (bShowCat)
 	{
-		// El gato aparece mirando a Kroker... y desaparece cuando termina de hablar.
-		const FVector ToPlayer = Player->GetActorLocation() - CatSpot->GetComponentLocation();
-		CatSpot->SetWorldRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
+		// El gato aparece de verdad delante de Kroker, en el suelo y mirándole... y desaparece al terminar de hablar.
+		PlaceCatNear(Player);
+		WatchedPlayer = Player;
+		SetActorTickEnabled(true);
 		SetCatVisible(true);
 		OnCatAppeared();
 		GetWorldTimerManager().SetTimer(HideCatTimer, this, &ADreamTutorialTrigger::HideCat, Duration, false);
@@ -117,4 +120,56 @@ void ADreamTutorialTrigger::SetCatVisible(bool bVisible)
 void ADreamTutorialTrigger::HideCat()
 {
 	SetCatVisible(false);
+	SetActorTickEnabled(false);
+	WatchedPlayer.Reset();
+}
+
+void ADreamTutorialTrigger::PlaceCatNear(const ADreamPlayerCharacter* Player)
+{
+	UWorld* World = GetWorld();
+	const FVector PlayerLoc = Player->GetActorLocation();
+	const FVector Forward = FRotator(0.f, Player->GetActorRotation().Yaw, 0.f).Vector();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+	FVector Target = PlayerLoc + Forward * CatDistance + Right * CatSideOffset;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamCatPlacement), false, Player);
+	Params.AddIgnoredActor(this);
+
+	// Que no quede metido en una pared: si algo tapa el camino, se queda antes.
+	FHitResult WallHit;
+	if (World->LineTraceSingleByChannel(WallHit, PlayerLoc, Target, ECC_Visibility, Params))
+	{
+		Target = WallHit.Location - (Target - PlayerLoc).GetSafeNormal() * 50.f;
+	}
+
+	// Apoyado en el suelo.
+	FHitResult FloorHit;
+	if (World->LineTraceSingleByChannel(FloorHit, Target + FVector(0.f, 0.f, 100.f), Target - FVector(0.f, 0.f, 600.f), ECC_Visibility, Params))
+	{
+		Target = FloorHit.Location;
+	}
+	else
+	{
+		Target.Z = PlayerLoc.Z - 90.f;
+	}
+
+	CatSpot->SetWorldLocation(Target);
+	FaceCatTo(PlayerLoc);
+}
+
+void ADreamTutorialTrigger::FaceCatTo(const FVector& Location)
+{
+	const FVector ToTarget = Location - CatSpot->GetComponentLocation();
+	CatSpot->SetWorldRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+}
+
+void ADreamTutorialTrigger::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Mientras habla, el gato sigue a Kroker con la mirada.
+	if (const ADreamPlayerCharacter* Player = WatchedPlayer.Get())
+	{
+		FaceCatTo(Player->GetActorLocation());
+	}
 }
