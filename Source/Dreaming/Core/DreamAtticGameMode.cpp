@@ -198,7 +198,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	SpawnCatLine(FVector(850.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), FVector(100.f, 600.f, 250.f));
 	SpawnCatLine(FVector(1400.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), FVector(100.f, 600.f, 250.f));
 	SpawnCatLine(FVector(1850.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to dodge. Mind your stamina."));
-	SpawnCatLine(FVector(3000.f, 0.f, 200.f), LOCTEXT("Cat6", "If they hurt you, drink some warm milk with {Heal}. You only have a few sips, so use them well."));
+	SpawnCatLine(FVector(3000.f, 0.f, 200.f), LOCTEXT("Cat6", "Careful: you have nothing to heal yourself with yet. Dodge with {Dodge} and don't get greedy."));
 	SpawnCatLine(FVector(4350.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Lock on with {LockOn}, break his poise (the golden bar) and push him into the hole. You don't need to empty his health."), FVector(150.f, 1100.f, 250.f));
 
 	// Foox
@@ -223,7 +223,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			Intro->ThrowTarget = FVector(7800.f, 1600.f, Z + 100.f);
 			Intro->LandingLookAt = FVector(7800.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
-			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Rest there with {Interact}: you'll recover, refill your warm milk and grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
+			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Sit by it with {Interact}: you can rest to recover, or call me to grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
 			Intro->FinishSpawning(T);
 		}
 	}

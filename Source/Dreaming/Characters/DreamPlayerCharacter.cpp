@@ -65,7 +65,7 @@ void ADreamPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 
 	RespawnTransform = GetActorTransform();
-	MilkCharges = MaxMilkCharges;
+	EyeDropCharges = bHasEyeDrops ? MaxEyeDropCharges : 0;
 	if (!EquippedWeapon && WeaponSlots.Num() > 0)
 	{
 		EquipWeapon(WeaponSlots[0]);
@@ -207,9 +207,9 @@ void ADreamPlayerCharacter::Input_Move(const FInputActionValue& Value)
 	{
 		return;
 	}
-	if (bIsResting)
+	if (bIsAtNightLight)
 	{
-		StopResting();
+		LeaveNightLight();
 	}
 
 	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
@@ -245,19 +245,19 @@ void ADreamPlayerCharacter::Input_LookGamepad(const FInputActionValue& Value)
 
 void ADreamPlayerCharacter::Input_LightAttack()
 {
-	if (bIsResting) { StopResting(); }
+	if (bIsAtNightLight) { LeaveNightLight(); }
 	TryAttack(false);
 }
 
 void ADreamPlayerCharacter::Input_HeavyAttack()
 {
-	if (bIsResting) { StopResting(); }
+	if (bIsAtNightLight) { LeaveNightLight(); }
 	TryAttack(true);
 }
 
 void ADreamPlayerCharacter::Input_Dodge()
 {
-	if (bIsResting) { StopResting(); }
+	if (bIsAtNightLight) { LeaveNightLight(); }
 	TryDodge();
 }
 
@@ -275,7 +275,7 @@ void ADreamPlayerCharacter::Input_Jump()
 {
 	if (!IsDead() && !IsBusy() && !bFallingIntoHole)
 	{
-		if (bIsResting) { StopResting(); }
+		if (bIsAtNightLight) { LeaveNightLight(); }
 		Jump();
 	}
 }
@@ -287,8 +287,8 @@ void ADreamPlayerCharacter::Input_StopJump()
 
 void ADreamPlayerCharacter::Input_Heal()
 {
-	if (bIsResting) { StopResting(); }
-	TryDrinkMilk();
+	if (bIsAtNightLight) { LeaveNightLight(); }
+	TryUseEyeDrops();
 }
 
 void ADreamPlayerCharacter::Input_SwitchWeapon()
@@ -296,11 +296,11 @@ void ADreamPlayerCharacter::Input_SwitchWeapon()
 	CycleWeapon();
 }
 
-// --- Leche caliente y armas ----------------------------------------------------
+// --- Gotas para los ojos y armas ----------------------------------------------------
 
-bool ADreamPlayerCharacter::TryDrinkMilk()
+bool ADreamPlayerCharacter::TryUseEyeDrops()
 {
-	if (IsDead() || IsBusy() || bIsDrinking || bFallingIntoHole || MilkCharges <= 0)
+	if (IsDead() || IsBusy() || bIsDrinking || bFallingIntoHole || EyeDropCharges <= 0)
 	{
 		return false;
 	}
@@ -309,13 +309,13 @@ bool ADreamPlayerCharacter::TryDrinkMilk()
 		return false;
 	}
 
-	--MilkCharges;
+	--EyeDropCharges;
 	bIsDrinking = true;
 	bIsAttacking = true; // bloquea atacar y esquivar mientras bebe
-	Attributes->Heal(Attributes->GetMaxHealth() * MilkHealFraction);
-	OnDrankMilk();
+	Attributes->Heal(Attributes->GetMaxHealth() * EyeDropHealFraction);
+	OnUsedEyeDrops();
 
-	GetWorldTimerManager().SetTimer(DrinkTimer, this, &ADreamPlayerCharacter::FinishDrinking, MilkDrinkDuration, false);
+	GetWorldTimerManager().SetTimer(DrinkTimer, this, &ADreamPlayerCharacter::FinishDrinking, EyeDropUseDuration, false);
 	return true;
 }
 
@@ -413,7 +413,7 @@ void ADreamPlayerCharacter::ClearDroppedReality(ADreamRealityPickup* Pickup)
 
 // --- Descanso y nivel --------------------------------------------------------
 
-void ADreamPlayerCharacter::RestAt(ADreamNightLight* NightLight)
+void ADreamPlayerCharacter::SitAtNightLight(ADreamNightLight* NightLight)
 {
 	if (!NightLight || IsDead())
 	{
@@ -421,33 +421,44 @@ void ADreamPlayerCharacter::RestAt(ADreamNightLight* NightLight)
 	}
 
 	SetLockOnTarget(nullptr);
-	bIsResting = true;
+	bIsAtNightLight = true;
 	LastNightLight = NightLight;
+	OnSatAtNightLight(NightLight);
+}
+
+bool ADreamPlayerCharacter::RestAtNightLight()
+{
+	ADreamNightLight* NightLight = LastNightLight.Get();
+	if (!bIsAtNightLight || !NightLight || IsDead())
+	{
+		return false;
+	}
+
 	RespawnTransform = NightLight->GetRespawnTransform();
 	Attributes->RestoreAll();
-	MilkCharges = MaxMilkCharges;
+	EyeDropCharges = bHasEyeDrops ? MaxEyeDropCharges : 0;
 
 	if (ADreamingGameMode* GM = GetWorld()->GetAuthGameMode<ADreamingGameMode>())
 	{
 		GM->ResetWorld();
 	}
 
-	NightLight->SetCatPresent(true);
 	OnRested(NightLight);
+	return true;
 }
 
-void ADreamPlayerCharacter::StopResting()
+void ADreamPlayerCharacter::LeaveNightLight()
 {
-	if (!bIsResting)
+	if (!bIsAtNightLight)
 	{
 		return;
 	}
-	bIsResting = false;
+	bIsAtNightLight = false;
 	if (ADreamNightLight* Light = LastNightLight.Get())
 	{
 		Light->SetCatPresent(false);
 	}
-	OnStoppedResting();
+	OnLeftNightLight();
 }
 
 int32 ADreamPlayerCharacter::GetNextLevelCost() const
@@ -457,7 +468,7 @@ int32 ADreamPlayerCharacter::GetNextLevelCost() const
 
 bool ADreamPlayerCharacter::TryLevelUp(EDreamStat Stat)
 {
-	if (!bIsResting || !Attributes->CanRaiseStat(Stat))
+	if (!bIsAtNightLight || !Attributes->CanRaiseStat(Stat))
 	{
 		return false;
 	}
@@ -472,7 +483,7 @@ bool ADreamPlayerCharacter::TryLevelUp(EDreamStat Stat)
 
 bool ADreamPlayerCharacter::TryConfirmLevelUp(const FDreamStatBlock& NewStats)
 {
-	if (!bIsResting)
+	if (!bIsAtNightLight)
 	{
 		return false;
 	}
@@ -488,7 +499,21 @@ bool ADreamPlayerCharacter::TryConfirmLevelUp(const FDreamStatBlock& NewStats)
 	}
 	Attributes->ApplyStatAllocation(NewStats);
 	Attributes->RestoreAll();
+
+	// La primera vez que sube de nivel, el gato le regala las gotas para los ojos.
+	GrantEyeDrops();
 	return true;
+}
+
+void ADreamPlayerCharacter::GrantEyeDrops()
+{
+	if (bHasEyeDrops)
+	{
+		return;
+	}
+	bHasEyeDrops = true;
+	EyeDropCharges = MaxEyeDropCharges;
+	OnReceivedEyeDrops();
 }
 
 // --- Esquiva -----------------------------------------------------------------
@@ -688,7 +713,7 @@ void ADreamPlayerCharacter::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
 	Super::HandleDeath(Killer, Cause);
 
 	SetLockOnTarget(nullptr);
-	bIsResting = false;
+	bIsAtNightLight = false;
 
 	// Si había una mancha sin recoger, se pierde para siempre.
 	if (ADreamRealityPickup* OldPickup = DroppedReality.Get())
@@ -733,7 +758,7 @@ void ADreamPlayerCharacter::Respawn()
 	}
 
 	Attributes->RestoreAll();
-	MilkCharges = MaxMilkCharges;
+	EyeDropCharges = bHasEyeDrops ? MaxEyeDropCharges : 0;
 	bIsDrinking = false;
 	LastSafeLocation = GetActorLocation();
 	SafeLocationCandidate = LastSafeLocation;

@@ -29,7 +29,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDreamOnRealityChanged, int32, NewAm
  *   Interactuar      E                    / A (Cruz)
  *   Saltar           F                    / Y (Triángulo)
  *   Fijar objetivo   Rueda (clic) o Q     / R3
- *   Leche caliente   R                    / X (Cuadrado)
+ *   Gotas ojos       R                    / X (Cuadrado)
  *   Cambiar arma     Tab                  / Cruceta derecha
  */
 UCLASS(Blueprintable)
@@ -69,21 +69,32 @@ public:
 
 	// --- Lucecitas y subir de nivel ----------------------------------------
 
+	/** Se sienta junto a la lucecita: abre su menú (descansar, subir de nivel, levantarse). */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
-	void RestAt(ADreamNightLight* NightLight);
+	void SitAtNightLight(ADreamNightLight* NightLight);
+
+	/**
+	 * Opción "Descansar" de la lucecita: recupera todo, recarga las gotas para los ojos,
+	 * fija el punto de reaparición y devuelve a los enemigos a su sitio.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
+	bool RestAtNightLight();
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
-	void StopResting();
+	void LeaveNightLight();
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Rest")
-	bool IsResting() const { return bIsResting; }
+	bool IsAtNightLight() const { return bIsAtNightLight; }
+
+	/** La lucecita junto a la que está sentado (o la última usada). */
+	ADreamNightLight* GetCurrentNightLight() const { return LastNightLight.Get(); }
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Rest")
 	int32 GetNextLevelCost() const;
 
 	/**
 	 * Sistema "a lo Dark Souls": el gato recibe un reparto de puntos ya previsualizado
-	 * y lo confirma de golpe, cobrando el coste de todos los niveles. Solo descansando.
+	 * y lo confirma de golpe, cobrando el coste de todos los niveles. Solo sentado en una lucecita.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
 	bool TryConfirmLevelUp(const FDreamStatBlock& NewStats);
@@ -92,27 +103,38 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
 	bool TryLevelUp(EDreamStat Stat);
 
-	// --- Leche caliente (curación con cargas, el "estus" de Dreaming) -----
-
-	UFUNCTION(BlueprintCallable, Category = "Dreaming|Heal")
-	bool TryDrinkMilk();
+	// --- Gotas para los ojos (curación con cargas, el "estus" de Dreaming) ---
+	// El gato las regala tras la primera subida de nivel y se recargan al descansar.
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Heal")
-	int32 GetMilkCharges() const { return MilkCharges; }
+	bool HasEyeDrops() const { return bHasEyeDrops; }
+
+	/** Da las gotas para los ojos (con todas las cargas). No hace nada si ya las tiene. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Heal")
+	void GrantEyeDrops();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnReceivedEyeDrops();
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Heal")
+	bool TryUseEyeDrops();
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Heal")
+	int32 GetEyeDropCharges() const { return EyeDropCharges; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame, Category = "Dreaming|Heal", meta = (ClampMin = 0))
-	int32 MaxMilkCharges = 3;
+	int32 MaxEyeDropCharges = 3;
 
 	/** Fracción de la vida máxima que cura cada trago. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Heal", meta = (ClampMin = 0, ClampMax = 1))
-	float MilkHealFraction = 0.4f;
+	float EyeDropHealFraction = 0.4f;
 
 	/** Tiempo que tarda en beber, durante el que no puede hacer otra cosa. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Heal")
-	float MilkDrinkDuration = 0.9f;
+	float EyeDropUseDuration = 0.9f;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
-	void OnDrankMilk();
+	void OnUsedEyeDrops();
 
 	// --- Armas equipables -------------------------------------------------
 
@@ -177,12 +199,15 @@ public:
 
 	// --- Eventos para Blueprint / UI -------------------------------------
 
-	/** Abre aquí el menú de la lucecita (subir nivel, viajar...). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnSatAtNightLight(ADreamNightLight* NightLight);
+
+	/** Ha elegido "Descansar" en la lucecita. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
 	void OnRested(ADreamNightLight* NightLight);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
-	void OnStoppedResting();
+	void OnLeftNightLight();
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
 	void OnRespawned();
@@ -288,7 +313,7 @@ private:
 	FVector SafeLocationCandidate = FVector::ZeroVector;
 	float SafeLocationTimer = 0.f;
 
-	bool bIsResting = false;
+	bool bIsAtNightLight = false;
 	bool bIsDrinking = false;
 
 	UPROPERTY(EditAnywhere, Category = "Dreaming|Pajama")
@@ -299,7 +324,10 @@ private:
 	float BaseKnockbackResistance = -1.f;
 
 	UPROPERTY(SaveGame)
-	int32 MilkCharges = 3;
+	int32 EyeDropCharges = 0;
+
+	UPROPERTY(EditAnywhere, SaveGame, Category = "Dreaming|Heal")
+	bool bHasEyeDrops = false;
 
 	FTimerHandle DrinkTimer;
 

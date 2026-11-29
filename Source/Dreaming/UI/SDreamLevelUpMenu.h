@@ -15,7 +15,7 @@ class SButton;
  * el nivel resultante y cómo cambian vida, aguante, lucidez y el daño del arma,
  * y solo al confirmar se cobra la realidad fragmentada.
  * Se navega con ratón, con teclado (flechas + Enter) o con mando (cruceta/stick + A).
- * B / Escape / Retroceso cierran el menú sin gastar nada.
+ * B / Escape / Retroceso vuelven a las opciones de la lucecita sin gastar nada.
  */
 class SDreamLevelUpMenu : public SCompoundWidget
 {

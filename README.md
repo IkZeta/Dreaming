@@ -14,12 +14,12 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 |---|---|---|
 | Stats, nivel, vida, estamina, lucidez, postura | `UDreamAttributeComponent` | 6 stats con soft caps; coste de nivel creciente |
 | Realidad fragmentada (las "almas") | `ADreamPlayerCharacter` + `ADreamRealityPickup` | Se pierde al morir y queda una mancha; si mueres otra vez antes de recogerla, desaparece |
-| Lucecitas de enchufe (las "hogueras") | `ADreamNightLight` | Descansar, recuperar todo, punto de reaparición y subir de nivel. Reinicia a los enemigos |
+| Lucecitas de enchufe (las "hogueras") | `ADreamNightLight` | Al interactuar sale un menú: Descansar (recupera todo, punto de reaparición, reinicia a los enemigos), Subir de nivel (aparece el gato) y Levantarse |
 | Armas mágicas y de energía | `UDreamWeaponData` + `ADreamProjectile` | Daño base, escalado por letras (E–S), requisitos, empuje, postura, coste |
 | Combate | `ADreamCharacterBase` | Ataque ligero/pesado, esquiva con invulnerabilidad y fijar objetivo |
 | Empujes | `ADreamCharacterBase::ReceiveDreamHit` | Resistencia al empuje; con la postura rota salen volando |
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
-| Leche caliente (curación con cargas) | `ADreamPlayerCharacter::TryDrinkMilk` | 3 cargas que se rellenan al descansar |
+| Gotas para los ojos (el "estus") | `ADreamPlayerCharacter::TryUseEyeDrops` | Las regala el gato tras la primera subida de nivel. 3 cargas que se rellenan al descansar |
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel del gato a lo Dark Souls (reparto pendiente, previsualización y confirmar), navegable con mando |
 | Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play |
 | Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |
@@ -39,7 +39,7 @@ del motor y se genera por código el **inicio del juego** (`DreamAtticGameMode`)
 
 Para probar todo a la vez, en *World Settings* pon `DreamTestArenaGameMode` como *GameMode Override* y dale a Play:
 
-- Zona de inicio con una **lucecita de enchufe** (interactúa para descansar y abrir el menú de subir nivel).
+- Zona de inicio con una **lucecita de enchufe** (interactúa para abrir su menú: descansar, subir de nivel con el gato o levantarse; en la arena ya empiezas con las gotas).
 - Tres enemigos normales, un agujero fijo en una esquina y otro que **se abre y se cierra** solo.
 - Al este, un **puente** con vacío a los lados y un **enemigo acorazado** (gris): no recibe daño,
   así que hay que romperle la postura (barra dorada bajo su vida) y echarlo al vacío. La almohada es ideal.
@@ -77,7 +77,7 @@ Se pueden sustituir por assets propios desde el Blueprint del jugador.
 | Interactuar | E | A / Cruz |
 | Saltar | F | Y / Triángulo |
 | Fijar objetivo | Clic de rueda o Q | R3 |
-| Leche caliente | R | X / Cuadrado |
+| Gotas para los ojos | R | X / Cuadrado |
 | Cambiar arma | Tab | Cruceta derecha |
 | Menús | Ratón o flechas + Enter; Retroceso para salir | Cruceta o stick + A; B para salir |
 

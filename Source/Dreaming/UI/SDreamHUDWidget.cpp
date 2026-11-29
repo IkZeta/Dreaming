@@ -85,7 +85,7 @@ void SDreamHUDWidget::Construct(const FArguments& InArgs)
 				.Font(SmallFont)
 				.ColorAndOpacity(DreamHUDStyle::TextColor)
 				.ShadowOffset(FVector2D(1.f, 1.f))
-				.Text(this, &SDreamHUDWidget::GetMilkText)
+				.Text(this, &SDreamHUDWidget::GetEyeDropsText)
 			]
 		]
 
@@ -196,16 +196,16 @@ FText SDreamHUDWidget::GetRealityText() const
 	return FText::Format(LOCTEXT("RealityFmt", "{0}  Fragmented reality"), FText::AsNumber(Player ? Player->GetReality() : 0));
 }
 
-FText SDreamHUDWidget::GetMilkText() const
+FText SDreamHUDWidget::GetEyeDropsText() const
 {
 	const ADreamHUD* HUD = OwnerHUD.Get();
 	const ADreamPlayerCharacter* Player = HUD ? HUD->GetDreamPlayer() : nullptr;
-	if (!Player)
+	if (!Player || !Player->HasEyeDrops())
 	{
 		return FText::GetEmpty();
 	}
-	return FText::Format(LOCTEXT("MilkFmt", "[{0}] Warm milk: {1}/{2}"),
-		HUD->GetKeyLabel(TEXT("Heal")), FText::AsNumber(Player->GetMilkCharges()), FText::AsNumber(Player->MaxMilkCharges));
+	return FText::Format(LOCTEXT("EyeDropsFmt", "[{0}] Eye drops: {1}/{2}"),
+		HUD->GetKeyLabel(TEXT("Heal")), FText::AsNumber(Player->GetEyeDropCharges()), FText::AsNumber(Player->MaxEyeDropCharges));
 }
 
 FText SDreamHUDWidget::GetWeaponText() const
@@ -244,7 +244,7 @@ EVisibility SDreamHUDWidget::GetPromptVisibility() const
 {
 	const ADreamHUD* HUD = OwnerHUD.Get();
 	const ADreamPlayerCharacter* Player = HUD ? HUD->GetDreamPlayer() : nullptr;
-	const bool bShow = Player && !Player->IsDead() && !Player->IsResting() && Player->FindBestInteractable() != nullptr;
+	const bool bShow = Player && !Player->IsDead() && !Player->IsAtNightLight() && Player->FindBestInteractable() != nullptr;
 	return bShow ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
 }
 

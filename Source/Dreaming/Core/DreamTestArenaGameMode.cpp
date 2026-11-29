@@ -92,6 +92,8 @@ void ADreamTestArenaGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	{
 		Player->AddReality(StartingReality);
 	}
+	// En la arena de pruebas se empieza con las gotas para los ojos.
+	Player->GrantEyeDrops();
 	// El primer pijama de Kroker, el que encuentra en el desván.
 	if (!Player->GetEquippedPajama())
 	{

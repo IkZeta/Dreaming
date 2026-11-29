@@ -19,7 +19,7 @@ private:
 	TSharedRef<SWidget> MakeBar(TFunction<float()> GetCurrent, TFunction<float()> GetMax, const FLinearColor& Color, float PixelsPerPoint);
 
 	FText GetRealityText() const;
-	FText GetMilkText() const;
+	FText GetEyeDropsText() const;
 	FText GetWeaponText() const;
 	FText GetPromptText() const;
 	EVisibility GetPromptVisibility() const;

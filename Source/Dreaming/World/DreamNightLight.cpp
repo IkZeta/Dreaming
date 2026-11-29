@@ -123,13 +123,13 @@ void ADreamNightLight::Interact_Implementation(ADreamPlayerCharacter* Player)
 		return;
 	}
 	Light();
-	Player->RestAt(this);
+	Player->SitAtNightLight(this);
 }
 
 FText ADreamNightLight::GetInteractionPrompt_Implementation() const
 {
 	return bLit
-		? LOCTEXT("Rest", "Rest")
+		? LOCTEXT("UseLight", "Sit by the night light")
 		: LOCTEXT("LightUp", "Switch on the night light");
 }
 

@@ -9,13 +9,23 @@ class ADreamPlayerCharacter;
 class FDreamInputDeviceTracker;
 class SDreamHUDWidget;
 class SDreamLevelUpMenu;
+class SDreamNightLightMenu;
+class SWidget;
+
+/** Página del menú de la lucecita que se ve ahora. */
+enum class EDreamLightMenuPage : uint8
+{
+	None,
+	Options,
+	LevelUp
+};
 
 /**
  * HUD hecho por código (Slate + Canvas), sin assets:
- * - Barras de vida, estamina y lucidez, realidad fragmentada, leche caliente y arma.
+ * - Barras de vida, estamina y lucidez, realidad fragmentada, gotas para los ojos y arma.
  * - Aviso de interacción con la tecla del dispositivo en uso (teclado o mando).
  * - Barras de vida y postura sobre los enemigos y marca del objetivo fijado.
- * - Menú de la lucecita para subir nivel, navegable con ratón, teclado y mando.
+ * - Menú de la lucecita (descansar, subir de nivel con el gato, levantarse), navegable con ratón, teclado y mando.
  *
  * Más adelante se puede sustituir por UMG/CommonUI sin tocar la lógica del juego.
  */
@@ -46,7 +56,15 @@ public:
 
 	/** Confirma el reparto de puntos del menú del gato (cobra todos los niveles de golpe). */
 	bool RequestConfirmLevelUp(const FDreamStatBlock& NewStats);
-	void CloseLevelUpMenu();
+
+	/** Opción "Subir de nivel": aparece el gato y se abre su menú. */
+	void OpenLevelUpPage();
+
+	/** Desde el menú del gato vuelve a las opciones de la lucecita (el gato se va). */
+	void BackToNightLightOptions();
+
+	/** Se levanta de la lucecita y cierra el menú. */
+	void CloseNightLightMenu();
 
 	/** Muestra u oculta las barras sobre los enemigos. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD")
@@ -62,14 +80,16 @@ protected:
 	virtual void DrawHUD() override;
 
 private:
-	void OpenLevelUpMenu();
+	void ShowLightPage(EDreamLightMenuPage Page);
+	void RemoveLightWidget();
+	void SetCatAtLight(bool bPresent) const;
 	void DrawEnemyBars();
 	void DrawLockOnMarker();
 
 	TSharedPtr<SDreamHUDWidget> HUDWidget;
-	TSharedPtr<SDreamLevelUpMenu> LevelUpMenu;
+	TSharedPtr<SWidget> LightMenuWidget;
+	EDreamLightMenuPage LightPage = EDreamLightMenuPage::None;
 	TSharedPtr<FDreamInputDeviceTracker> InputTracker;
-	bool bMenuOpen = false;
 
 	FText CatLine;
 	float CatLineTimeLeft = 0.f;

@@ -22,7 +22,7 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
 2. Recoge el **bate** y el **pijama de rayas**.
 3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
-4. La **leche caliente** (pocas cargas: todavía no hay dónde rellenarla).
+4. Aviso de que todavía no hay con qué curarse: toca esquivar y no ser avaricioso.
 5. Al final, un **Matón**: demasiado duro para vaciarle la vida a golpes. El gato enseña por primera vez
    a romperle la postura y **tirarlo por un agujero**.
 
@@ -52,12 +52,17 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
 - Matar enemigos da **realidad fragmentada**, que es a la vez la moneda y la experiencia.
 - Al morir se pierde toda la realidad fragmentada y se queda una **mancha** en el sitio
   (si mueres en un agujero, en el último suelo seguro). Se recupera tocándola. Si mueres otra vez antes, desaparece.
-- Descansar en una **lucecita de enchufe** recupera la vida, la estamina y la lucidez, la fija como punto de reaparición,
-  devuelve a los enemigos a su sitio y permite **subir de nivel** gastando realidad fragmentada.
-- Al descansar aparece el **gato misterioso** junto a la lucecita y se encarga de la subida de nivel, con el
-  mismo sistema que Dark Souls: repartes puntos con [-] / [+] en una asignación pendiente, ves el nivel
-  resultante, el coste total frente a tu realidad y cómo cambian vida, aguante, lucidez y el daño del arma
-  equipada. Solo al **confirmar** se cobra todo de golpe; salir sin confirmar no gasta nada.
+- Al interactuar con una **lucecita de enchufe** Kroker se sienta y sale un menú con opciones:
+  - **Descansar:** recupera la vida, la estamina y la lucidez, recarga las gotas para los ojos, fija la lucecita
+    como punto de reaparición y devuelve a los enemigos a su sitio.
+  - **Subir de nivel:** aparece el **gato misterioso** junto a la lucecita y se encarga de la subida, con el mismo
+    sistema que Dark Souls: repartes puntos con [-] / [+] en una asignación pendiente, ves el nivel resultante,
+    el coste total frente a tu realidad y cómo cambian vida, aguante, lucidez y el daño del arma equipada. Solo al
+    **confirmar** se cobra todo de golpe; volver sin confirmar no gasta nada.
+  - **Levantarse.**
+- **Gotas para los ojos** (el "estus" de Dreaming, sustituyen a la antigua leche caliente): tras la **primera
+  subida de nivel** el gato se las regala a Kroker. Tienen 3 cargas, curan el 40 % de la vida y se recargan cada
+  vez que descansas. Hasta entonces no hay forma de curarse.
 
 ## Stats
 
@@ -145,7 +150,7 @@ Nada de cadenas sueltas en la UI.
 
 1. ~~Arena de pruebas~~ (hecha por código: `DreamTestArenaGameMode`).
 2. ~~HUD~~ y ~~menú de subir nivel~~ (Slate por código). Falta el menú de pausa/opciones (idioma, sensibilidad, invertir cámara).
-3. ~~Leche caliente~~: 3 cargas, cura el 40 % de la vida y se rellena al descansar. Falta poder mejorarla.
+3. ~~Gotas para los ojos~~: las da el gato tras subir de nivel por primera vez; 3 cargas, curan el 40 % y se recargan al descansar. Falta poder mejorarlas.
 4. ~~Desván (tutorial) y escena del jefe de la cama~~ (por código: `DreamAtticGameMode`). Falta: la casa a explorar,
    la pelea con el jefe de la cama, una cinemática de verdad con Sequencer e inventario para cambiar de pijama.
 5. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.

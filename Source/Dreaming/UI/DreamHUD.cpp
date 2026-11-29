@@ -14,6 +14,8 @@
 #include "UI/DreamInputDeviceTracker.h"
 #include "UI/SDreamHUDWidget.h"
 #include "UI/SDreamLevelUpMenu.h"
+#include "UI/SDreamNightLightMenu.h"
+#include "World/DreamNightLight.h"
 #include "Widgets/SWeakWidget.h"
 
 #define LOCTEXT_NAMESPACE "DreamHUD"
@@ -82,13 +84,14 @@ void ADreamHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		{
 			Viewport->RemoveViewportWidgetContent(HUDWidget.ToSharedRef());
 		}
-		if (LevelUpMenu.IsValid())
+		if (LightMenuWidget.IsValid())
 		{
-			Viewport->RemoveViewportWidgetContent(LevelUpMenu.ToSharedRef());
+			Viewport->RemoveViewportWidgetContent(LightMenuWidget.ToSharedRef());
 		}
 	}
 	HUDWidget.Reset();
-	LevelUpMenu.Reset();
+	LightMenuWidget.Reset();
+	LightPage = EDreamLightMenuPage::None;
 
 	if (InputTracker.IsValid() && FSlateApplication::IsInitialized())
 	{
@@ -106,69 +109,106 @@ void ADreamHUD::Tick(float DeltaSeconds)
 	CatLineTimeLeft = FMath::Max(CatLineTimeLeft - DeltaSeconds, 0.f);
 
 	const ADreamPlayerCharacter* Player = GetDreamPlayer();
-	const bool bResting = Player && Player->IsResting() && !Player->IsDead();
+	const bool bAtLight = Player && Player->IsAtNightLight() && !Player->IsDead();
+	const bool bMenuOpen = LightPage != EDreamLightMenuPage::None;
 
-	if (bResting && !bMenuOpen)
+	if (bAtLight && !bMenuOpen)
 	{
-		OpenLevelUpMenu();
+		ShowLightPage(EDreamLightMenuPage::Options);
 	}
-	else if (!bResting && bMenuOpen)
+	else if (!bAtLight && bMenuOpen)
 	{
-		CloseLevelUpMenu();
+		// Se ha levantado por otra vía (p. ej. ha muerto): cerramos sin más.
+		SetCatAtLight(false);
+		ShowLightPage(EDreamLightMenuPage::None);
 	}
 
 	// Con el menú abierto, el cursor solo se ve si se usa el ratón.
-	if (bMenuOpen && PlayerOwner)
+	if (LightPage != EDreamLightMenuPage::None && PlayerOwner)
 	{
 		PlayerOwner->SetShowMouseCursor(!IsUsingGamepad());
 	}
 }
 
-void ADreamHUD::OpenLevelUpMenu()
+void ADreamHUD::RemoveLightWidget()
 {
-	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	if (!Viewport || !PlayerOwner)
+	if (LightMenuWidget.IsValid())
 	{
+		if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+		{
+			Viewport->RemoveViewportWidgetContent(LightMenuWidget.ToSharedRef());
+		}
+	}
+	LightMenuWidget.Reset();
+}
+
+void ADreamHUD::SetCatAtLight(bool bPresent) const
+{
+	const ADreamPlayerCharacter* Player = GetDreamPlayer();
+	if (ADreamNightLight* Light = Player ? Player->GetCurrentNightLight() : nullptr)
+	{
+		Light->SetCatPresent(bPresent);
+	}
+}
+
+void ADreamHUD::ShowLightPage(EDreamLightMenuPage Page)
+{
+	RemoveLightWidget();
+	LightPage = Page;
+
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (Page == EDreamLightMenuPage::None || !Viewport || !PlayerOwner)
+	{
+		LightPage = EDreamLightMenuPage::None;
+		if (PlayerOwner)
+		{
+			PlayerOwner->SetInputMode(FInputModeGameOnly());
+			PlayerOwner->SetShowMouseCursor(false);
+		}
 		return;
 	}
 
-	LevelUpMenu = SNew(SDreamLevelUpMenu).OwnerHUD(this);
-	Viewport->AddViewportWidgetContent(LevelUpMenu.ToSharedRef(), 10);
-	bMenuOpen = true;
+	if (Page == EDreamLightMenuPage::LevelUp)
+	{
+		LightMenuWidget = SNew(SDreamLevelUpMenu).OwnerHUD(this);
+	}
+	else
+	{
+		LightMenuWidget = SNew(SDreamNightLightMenu).OwnerHUD(this);
+	}
+	Viewport->AddViewportWidgetContent(LightMenuWidget.ToSharedRef(), 10);
 
 	FInputModeUIOnly InputMode;
-	InputMode.SetWidgetToFocus(LevelUpMenu);
+	InputMode.SetWidgetToFocus(LightMenuWidget);
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	PlayerOwner->SetInputMode(InputMode);
 	PlayerOwner->SetShowMouseCursor(!IsUsingGamepad());
 }
 
-void ADreamHUD::CloseLevelUpMenu()
+void ADreamHUD::OpenLevelUpPage()
 {
-	if (!bMenuOpen)
+	SetCatAtLight(true);
+	ShowLightPage(EDreamLightMenuPage::LevelUp);
+}
+
+void ADreamHUD::BackToNightLightOptions()
+{
+	SetCatAtLight(false);
+	ShowLightPage(EDreamLightMenuPage::Options);
+}
+
+void ADreamHUD::CloseNightLightMenu()
+{
+	if (LightPage == EDreamLightMenuPage::None)
 	{
 		return;
 	}
-	bMenuOpen = false;
-
-	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
-	{
-		if (LevelUpMenu.IsValid())
-		{
-			Viewport->RemoveViewportWidgetContent(LevelUpMenu.ToSharedRef());
-		}
-	}
-	LevelUpMenu.Reset();
-
-	if (PlayerOwner)
-	{
-		PlayerOwner->SetInputMode(FInputModeGameOnly());
-		PlayerOwner->SetShowMouseCursor(false);
-	}
+	SetCatAtLight(false);
+	ShowLightPage(EDreamLightMenuPage::None);
 
 	if (ADreamPlayerCharacter* Player = GetDreamPlayer())
 	{
-		Player->StopResting();
+		Player->LeaveNightLight();
 	}
 }
 
@@ -206,7 +246,20 @@ void ADreamHUD::RequestLevelUp(EDreamStat Stat)
 bool ADreamHUD::RequestConfirmLevelUp(const FDreamStatBlock& NewStats)
 {
 	ADreamPlayerCharacter* Player = GetDreamPlayer();
-	return Player && Player->TryConfirmLevelUp(NewStats);
+	if (!Player)
+	{
+		return false;
+	}
+	const bool bHadEyeDrops = Player->HasEyeDrops();
+	if (!Player->TryConfirmLevelUp(NewStats))
+	{
+		return false;
+	}
+	if (!bHadEyeDrops && Player->HasEyeDrops())
+	{
+		ShowCatLine(LOCTEXT("CatEyeDrops", "You did well. Here, take these eye drops: when the dream gets blurry, use them with {Heal} to recover. They refill every time you rest by a night light."), 12.f);
+	}
+	return true;
 }
 
 // --- Canvas: barras sobre enemigos y objetivo fijado ----------------------------

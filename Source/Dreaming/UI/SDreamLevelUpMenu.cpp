@@ -106,8 +106,22 @@ void SDreamLevelUpMenu::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 18.f)
 				[
-					SNew(STextBlock).Font(ItalicFont).ColorAndOpacity(MenuDim).AutoWrapText(true)
-					.Text(LOCTEXT("CatLine", "\"Shards of reality... Give them to me, and I will weave them into you. Choose carefully, little dreamer.\""))
+					SNew(STextBlock).Font(ItalicFont).AutoWrapText(true)
+					.ColorAndOpacity_Lambda([this]()
+					{
+						const ADreamHUD* HUD = OwnerHUD.Get();
+						return FSlateColor(HUD && HUD->IsCatSpeaking() ? CatPurple : MenuDim);
+					})
+					.Text_Lambda([this]()
+					{
+						// Si el gato tiene algo que decir (p. ej. al regalar las gotas), se ve aquí.
+						const ADreamHUD* HUD = OwnerHUD.Get();
+						if (HUD && HUD->IsCatSpeaking())
+						{
+							return FText::Format(LOCTEXT("CatQuoteFmt", "\"{0}\""), HUD->GetCatLineText());
+						}
+						return LOCTEXT("CatLine", "\"Shards of reality... Give them to me, and I will weave them into you. Choose carefully, little dreamer.\"");
+					})
 				]
 
 				// --- Cuerpo: stats a la izquierda, previsualización a la derecha
@@ -179,7 +193,7 @@ void SDreamLevelUpMenu::Construct(const FArguments& InArgs)
 						{
 							if (ADreamHUD* HUD = OwnerHUD.Get())
 							{
-								HUD->CloseLevelUpMenu();
+								HUD->BackToNightLightOptions();
 							}
 							return FReply::Handled();
 						})
@@ -188,7 +202,7 @@ void SDreamLevelUpMenu::Construct(const FArguments& InArgs)
 							.Text_Lambda([this]()
 							{
 								const ADreamHUD* HUD = OwnerHUD.Get();
-								return FText::Format(LOCTEXT("LeaveFmt", "[{0}] Leave"), HUD ? HUD->GetKeyLabel(TEXT("Back")) : FText::GetEmpty());
+								return FText::Format(LOCTEXT("BackFmt", "[{0}] Back"), HUD ? HUD->GetKeyLabel(TEXT("Back")) : FText::GetEmpty());
 							})
 						]
 					]
@@ -411,7 +425,7 @@ FText SDreamLevelUpMenu::GetWeaponDamageText(bool bPending) const
 FReply SDreamLevelUpMenu::OnFocusReceived(const FGeometry& MyGeometry, const FFocusEvent& InFocusEvent)
 {
 	// Al abrir, el foco va al primer "+" para navegar con mando o teclado.
-	// Si no hay realidad para subir nada, va a "Salir".
+	// Si no hay realidad para subir nada, va a "Volver".
 	if (FirstButton.IsValid() && FirstButton->IsEnabled())
 	{
 		return FReply::Handled().SetUserFocus(FirstButton.ToSharedRef(), EFocusCause::SetDirectly);
@@ -430,7 +444,7 @@ FReply SDreamLevelUpMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent
 	{
 		if (ADreamHUD* HUD = OwnerHUD.Get())
 		{
-			HUD->CloseLevelUpMenu();
+			HUD->BackToNightLightOptions();
 		}
 		return FReply::Handled();
 	}
