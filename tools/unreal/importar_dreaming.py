@@ -9,7 +9,8 @@ Qué hace:
   2. Crea los materiales maestros M_DreamMaster (color + detalle + relieve + brillo) y M_DreamOutline (contorno).
   3. Importa los FBX de Art/FBX a /Game/Dreaming/<Categoría> (SK_* como Skeletal Mesh con su esqueleto).
   4. Crea una instancia de material por cada material de Blender (colores de Art/materials.json) y la asigna.
-  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan: el desván del principio, un pasillo de 32 x 8 m.
+  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan: el desván (pasillo de 72 m y sala del Matón), las escaleras,
+     la habitación de la Cama y el pasillo de la casa, con las medidas de DreamAtticGameMode.
 
 Se puede volver a ejecutar: reimporta, sobrescribe y vuelve a montar el desván. En el nivel solo borra
 los actores que puso él (etiqueta DreamingAuto); lo que añadas a mano se queda.
@@ -338,6 +339,13 @@ def import_fbx(made):
                 new.append(m)
             asset.set_editor_property("materials", new)
         elif isinstance(asset, unreal.StaticMesh):
+            if "/House/" in path:
+                # suelos con hueco, escaleras y paredes: colisión con la malla exacta (la convexa taparía el agujero)
+                try:
+                    body = asset.get_editor_property("body_setup")
+                    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                except Exception as exc:
+                    unreal.log_warning("[Dreaming] Colisión de %s: %s" % (name, exc))
             for i, m in enumerate(asset.get_editor_property("static_materials")):
                 mi = _lookup(made, m.get_editor_property("material_slot_name"))
                 if mi:
@@ -359,85 +367,155 @@ def import_fbx(made):
 # Nivel del desván
 # ------------------------------------------------------------------------------------------
 
-# El desván es un pasillo largo (32 x 8 m) bajo el tejado, para que el tutorial sea lineal.
-# Se recorre hacia +X (en Unreal, hacia delante):
-#   0-8 m    Despertar: Kroker en la alfombra de estrellas, el Gato Siniestro le espera.
-#   8-11 m   El bate (caja abierta) y el pijama de El Bateador (perchero).
-#   12-21 m  Trastos y los primeros Foox.
-#   21 m     Lucecita de enchufe (la "hoguera") antes del Matón.
-#   23-29 m  El Matón junto al agujero: se aprende a tirarlo dentro.
-#   30-32 m  Trampilla con la escalera de mano que baja a la habitación.
-# Coordenadas en metros y giros en grados, como en Blender (Y invertida respecto a Unreal).
-LENGTH = 32.0
-HALF_W = 4.0
-SECTIONS = {  # en centímetros de Unreal, para el código del juego
-    "spawn": (300, 0), "bat": (850, 250), "pajama": (950, -250), "foox_zone": (1650, 0),
-    "nightlight": (2100, 395), "maton_arena": (2600, 0), "hole": (2600, 200), "stairs": (3100, 0),
+# Disposición acordada con la base jugable (DreamAtticGameMode.cpp): unidades de Unreal (cm), X a lo largo del
+# recorrido, Z = 0 el suelo del desván. Aquí solo va la geometría, la decoración y las luces: el código coloca
+# a Kroker, el bate, el pijama, el gato, los Foox, el Matón, el agujero jugable, la Cama y la primera lucecita.
+#   Pasillo del desván   X 0..7200,      Y -300..300   (trastos alternando de lado)
+#   Sala del Matón       X 7200..9200,   Y -1200..1200 (agujero de 6 x 6 m en X 8000..8600)
+#   Escaleras            X 9200..10200   bajan 4 m, 6 m de ancho
+#   Habitación del jefe  X 10200..12400, Y -1200..1200, suelo a Z -400 (puerta al pasillo en X 10600..11000)
+#   Pasillo de la casa   X 9350..13450,  Y 1300..2100,  suelo a Z -400 (allí está la primera lucecita)
+SECTIONS = {
+    "spawn": (200, 0, 0), "bat": (900, 150, 0), "pajama": (1650, -150, 0), "foox": (2700, 5400),
+    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "stairs": (9200, 10200),
+    "bedroom": (10200, 12400, -1200, 1200, -400), "bedroom_door": (10600, 11000), "hallway": (9350, 13450, 1300, 2100),
+    "first_nightlight": (10800, 2050, -400),
 }
+TILE = 400.0
+HOLE_SCALE = 1.875  # SM_Floor_4m_Hole escalado a 7,5 m: el hueco redondo mide 6 m, como el agujero jugable
+
+
+def _floor(L, x0, x1, y0, y1, z, skip=None):
+    """Rellena un rectángulo con baldosas de 4 m (escaladas un poco para que encajen justas)."""
+    import math
+    nx, ny = max(1, math.ceil((x1 - x0) / TILE - 1e-6)), max(1, math.ceil((y1 - y0) / TILE - 1e-6))
+    w, h = (x1 - x0) / nx, (y1 - y0) / ny
+    for i in range(nx):
+        for j in range(ny):
+            cx, cy = x0 + (i + 0.5) * w, y0 + (j + 0.5) * h
+            if skip and skip[0] < cx < skip[1] and skip[2] < cy < skip[3]:
+                continue
+            L.append(("House/SM_Floor_4m", cx, cy, z, 0, (w / TILE, h / TILE, 1)))
+
+
+def _floor_around(L, x0, x1, y0, y1, z, hx0, hx1, hy0, hy1):
+    """Suelo de un rectángulo dejando libre el hueco [hx0,hx1] x [hy0,hy1]."""
+    _floor(L, x0, hx0, y0, y1, z)
+    _floor(L, hx1, x1, y0, y1, z)
+    _floor(L, hx0, hx1, y0, hy0, z)
+    _floor(L, hx0, hx1, hy1, y1, z)
+
+
+def _wall(L, axis, c, a0, a1, z, inward, gaps=(), asset="House/SM_Wall_4m", special=None):
+    """Hilera de paredes de 4 m a lo largo de X (axis='x', Y = c) o de Y (axis='y', X = c).
+    inward es el lado de dentro (+1 o -1). gaps: tramos sin pared. special: {centro: asset} para piezas
+    con ventana o puerta (sin escalar)."""
+    import math
+    yaw = {("x", 1): 0, ("x", -1): 180, ("y", 1): -90, ("y", -1): 90}[(axis, inward)]
+    gaps = list(gaps)
+    for sc_m, sp in (special or {}).items():
+        gaps.append((sc_m - TILE / 2, sc_m + TILE / 2))
+        pos = (sc_m, c) if axis == "x" else (c, sc_m)
+        L.append((sp, pos[0], pos[1], z, yaw, 1))
+    cuts = [a0]
+    for g0, g1 in sorted(gaps):
+        cuts += [g0, g1]
+    cuts.append(a1)
+    for k in range(0, len(cuts), 2):
+        s0, s1 = cuts[k], cuts[k + 1]
+        if s1 - s0 < 1:
+            continue
+        n = max(1, math.ceil((s1 - s0) / TILE - 1e-6))
+        w = (s1 - s0) / n
+        for i in range(n):
+            m = s0 + (i + 0.5) * w
+            pos = (m, c) if axis == "x" else (c, m)
+            L.append((asset, pos[0], pos[1], z, yaw, (w / TILE, 1, 1)))
 
 
 def attic_layout():
     L = []
-    tiles_x = [2.0 + 4.0 * i for i in range(int(LENGTH / 4))]
-    for x in tiles_x:
-        for y in (-2.0, 2.0):
-            L.append(("House/SM_Floor_4m_Hole" if (x, y) == (26.0, -2.0) else "House/SM_Floor_4m", x, y, 0, 0))
-        # paredes bajas y faldones del tejado a los dos lados; vigas en la cumbrera
-        L.append(("House/SM_Attic_Wall_4m", x, HALF_W, 0, 0))
-        L.append(("House/SM_Attic_Roof_4m", x, HALF_W - 0.2, 1.4, 180))
-        L.append(("House/SM_Attic_Wall_4m", x, -HALF_W, 0, 180))
-        L.append(("House/SM_Attic_Roof_4m", x, -HALF_W + 0.2, 1.4, 0))
-        L.append(("House/SM_Beam_4m", x, 0, 3.6, 0))
-    for y in (-2.0, 2.0):
-        L.append(("House/SM_Wall_4m", 0.0, y, 0, 90))       # pared de inicio
-        L.append(("House/SM_Wall_4m", LENGTH, y, 0, -90))   # pared del final
+    # ---- Pasillo del desván: suelo, paredes bajas, faldones del tejado y vigas en la cumbrera ----
+    _floor(L, 0, 7200, -300, 300, 0)
+    for k in range(18):
+        x = 200 + k * 400
+        L.append(("House/SM_Attic_Wall_4m", x, -300, 0, 0, 1))
+        L.append(("House/SM_Attic_Roof_4m", x, -280, 140, 180, 1))
+        L.append(("House/SM_Attic_Wall_4m", x, 300, 0, 180, 1))
+        L.append(("House/SM_Attic_Roof_4m", x, 280, 140, 0, 1))
+        L.append(("House/SM_Beam_4m", x, 0, 360, 0, 1))
+    _wall(L, "y", 0, -300, 300, 0, 1)
+    L.append(("House/SM_Attic_Window_Round", 10, 0, 220, -90, 1))
+    # despertar, bate y pijama (los coloca el código; aquí la alfombra, la caja y el perchero vacío de fondo)
     L += [
-        ("House/SM_Attic_Window_Round", 0.1, 0, 2.2, 90),
-        ("House/SM_Attic_Window_Round", LENGTH - 0.1, 0, 2.2, -90),
-        # 1. Despertar
-        ("Props/SM_Rug_Stars", 3.0, 0, 0, 0),
-        ("Props/SM_BookStack", 1.0, 2.8, 0, 40),
-        ("Props/SM_ABCBlocks", 5.2, -2.6, 0, 20),
-        ("Characters/SK_SinisterCat", 5.4, 1.0, 0.0, -120),
-        ("Props/SM_HangingBulb", 3.5, 0.3, 3.6, 0),
-        # 2. Bate y pijama
-        ("Props/SM_Box_Open", 8.5, -2.5, 0, -20),
-        ("Weapons/SM_Bat", 8.5, -2.5, 0.15, 0),
-        ("Props/SM_ClothesRack_Pajama", 9.5, 2.5, 0, 180),
-        ("Props/SM_Garland_4m", 10.0, 0, 3.55, 0),
-        # 3. Trastos y Foox (dejan un camino en zigzag)
-        ("Props/SM_Box_Closed", 12.5, 2.8, 0, 12), ("Props/SM_Box_Closed", 13.2, 3.1, 0, -8),
-        ("Props/SM_Box_Closed", 12.8, 2.9, 0.55, 30, 0.8),
-        ("Props/SM_Trunk", 15.0, -3.0, 0, 85),
-        ("Props/SM_RockingHorse", 17.5, 2.6, 0, -120),
-        ("Props/SM_Box_Closed", 19.5, -2.9, 0, 40), ("Props/SM_Box_Closed", 20.2, -3.2, 0, -15),
-        ("Props/SM_HangingBulb", 16.0, -0.3, 3.6, 0),
-        ("Enemies/SK_Foox", 14.0, 0.8, 0, -100), ("Enemies/SK_Foox", 16.8, -1.2, 0, -70),
-        ("Enemies/SK_Foox", 19.0, 1.4, 0, -110),
-        # 4. Lucecita antes del Matón
-        ("World/SM_NightLight_Wall", 21.0, -HALF_W + 0.05, 0.4, 180),
-        ("Props/SM_Garland_4m", 22.0, 0, 3.55, 0),
-        # 5. El Matón y el agujero
-        ("World/SM_DreamHole", 26.0, -2.0, 0, 0),
-        ("Enemies/SK_Maton", 25.0, 1.2, 0, -90),
-        ("Props/SM_HangingBulb", 26.5, 0.3, 3.6, 0),
-        # 6. Bajada a la habitación
-        ("House/SM_Attic_Stairs", 31.7, 1.0, 0, 90),
+        ("Props/SM_Rug_Stars", 220, 0, 0, 0, 1),
+        ("Props/SM_BookStack", 80, 230, 0, 40, 1),
+        ("Props/SM_ABCBlocks", 520, -230, 0, 20, 1),
+        ("Props/SM_Box_Open", 900, 235, 0, 15, 1),
+        ("Props/SM_ClothesRack_Pajama", 1650, -235, 0, 0, 1),
+        # trastos alternando de lado
+        ("Props/SM_Box_Closed", 1200, -210, 0, 12, 1), ("Props/SM_Box_Closed", 1290, -230, 0, -8, 1),
+        ("Props/SM_Box_Closed", 1240, -215, 55, 30, 0.8),
+        ("Props/SM_Trunk", 2900, 200, 0, 90, 1), ("Props/SM_BookStack", 3020, 230, 0, -20, 1),
+        ("Props/SM_RockingHorse", 4300, -190, 0, 60, 1), ("Props/SM_ABCBlocks", 4430, -230, 0, -30, 1),
+        ("Props/SM_Box_Closed", 5650, 210, 0, -12, 1), ("Props/SM_Box_Closed", 5740, 230, 0, 20, 1),
+        ("Props/SM_Box_Open", 5700, 215, 55, 5, 0.8),
     ]
+    for x in (600, 2400, 4200, 6000):
+        L.append(("Props/SM_HangingBulb", x, 0, 360, 0, 1))
+    for x in (1600, 3400, 5200):
+        L.append(("Props/SM_Garland_4m", x, 0, 355, 0, 1))
+
+    # ---- Sala del Matón, con el suelo roto del agujero ----
+    h = 400 * HOLE_SCALE / 2
+    _floor_around(L, 7200, 9200, -1200, 1200, 0, 8300 - h, 8300 + h, -h, h)
+    L.append(("House/SM_Floor_4m_Hole", 8300, 0, 0, 0, HOLE_SCALE))
+    _wall(L, "x", -1200, 7200, 9200, 0, 1)
+    _wall(L, "x", 1200, 7200, 9200, 0, -1)
+    _wall(L, "y", 7200, -1200, 1200, 0, 1, gaps=[(-300, 300)])
+    _wall(L, "y", 9200, -1200, 1200, 0, -1, gaps=[(-300, 300)])
+    L += [
+        ("Props/SM_Box_Closed", 7400, -1080, 0, 20, 1), ("Props/SM_Box_Closed", 7500, -1100, 0, -5, 1),
+        ("Props/SM_Trunk", 9050, 1050, 0, 180, 1), ("Props/SM_Box_Closed", 9050, -1060, 0, 35, 1),
+        ("Props/SM_HangingBulb", 7800, 500, 360, 0, 1), ("Props/SM_HangingBulb", 8800, -500, 360, 0, 1),
+        ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
+    ]
+
+    # ---- Escaleras a la habitación ----
+    L.append(("House/SM_Stairs_Down", 9200, 0, 0, 0, 1))
+
+    # ---- Habitación del jefe (la Cama la pone el código) ----
+    z = -400
+    _floor(L, 10200, 12400, -1200, 1200, z)
+    _wall(L, "x", -1200, 10200, 12400, z, 1, special={11300: "House/SM_Wall_4m_Window"})
+    _wall(L, "x", 1200, 10200, 12400, z, -1, special={10800: "House/SM_Wall_4m_Door"})
+    _wall(L, "y", 10200, -1200, 1200, z, 1, gaps=[(-300, 300)])
+    _wall(L, "y", 12400, -1200, 1200, z, -1)
+    L += [
+        ("House/SM_Door", 10855, 1200, z, 180, 1),
+        ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
+        ("Props/SM_Bookshelf", 12000, -1170, z, 0, 1),
+        ("Props/SM_Nightstand", 10650, -1150, z, 0, 1),
+        ("Props/SM_Desk", 12330, 500, z, 90, 1),
+        ("Props/SM_Rug_Stars", 11300, 0, z, 0, 1),
+        ("Props/SM_ABCBlocks", 10500, 900, z, 10, 1),
+        ("Props/SM_Garland_4m", 11300, -1175, z + 280, 0, 1),
+        ("Props/SM_KidDrawing", 10700, -1198, z + 190, 0, 1),
+        ("Props/SM_KidDrawing", 11900, -1198, z + 210, 0, 1),
+        ("Props/SM_KidDrawing", 12398, -300, z + 200, 90, 1),
+    ]
+
+    # ---- Pasillo de la casa (la primera lucecita la pone el código en X 10800, Y 2050) ----
+    _floor(L, 9350, 13450, 1300, 2100, z)
+    _wall(L, "x", 1300, 9350, 13450, z, 1, gaps=[(10600, 11000)])
+    _wall(L, "x", 2100, 9350, 13450, z, -1)
+    _wall(L, "y", 9350, 1300, 2100, z, 1)
+    _wall(L, "y", 13450, 1300, 2100, z, -1)
     return L
 
 
-NO_COLLISION = ("SM_DreamHole", "SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_Bat")
+NO_COLLISION = ("SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_KidDrawing")
 TAG = "DreamingAuto"
-
-
-def ue_loc(x, y, z):
-    """Blender (m, dextrógiro) -> Unreal (cm, Y invertida)."""
-    return unreal.Vector(x * 100.0, -y * 100.0, z * 100.0)
-
-
-def ue_rot(rot_z):
-    return unreal.Rotator(0.0, 0.0, -rot_z)  # (roll, pitch, yaw)
 
 
 def _light(actors, cls, comp_cls, loc, rot=None, **props):
@@ -471,39 +549,41 @@ def build_level():
             return
 
     spawned = []
-    for entry in attic_layout():
-        name, x, y, z, rz = entry[:5]
-        scale = entry[5] if len(entry) > 5 else 1.0
+    for name, x, y, z, yaw, scale in attic_layout():
         asset = EAL.load_asset(GAME + "/" + name)
         if not asset:
+            unreal.log_warning("[Dreaming] Falta " + name)
             continue
-        a = actors.spawn_actor_from_object(asset, ue_loc(x, y, z), ue_rot(rz))
+        a = actors.spawn_actor_from_object(asset, unreal.Vector(x, y, z), unreal.Rotator(0, 0, yaw))
         if a is None:
             continue
-        a.set_actor_scale3d(unreal.Vector(scale, scale, scale))
+        sc = scale if isinstance(scale, tuple) else (scale, scale, scale)
+        a.set_actor_scale3d(unreal.Vector(*sc))
         a.set_actor_label(name.split("/")[-1])
         if name.split("/")[-1] in NO_COLLISION:
             a.set_actor_enable_collision(False)
         spawned.append(a)
 
-    # Kroker aparece tirado en la alfombra, mirando hacia el pasillo
-    spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, ue_loc(3.0, 0, 1.0), unreal.Rotator(0, 0, 0)))
-
-    # Luz: luna azulada por las ventanas redondas, bombillas cálidas, la lucecita y un relleno morado
-    spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, ue_loc(-4, 0, 6),
+    V = unreal.Vector
+    spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, V(200, 0, 100), unreal.Rotator(0, 0, 0)))
+    warm, purple = unreal.Color(255, 211, 138, 255), unreal.Color(122, 106, 224, 255)
+    # luna azulada que entra por la ventana redonda del principio
+    spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, V(-400, 0, 600),
                           unreal.Rotator(0, -25, 0), intensity=2.0, light_color=unreal.Color(176, 186, 255, 255)))
-    for bx, by in ((3.5, 0.3), (16.0, -0.3), (26.5, 0.3)):
-        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(bx, by, 2.15),
-                              intensity=40.0, attenuation_radius=1300.0, light_color=unreal.Color(255, 211, 138, 255)))
-    spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(21.0, -3.6, 0.6),
-                          intensity=10.0, attenuation_radius=500.0, light_color=unreal.Color(255, 227, 160, 255)))
-    for fx in (8.0, 24.0):
-        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(fx, 0, 3.2),
-                              intensity=15.0, attenuation_radius=1400.0, cast_shadows=False,
-                              light_color=unreal.Color(122, 106, 224, 255)))
-    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, ue_loc(16, 0, 5), intensity=0.6,
+    # bombillas del desván y de la sala del Matón
+    for p in ((600, 0), (2400, 0), (4200, 0), (6000, 0), (7800, 500), (8800, -500)):
+        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(p[0], p[1], 215),
+                              intensity=40.0, attenuation_radius=1300.0, light_color=warm))
+    # relleno morado suave a lo largo del recorrido
+    for p in ((1800, 0, 320), (5400, 0, 320), (8200, 0, 400), (9700, 0, 0), (11300, 0, -150), (11400, 1700, -150)):
+        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
+                              intensity=15.0, attenuation_radius=1600.0, cast_shadows=False, light_color=purple))
+    # la Cama: un brillo rosa en el centro de la habitación
+    spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
+                          intensity=12.0, attenuation_radius=900.0, light_color=unreal.Color(255, 143, 168, 255)))
+    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.6,
                           lower_hemisphere_color=unreal.LinearColor(0.08, 0.06, 0.2, 1)))
-    spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, ue_loc(16, 0, 0),
+    spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
                           fog_density=0.02, fog_inscattering_luminance=unreal.LinearColor(0.11, 0.1, 0.29, 1)))
     for a in spawned:
         if a is not None:

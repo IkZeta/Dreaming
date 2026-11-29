@@ -197,12 +197,12 @@ Las clases están en la base jugable (rama del PR #1):
 La vista de juego, con la cámara por encima del hombro derecho como en los soulslike (el ajuste está en el
 `SpringArm` del personaje, en el código: brazo de unos 2,5 m y desplazamiento lateral de unos 60 cm).
 
-- **Desván:** un pasillo largo de 32 x 8 m bajo el tejado, para que el tutorial sea lineal (lo monta
-  `tools/unreal/importar_dreaming.py` en `L_Desvan`). De 0 a 8 m, Kroker se despierta en la alfombra de estrellas y el
-  Gato Siniestro le guía. De 8 a 11 m, el bate en una caja abierta y el pijama de El Bateador en el perchero. De 12 a 21 m,
-  trastos y los primeros Foox. A los 21 m, la lucecita de enchufe. De 23 a 29 m, un Matón junto a un agujero, para aprender
-  a tirarlo en vez de vaciarle la vida. Al final, la trampilla con la escalera de mano que baja a la habitación.
-  Las posiciones de cada zona (en cm de Unreal) están en `SECTIONS`, en el mismo script.
+- **Desván:** las medidas son las de `DreamAtticGameMode` (base jugable); el nivel `L_Desvan` lo monta
+  `tools/unreal/importar_dreaming.py` con solo geometría, decoración y luces (el código pone a Kroker, el bate, el
+  pijama, el gato, los Foox, el Matón, el agujero, la Cama y la lucecita). Pasillo de 72 x 6 m bajo el tejado
+  (despertar en la alfombra, bate, pijama y dos tandas de Foox entre trastos que alternan de lado), sala del Matón de
+  20 x 24 m con el suelo roto del agujero (6 m), y la escalera ancha (`SM_Stairs_Down`) que baja 4 m a la habitación.
+  No hay lucecita en el desván: la primera está en el pasillo de la casa, donde cae Kroker.
 - **Habitación:** la Cama se despierta sobre sus patas mecánicas. Para la cinemática del agarre usa los huesos
   `arm_r_upper/lower/claw`. La puerta (`SM_Door`, en `SM_Wall_4m_Door`) da al pasillo.
 

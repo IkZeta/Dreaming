@@ -557,3 +557,28 @@ def nightstand(collection=None):
         A.sphere(clock, 0.03, (0.08 + sx * 0.06, 0.0, 0.72), segs=8, rings=5)
     A.add_outline("outline", 0.008)
     return A.build()
+
+
+def stairs_down(collection=None, run=10.0, drop=4.0, width=6.0, steps=10):
+    """Escalera ancha que baja del desván a la habitación: 10 peldaños, 10 m de largo, 4 m de bajada y 6 m de ancho.
+    Pivote en el borde de arriba, en el centro; baja hacia +X. Lleva las dos paredes laterales (de -4 m a +3 m)."""
+    A = Asset("SM_Stairs_Down", collection)
+    tread = M("M_Stairs_Tread", "wood", roughness=0.6)
+    riser = M("M_Stairs_Riser", "wood_dark", roughness=0.6)
+    paper = M("M_Wall_Paper", "wall", roughness=0.85)
+    trim = M("M_Wall_Trim", "trim", roughness=0.7)
+    d = run / steps
+    h = drop / steps
+    for i in range(steps):
+        top = -h * (i + 1)
+        x = d * (i + 0.5)
+        A.box(riser, (d, width, drop + top + 0.001), (x, 0, (top - drop) / 2), smooth=None, outline=False)
+        A.box(tread, (d + 0.04, width, 0.05), (x + 0.02, 0, top + 0.025), smooth=None, outline=False)
+    for sy in (1, -1):
+        y = sy * (width / 2 + 0.1)
+        A.box(paper, (run, 0.2, 7.0), (run / 2, y, -0.5), smooth=None, outline=False)
+        # pasamanos dorado siguiendo la bajada
+        a = Vector((0.0, sy * width / 2 - sy * 0.05, 0.9))
+        b = Vector((run, sy * width / 2 - sy * 0.05, 0.9 - drop))
+        A.limb(trim, a, b, 0.04, 0.04, 8, None)
+    return A.build()

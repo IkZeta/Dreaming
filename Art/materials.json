@@ -2727,6 +2727,22 @@
   "roughness": 0.75,
   "tiles": 1.0
  },
+ "M_Stairs_Riser": {
+  "coat": 0.0,
+  "color": [
+   0.25415,
+   0.10946,
+   0.04519
+  ],
+  "detail": "wood",
+  "detail_strength": 0.14,
+  "glow": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.3,
+  "roughness": 0.6,
+  "tiles": 1.0
+ },
  "M_Stairs_RoomGlow": {
   "coat": 0.0,
   "color": [
@@ -2739,6 +2755,22 @@
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
+ },
+ "M_Stairs_Tread": {
+  "coat": 0.0,
+  "color": [
+   0.58408,
+   0.32314,
+   0.13843
+  ],
+  "detail": "wood",
+  "detail_strength": 0.14,
+  "glow": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.3,
+  "roughness": 0.6,
+  "tiles": 1.0
  },
  "M_Stairs_Wood": {
   "coat": 0.0,

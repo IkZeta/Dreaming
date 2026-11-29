@@ -68,6 +68,7 @@ ASSETS = [
     ("SM_Beam_4m", "House", H.beam, False),
     ("SM_Attic_Window_Round", "House", H.round_window, False),
     ("SM_Attic_Stairs", "House", H.attic_stairs, False),
+    ("SM_Stairs_Down", "House", H.stairs_down, False),
     ("SM_Window_Curtains", "House", H.window_curtains, False),
     ("SM_Door", "House", H.door, False),
     ("SM_Box_Closed", "Props", H.box_closed, False),
