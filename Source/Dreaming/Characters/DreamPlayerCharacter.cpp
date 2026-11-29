@@ -1,0 +1,628 @@
+#include "Characters/DreamPlayerCharacter.h"
+
+#include "Camera/CameraComponent.h"
+#include "Combat/DreamAttributeComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Core/DreamingGameMode.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputActionValue.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "TimerManager.h"
+#include "World/DreamInteractable.h"
+#include "World/DreamNightLight.h"
+#include "World/DreamRealityPickup.h"
+
+ADreamPlayerCharacter::ADreamPlayerCharacter()
+{
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationYaw = false;
+	bUseControllerRotationRoll = false;
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = true;
+	Move->RotationRate = FRotator(0.f, 600.f, 0.f);
+	Move->MaxWalkSpeed = 450.f;
+	Move->JumpZVelocity = 520.f;
+	Move->AirControl = 0.3f;
+	Move->BrakingDecelerationWalking = 2000.f;
+
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom->SetupAttachment(RootComponent);
+	CameraBoom->TargetArmLength = 420.f;
+	CameraBoom->SocketOffset = FVector(0.f, 40.f, 60.f);
+	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->bEnableCameraLag = true;
+	CameraBoom->CameraLagSpeed = 12.f;
+
+	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	FollowCamera->bUsePawnControlRotation = false;
+
+	RealityPickupClass = ADreamRealityPickup::StaticClass();
+}
+
+void ADreamPlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	RespawnTransform = GetActorTransform();
+	LastSafeLocation = GetActorLocation();
+	SafeLocationCandidate = LastSafeLocation;
+}
+
+// --- Input -----------------------------------------------------------------
+
+void ADreamPlayerCharacter::BuildDefaultInputIfNeeded()
+{
+	auto MakeAction = [this](TObjectPtr<UInputAction>& Action, const TCHAR* Name, EInputActionValueType Type)
+	{
+		if (!Action)
+		{
+			Action = NewObject<UInputAction>(this, Name);
+			Action->ValueType = Type;
+		}
+	};
+
+	MakeAction(MoveAction, TEXT("IA_Move"), EInputActionValueType::Axis2D);
+	MakeAction(LookMouseAction, TEXT("IA_LookMouse"), EInputActionValueType::Axis2D);
+	MakeAction(LookGamepadAction, TEXT("IA_LookGamepad"), EInputActionValueType::Axis2D);
+	MakeAction(JumpAction, TEXT("IA_Jump"), EInputActionValueType::Boolean);
+	MakeAction(LightAttackAction, TEXT("IA_LightAttack"), EInputActionValueType::Boolean);
+	MakeAction(HeavyAttackAction, TEXT("IA_HeavyAttack"), EInputActionValueType::Boolean);
+	MakeAction(DodgeAction, TEXT("IA_Dodge"), EInputActionValueType::Boolean);
+	MakeAction(InteractAction, TEXT("IA_Interact"), EInputActionValueType::Boolean);
+	MakeAction(LockOnAction, TEXT("IA_LockOn"), EInputActionValueType::Boolean);
+
+	if (DefaultMappingContext)
+	{
+		return;
+	}
+
+	UInputMappingContext* Context = NewObject<UInputMappingContext>(this, TEXT("IMC_DreamDefault"));
+	DefaultMappingContext = Context;
+
+	auto Swizzle = [Context]() { return NewObject<UInputModifierSwizzleAxis>(Context); };
+	auto Negate = [Context](bool bX, bool bY)
+	{
+		UInputModifierNegate* Mod = NewObject<UInputModifierNegate>(Context);
+		Mod->bX = bX;
+		Mod->bY = bY;
+		Mod->bZ = false;
+		return Mod;
+	};
+	auto DeadZone = [Context]() { return NewObject<UInputModifierDeadZone>(Context); };
+
+	// Moverse: WASD (Y = adelante) + stick izquierdo
+	Context->MapKey(MoveAction, EKeys::D);
+	Context->MapKey(MoveAction, EKeys::A).Modifiers.Add(Negate(true, false));
+	Context->MapKey(MoveAction, EKeys::W).Modifiers.Add(Swizzle());
+	{
+		FEnhancedActionKeyMapping& Back = Context->MapKey(MoveAction, EKeys::S);
+		Back.Modifiers.Add(Swizzle());
+		Back.Modifiers.Add(Negate(true, true));
+	}
+	Context->MapKey(MoveAction, EKeys::Gamepad_Left2D).Modifiers.Add(DeadZone());
+
+	// Cámara
+	Context->MapKey(LookMouseAction, EKeys::Mouse2D);
+	Context->MapKey(LookGamepadAction, EKeys::Gamepad_Right2D).Modifiers.Add(DeadZone());
+
+	// Acciones
+	Context->MapKey(LightAttackAction, EKeys::LeftMouseButton);
+	Context->MapKey(LightAttackAction, EKeys::Gamepad_RightShoulder);
+	Context->MapKey(HeavyAttackAction, EKeys::RightMouseButton);
+	Context->MapKey(HeavyAttackAction, EKeys::Gamepad_RightTrigger);
+	Context->MapKey(DodgeAction, EKeys::SpaceBar);
+	Context->MapKey(DodgeAction, EKeys::Gamepad_FaceButton_Right);
+	Context->MapKey(InteractAction, EKeys::E);
+	Context->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Bottom);
+	Context->MapKey(JumpAction, EKeys::F);
+	Context->MapKey(JumpAction, EKeys::Gamepad_FaceButton_Top);
+	Context->MapKey(LockOnAction, EKeys::MiddleMouseButton);
+	Context->MapKey(LockOnAction, EKeys::Q);
+	Context->MapKey(LockOnAction, EKeys::Gamepad_RightThumbstick);
+}
+
+void ADreamPlayerCharacter::AddMappingContext()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !DefaultMappingContext)
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		Subsystem->RemoveMappingContext(DefaultMappingContext);
+		Subsystem->AddMappingContext(DefaultMappingContext, 0);
+	}
+}
+
+void ADreamPlayerCharacter::NotifyControllerChanged()
+{
+	Super::NotifyControllerChanged();
+	BuildDefaultInputIfNeeded();
+	AddMappingContext();
+}
+
+void ADreamPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	BuildDefaultInputIfNeeded();
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Input)
+	{
+		return;
+	}
+
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ADreamPlayerCharacter::Input_Move);
+	Input->BindAction(LookMouseAction, ETriggerEvent::Triggered, this, &ADreamPlayerCharacter::Input_LookMouse);
+	Input->BindAction(LookGamepadAction, ETriggerEvent::Triggered, this, &ADreamPlayerCharacter::Input_LookGamepad);
+	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Jump);
+	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ADreamPlayerCharacter::Input_StopJump);
+	Input->BindAction(LightAttackAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_LightAttack);
+	Input->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_HeavyAttack);
+	Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Dodge);
+	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_Interact);
+	Input->BindAction(LockOnAction, ETriggerEvent::Started, this, &ADreamPlayerCharacter::Input_LockOn);
+}
+
+void ADreamPlayerCharacter::Input_Move(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	if (Axis.IsNearlyZero() || !Controller || bFallingIntoHole)
+	{
+		return;
+	}
+	if (bIsResting)
+	{
+		StopResting();
+	}
+
+	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
+	const FVector Forward = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
+	const FVector Right = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+	AddMovementInput(Forward, Axis.Y);
+	AddMovementInput(Right, Axis.X);
+}
+
+void ADreamPlayerCharacter::Input_LookMouse(const FInputActionValue& Value)
+{
+	if (LockOnTarget.IsValid())
+	{
+		return; // la cámara la lleva el objetivo fijado
+	}
+	const FVector2D Axis = Value.Get<FVector2D>() * MouseSensitivity;
+	AddControllerYawInput(Axis.X);
+	AddControllerPitchInput(bInvertLookY ? Axis.Y : -Axis.Y);
+}
+
+void ADreamPlayerCharacter::Input_LookGamepad(const FInputActionValue& Value)
+{
+	if (LockOnTarget.IsValid())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const float Delta = World ? World->GetDeltaSeconds() : 0.016f;
+	const FVector2D Axis = Value.Get<FVector2D>() * GamepadLookRate * Delta;
+	AddControllerYawInput(Axis.X);
+	AddControllerPitchInput(bInvertLookY ? Axis.Y : -Axis.Y);
+}
+
+void ADreamPlayerCharacter::Input_LightAttack()
+{
+	if (bIsResting) { StopResting(); }
+	TryAttack(false);
+}
+
+void ADreamPlayerCharacter::Input_HeavyAttack()
+{
+	if (bIsResting) { StopResting(); }
+	TryAttack(true);
+}
+
+void ADreamPlayerCharacter::Input_Dodge()
+{
+	if (bIsResting) { StopResting(); }
+	TryDodge();
+}
+
+void ADreamPlayerCharacter::Input_Interact()
+{
+	TryInteract();
+}
+
+void ADreamPlayerCharacter::Input_LockOn()
+{
+	ToggleLockOn();
+}
+
+void ADreamPlayerCharacter::Input_Jump()
+{
+	if (!IsDead() && !IsBusy() && !bFallingIntoHole)
+	{
+		if (bIsResting) { StopResting(); }
+		Jump();
+	}
+}
+
+void ADreamPlayerCharacter::Input_StopJump()
+{
+	StopJumping();
+}
+
+// --- Tick --------------------------------------------------------------------
+
+void ADreamPlayerCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Guarda una posición segura con algo de retraso para dejar la mancha de
+	// realidad lejos del borde si caemos a un agujero.
+	if (!IsDead() && !bFallingIntoHole && GetCharacterMovement()->IsMovingOnGround())
+	{
+		SafeLocationTimer += DeltaSeconds;
+		if (SafeLocationTimer >= 0.75f)
+		{
+			SafeLocationTimer = 0.f;
+			LastSafeLocation = SafeLocationCandidate;
+			SafeLocationCandidate = GetActorLocation();
+		}
+	}
+
+	UpdateLockOn(DeltaSeconds);
+}
+
+// --- Realidad fragmentada --------------------------------------------------
+
+void ADreamPlayerCharacter::AddReality(int32 Amount)
+{
+	if (Amount <= 0)
+	{
+		return;
+	}
+	FragmentedReality += Amount;
+	OnRealityChanged.Broadcast(FragmentedReality);
+}
+
+bool ADreamPlayerCharacter::SpendReality(int32 Amount)
+{
+	if (Amount < 0 || FragmentedReality < Amount)
+	{
+		return false;
+	}
+	FragmentedReality -= Amount;
+	OnRealityChanged.Broadcast(FragmentedReality);
+	return true;
+}
+
+void ADreamPlayerCharacter::ClearDroppedReality(ADreamRealityPickup* Pickup)
+{
+	if (DroppedReality.Get() == Pickup)
+	{
+		DroppedReality.Reset();
+	}
+}
+
+// --- Descanso y nivel --------------------------------------------------------
+
+void ADreamPlayerCharacter::RestAt(ADreamNightLight* NightLight)
+{
+	if (!NightLight || IsDead())
+	{
+		return;
+	}
+
+	SetLockOnTarget(nullptr);
+	bIsResting = true;
+	LastNightLight = NightLight;
+	RespawnTransform = NightLight->GetRespawnTransform();
+	Attributes->RestoreAll();
+
+	if (ADreamingGameMode* GM = GetWorld()->GetAuthGameMode<ADreamingGameMode>())
+	{
+		GM->ResetWorld();
+	}
+
+	OnRested(NightLight);
+}
+
+void ADreamPlayerCharacter::StopResting()
+{
+	if (!bIsResting)
+	{
+		return;
+	}
+	bIsResting = false;
+	OnStoppedResting();
+}
+
+int32 ADreamPlayerCharacter::GetNextLevelCost() const
+{
+	return UDreamAttributeComponent::GetLevelUpCost(Attributes->Level);
+}
+
+bool ADreamPlayerCharacter::TryLevelUp(EDreamStat Stat)
+{
+	if (!bIsResting || !Attributes->CanRaiseStat(Stat))
+	{
+		return false;
+	}
+	if (!SpendReality(GetNextLevelCost()))
+	{
+		return false;
+	}
+	Attributes->RaiseStat(Stat);
+	Attributes->RestoreAll();
+	return true;
+}
+
+// --- Esquiva -----------------------------------------------------------------
+
+bool ADreamPlayerCharacter::TryDodge()
+{
+	if (IsDead() || IsBusy() || bFallingIntoHole || GetCharacterMovement()->IsFalling())
+	{
+		return false;
+	}
+	if (!Attributes->ConsumeStamina(DodgeStaminaCost))
+	{
+		return false;
+	}
+
+	// Rueda hacia donde apunta el stick/WASD; si no hay input, paso atrás.
+	FVector Direction = GetLastMovementInputVector().GetSafeNormal2D();
+	if (Direction.IsNearlyZero())
+	{
+		Direction = -GetActorForwardVector();
+	}
+	else
+	{
+		SetActorRotation(Direction.Rotation());
+	}
+
+	bIsDodging = true;
+	Attributes->bInvulnerable = true;
+	LaunchCharacter(Direction * DodgeSpeed, true, false);
+
+	if (DodgeMontage)
+	{
+		PlayAnimMontage(DodgeMontage);
+	}
+	OnDodged();
+
+	FTimerManager& Timers = GetWorldTimerManager();
+	Timers.SetTimer(InvulnerabilityTimer, this, &ADreamPlayerCharacter::EndInvulnerability, DodgeInvulnerability, false);
+	Timers.SetTimer(DodgeTimer, this, &ADreamPlayerCharacter::FinishDodge, DodgeDuration, false);
+	return true;
+}
+
+void ADreamPlayerCharacter::FinishDodge()
+{
+	bIsDodging = false;
+}
+
+void ADreamPlayerCharacter::EndInvulnerability()
+{
+	Attributes->bInvulnerable = false;
+}
+
+// --- Fijar objetivo -----------------------------------------------------------
+
+ADreamCharacterBase* ADreamPlayerCharacter::FindLockOnCandidate() const
+{
+	UWorld* World = GetWorld();
+	if (!World || !Controller)
+	{
+		return nullptr;
+	}
+
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamLockOn), false, this);
+	World->OverlapMultiByChannel(Overlaps, GetActorLocation(), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(LockOnRange), Params);
+
+	const FVector ViewDir = Controller->GetControlRotation().Vector().GetSafeNormal2D();
+	ADreamCharacterBase* Best = nullptr;
+	float BestScore = -1.f;
+
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		ADreamCharacterBase* Candidate = Cast<ADreamCharacterBase>(Overlap.GetActor());
+		if (!Candidate || Candidate->IsDead() || !IsHostileTo(Candidate))
+		{
+			continue;
+		}
+		const FVector ToCandidate = Candidate->GetActorLocation() - GetActorLocation();
+		const float Facing = FVector::DotProduct(ViewDir, ToCandidate.GetSafeNormal2D());
+		if (Facing < 0.3f)
+		{
+			continue; // solo lo que está más o menos delante de la cámara
+		}
+		// Prioriza lo centrado en pantalla y, a igualdad, lo cercano.
+		const float Score = Facing * 2.f - ToCandidate.Size() / LockOnRange;
+		if (Score > BestScore)
+		{
+			BestScore = Score;
+			Best = Candidate;
+		}
+	}
+	return Best;
+}
+
+void ADreamPlayerCharacter::ToggleLockOn()
+{
+	if (LockOnTarget.IsValid())
+	{
+		SetLockOnTarget(nullptr);
+	}
+	else
+	{
+		SetLockOnTarget(FindLockOnCandidate());
+	}
+}
+
+void ADreamPlayerCharacter::SetLockOnTarget(ADreamCharacterBase* NewTarget)
+{
+	LockOnTarget = NewTarget;
+	const bool bLocked = NewTarget != nullptr;
+
+	// Fijado: el personaje encara al objetivo y se mueve en círculos a su alrededor.
+	GetCharacterMovement()->bOrientRotationToMovement = !bLocked;
+	GetCharacterMovement()->bUseControllerDesiredRotation = bLocked;
+}
+
+void ADreamPlayerCharacter::UpdateLockOn(float DeltaSeconds)
+{
+	ADreamCharacterBase* Target = LockOnTarget.Get();
+	if (!Target)
+	{
+		if (!GetCharacterMovement()->bOrientRotationToMovement)
+		{
+			SetLockOnTarget(nullptr);
+		}
+		return;
+	}
+
+	const float Distance = FVector::Dist(Target->GetActorLocation(), GetActorLocation());
+	if (Target->IsDead() || Target->IsFallingIntoHole() || Distance > LockOnRange * 1.2f || IsDead())
+	{
+		SetLockOnTarget(nullptr);
+		return;
+	}
+
+	if (Controller)
+	{
+		const FVector LookFrom = FollowCamera->GetComponentLocation();
+		const FVector LookAt = Target->GetActorLocation() - FVector(0.f, 0.f, 40.f);
+		FRotator Desired = (LookAt - LookFrom).Rotation();
+		Desired.Pitch = FMath::Clamp(Desired.Pitch, -35.f, 10.f);
+		const FRotator Current = Controller->GetControlRotation();
+		Controller->SetControlRotation(FMath::RInterpTo(Current, Desired, DeltaSeconds, 10.f));
+	}
+}
+
+// --- Interacción -------------------------------------------------------------
+
+AActor* ADreamPlayerCharacter::FindBestInteractable() const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	TArray<FOverlapResult> Overlaps;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamInteract), false, this);
+	FCollisionObjectQueryParams ObjectParams(FCollisionObjectQueryParams::AllObjects);
+	World->OverlapMultiByObjectType(Overlaps, GetActorLocation(), FQuat::Identity, ObjectParams, FCollisionShape::MakeSphere(InteractionRadius), Params);
+
+	AActor* Best = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Actor = Overlap.GetActor();
+		if (!Actor || !Actor->Implements<UDreamInteractable>())
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(Actor->GetActorLocation(), GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Best = Actor;
+		}
+	}
+	return Best;
+}
+
+void ADreamPlayerCharacter::TryInteract()
+{
+	if (IsDead() || IsBusy() || bFallingIntoHole)
+	{
+		return;
+	}
+	if (AActor* Target = FindBestInteractable())
+	{
+		IDreamInteractable::Execute_Interact(Target, this);
+	}
+}
+
+// --- Muerte y reaparición ------------------------------------------------------
+
+void ADreamPlayerCharacter::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
+{
+	Super::HandleDeath(Killer, Cause);
+
+	SetLockOnTarget(nullptr);
+	bIsResting = false;
+
+	// Si había una mancha sin recoger, se pierde para siempre.
+	if (ADreamRealityPickup* OldPickup = DroppedReality.Get())
+	{
+		OldPickup->Destroy();
+	}
+	DroppedReality.Reset();
+
+	if (FragmentedReality > 0 && RealityPickupClass)
+	{
+		// Caer a un agujero deja la mancha en el último suelo seguro, no en el vacío.
+		const FVector DropLocation = (Cause == EDreamDeathCause::Damage) ? GetActorLocation() : LastSafeLocation;
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ADreamRealityPickup* Pickup = GetWorld()->SpawnActor<ADreamRealityPickup>(RealityPickupClass, DropLocation, FRotator::ZeroRotator, SpawnParams))
+		{
+			Pickup->Amount = FragmentedReality;
+			DroppedReality = Pickup;
+		}
+		FragmentedReality = 0;
+		OnRealityChanged.Broadcast(FragmentedReality);
+	}
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		DisableInput(PC);
+	}
+
+	GetWorldTimerManager().SetTimer(RespawnTimer, this, &ADreamPlayerCharacter::Respawn, RespawnDelay, false);
+}
+
+void ADreamPlayerCharacter::Respawn()
+{
+	ResetFallState();
+	Attributes->bInvulnerable = false;
+
+	SetActorLocationAndRotation(RespawnTransform.GetLocation(), RespawnTransform.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	if (Controller)
+	{
+		Controller->SetControlRotation(RespawnTransform.Rotator());
+	}
+
+	Attributes->RestoreAll();
+	LastSafeLocation = GetActorLocation();
+	SafeLocationCandidate = LastSafeLocation;
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		EnableInput(PC);
+	}
+
+	if (ADreamingGameMode* GM = GetWorld()->GetAuthGameMode<ADreamingGameMode>())
+	{
+		GM->ResetWorld();
+	}
+
+	OnRespawned();
+}

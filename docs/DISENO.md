@@ -1,0 +1,112 @@
+# Dreaming: documento de diseño (v0.1)
+
+## Visión
+
+Dreaming es un soulslike 3D ambientado en el universo de *Dreamed*. El jugador recorre un sueño
+que se deforma, con un principio y un final claros (ya no es roguelike). La identidad propia sale de tres cosas:
+
+1. **Los agujeros del sueño y los empujes.** Muchas peleas se pueden ganar tirando al enemigo a un
+   agujero en lugar de vaciarle la vida, igual que en Dreamed.
+2. **Armas mágicas contra armas de energía**, que dan builds muy distintas.
+3. **El tono infantil y onírico:** las "hogueras" son lucecitas de enchufe, las que se dejan para que los niños no tengan miedo al dormir.
+
+## Bucle básico del género
+
+- Matar enemigos da **realidad fragmentada**, que es a la vez la moneda y la experiencia.
+- Al morir se pierde toda la realidad fragmentada y se queda una **mancha** en el sitio
+  (si mueres en un agujero, en el último suelo seguro). Se recupera tocándola. Si mueres otra vez antes, desaparece.
+- Descansar en una **lucecita de enchufe** recupera la vida, la estamina y la lucidez, la fija como punto de reaparición,
+  devuelve a los enemigos a su sitio y permite **subir de nivel** gastando realidad fragmentada.
+
+## Stats
+
+| Stat | Para qué sirve |
+|---|---|
+| Vitalidad | Vida máxima (soft cap en 40) |
+| Aguante | Estamina máxima (soft cap en 40) |
+| Fuerza | Escalado de armas de energía pesadas (bate, almohada gorda...) |
+| Destreza | Escalado de armas de energía rápidas |
+| Imaginación | Escalado de armas mágicas (libro, pistola de dedos...) |
+| Lucidez | Puntos de lucidez (el "maná" de la magia) |
+
+- Todos empiezan en 10 y el máximo es 99. Cada punto subido es un nivel.
+- Coste de subir nivel: `max(0.02·L³ + 3.06·L² + 105.6·L − 895, 400 + 40·L)`.
+- Vida máxima: `300 + 30/punto de Vitalidad hasta 40 y 8/punto a partir de ahí`.
+- Estamina máxima: `70 + 2.5/punto de Aguante hasta 40 y 0.6/punto a partir de ahí`.
+- Lucidez máxima: `30 + 4/punto de Lucidez hasta 40 y 1/punto a partir de ahí`.
+
+## Armas
+
+Cada arma es un `DreamWeaponData` con daño base, letras de escalado por stat (E, D, C, B, A, S), requisitos,
+empuje, daño a la postura y costes.
+
+- Daño = `Base · (1 + Σ multiplicador_letra · curva(stat))` y `curva(s) = 1 − e^(−s/40)`.
+- Multiplicadores por letra: E 0.25, D 0.5, C 0.8, B 1.1, A 1.4, S 1.8.
+- Si no se cumplen los requisitos, el arma hace la mitad de daño y no escala.
+
+### Energía (cuerpo a cuerpo, gasta estamina)
+
+| Arma | Idea | Escalado orientativo | Empuje |
+|---|---|---|---|
+| Bate | Golpes lentos y contundentes | Fuerza B, Destreza E | Alto |
+| Almohada | Daño bajo, empuje enorme: el arma de "tirar a los agujeros" | Fuerza C, Destreza D | Muy alto |
+| (más por diseñar) | Peluche-maza, regla, zapatilla... | | |
+
+### Mágicas (a distancia, gastan lucidez y estamina)
+
+| Arma | Idea | Escalado orientativo | Empuje |
+|---|---|---|---|
+| Libro | Lanza páginas o cuentos; ataque pesado más lento y potente | Imaginación A | Medio |
+| Pistola de dedos | Disparo rápido y barato, daño bajo | Imaginación B, Destreza D | Bajo |
+| (más por diseñar) | Varita de juguete, burbujas, linterna... | | |
+
+Las builds mezclan stats: por ejemplo, "control" (almohada con Fuerza y Aguante para tirar enemigos al vacío),
+"mago puro" (libro con Imaginación y Lucidez) o "pistolero" (pistola de dedos con Destreza e Imaginación).
+
+## Empujes y postura
+
+- Todo golpe hace daño, quita **postura** y **empuja**.
+- `Resistencia al empuje` (0–1) reduce el empuje. Con la **postura rota**, el empuje no se reduce y además se multiplica (x1.5).
+- La postura se regenera si no recibe golpes durante un rato. Rota, se recupera del todo a los 2.5 s.
+
+## Agujeros del sueño
+
+- Aparecen donde el sueño se deforma. Algunos están siempre abiertos y otros se abren y se cierran
+  (por un jefe, por un evento o por tiempo).
+- Si el **centro** de un personaje queda sobre un agujero abierto, cae y muere al instante, le quede la vida que le quede.
+- Si un enemigo cae poco después (unos 6 s) de recibir un golpe del jugador, el jugador se lleva la recompensa.
+- El jugador también puede caer, y en ese caso la mancha de realidad se queda en el último suelo seguro.
+- Los personajes con `bImmuneToHoles` (voladores, criaturas del propio sueño) no caen.
+
+### Enemigos y jefes "acorazados"
+
+Inspirados en la idea de un rival casi imposible de dañar al que hay que romperle la guardia y echar al vacío,
+pero con diseño propio:
+
+- `bOnlyDefeatedByHoles`: inmunes al daño y con mucha resistencia al empuje.
+- La única forma de vencerlos es **romperles la postura** (golpes seguidos, ataques pesados, armas de mucho
+  daño a la postura) y, mientras está rota, **empujarlos a un agujero**.
+- Ideas de jefe: un armario-monstruo que se acerca al borde de la cama, un peluche gigante de trapo pesado
+  o una sombra que abre agujeros a su alrededor y que hay que hacer caer en uno.
+
+## Controles
+
+Se juega entero con teclado y ratón o con mando. Las teclas por defecto están en el README.
+Los menús (pendientes) deben poderse navegar con ambos; se recomienda **CommonUI**, que gestiona el foco del mando
+y muestra los iconos del dispositivo que se esté usando.
+
+## Idiomas
+
+Español e inglés. Todo texto visible usa `FText` localizable (`LOCTEXT` en C++ y textos localizables en los assets).
+Nada de cadenas sueltas en la UI.
+
+## Pendiente (siguientes pasos)
+
+1. Mapa de pruebas con el maniquí, una lucecita, agujeros, enemigos normales y uno acorazado.
+2. HUD: vida, estamina, lucidez, realidad fragmentada y aviso de interacción.
+3. Menú de la lucecita (subir nivel) y menú de pausa con CommonUI, navegables con mando.
+4. Objetos curativos (el "estus" de Dreaming; idea: un vaso de leche caliente con cargas que se rellenan al descansar).
+5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
+6. Animaciones (montajes de ataque y esquiva) y efectos.
+7. IA de enemigos con StateTree en lugar de la IA simple.
+8. Bloqueo y parry, inventario y equipo, viaje rápido entre lucecitas.

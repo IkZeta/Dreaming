@@ -1,0 +1,301 @@
+#include "Characters/DreamCharacterBase.h"
+
+#include "Animation/AnimMontage.h"
+#include "Engine/StaticMesh.h"
+
+#include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamProjectile.h"
+#include "Combat/DreamWeaponData.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
+
+namespace
+{
+	/** Segundos durante los que un golpe "cuenta" para dar crédito si la víctima cae a un agujero. */
+	constexpr float AttackerCreditWindow = 6.f;
+}
+
+ADreamCharacterBase::ADreamCharacterBase()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Attributes = CreateDefaultSubobject<UDreamAttributeComponent>(TEXT("Attributes"));
+
+	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
+	WeaponMesh->SetupAttachment(GetMesh());
+	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+void ADreamCharacterBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Attributes->OnDeath.AddDynamic(this, &ADreamCharacterBase::HandleDeath);
+	EquipWeapon(EquippedWeapon);
+}
+
+void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
+{
+	EquippedWeapon = NewWeapon;
+
+	WeaponMesh->SetStaticMesh(NewWeapon ? NewWeapon->Mesh.Get() : nullptr);
+	if (NewWeapon)
+	{
+		WeaponMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, NewWeapon->AttachSocket);
+	}
+}
+
+bool ADreamCharacterBase::IsDead() const
+{
+	return Attributes->IsDead();
+}
+
+bool ADreamCharacterBase::IsHostileTo(const ADreamCharacterBase* Other) const
+{
+	// Por defecto: el jugador contra todo lo demás. Los enemigos no se pegan entre ellos.
+	return Other && Other != this && IsPlayerControlled() != Other->IsPlayerControlled();
+}
+
+AActor* ADreamCharacterBase::GetRecentAttacker() const
+{
+	const UWorld* World = GetWorld();
+	if (World && World->GetTimeSeconds() - LastAttackerTime <= AttackerCreditWindow)
+	{
+		return LastAttacker.Get();
+	}
+	return nullptr;
+}
+
+// --- Ataques -------------------------------------------------------------
+
+bool ADreamCharacterBase::TryAttack(bool bHeavy)
+{
+	if (IsDead() || IsBusy() || bFallingIntoHole || GetCharacterMovement()->IsFalling())
+	{
+		return false;
+	}
+
+	const UDreamWeaponData* Weapon = EquippedWeapon;
+	const float StaminaCost = Weapon ? Weapon->GetStaminaCost(bHeavy) : 12.f;
+
+	if (Weapon && Weapon->WeaponCategory == EDreamWeaponCategory::Magic)
+	{
+		// La magia necesita lucidez además de estamina.
+		if (Attributes->GetLucidity() < Weapon->GetLucidityCost(bHeavy) || !Attributes->HasStamina())
+		{
+			return false;
+		}
+		Attributes->ConsumeLucidity(Weapon->GetLucidityCost(bHeavy));
+	}
+
+	if (!Attributes->ConsumeStamina(StaminaCost))
+	{
+		return false;
+	}
+
+	bIsAttacking = true;
+
+	UAnimMontage* Montage = Weapon ? (bHeavy ? Weapon->HeavyAttackMontage : Weapon->LightAttackMontage).Get() : nullptr;
+	if (Montage)
+	{
+		PlayAnimMontage(Montage);
+	}
+	OnAttackStarted(bHeavy);
+
+	const float HitDelay = Weapon ? Weapon->HitDelay : 0.2f;
+	const float Recovery = Weapon ? Weapon->Recovery * (bHeavy ? 1.4f : 1.f) : 0.5f;
+
+	FTimerManager& Timers = GetWorldTimerManager();
+	Timers.SetTimer(AttackHitTimer, FTimerDelegate::CreateUObject(this, &ADreamCharacterBase::ExecuteAttackHit, bHeavy), FMath::Max(HitDelay, 0.01f), false);
+	Timers.SetTimer(AttackRecoveryTimer, this, &ADreamCharacterBase::FinishAttack, FMath::Max(Recovery, HitDelay + 0.05f), false);
+	return true;
+}
+
+void ADreamCharacterBase::ExecuteAttackHit(bool bHeavy)
+{
+	if (IsDead())
+	{
+		return;
+	}
+
+	if (EquippedWeapon && EquippedWeapon->WeaponCategory == EDreamWeaponCategory::Magic)
+	{
+		PerformMagicShot(bHeavy);
+	}
+	else
+	{
+		PerformMeleeHit(bHeavy);
+	}
+}
+
+void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const UDreamWeaponData* Weapon = EquippedWeapon;
+	const float Range = Weapon ? Weapon->MeleeRange : 120.f;
+	const float Radius = Weapon ? Weapon->MeleeRadius : 45.f;
+	const float Damage = Weapon ? Weapon->CalculateDamage(Attributes->Stats, bHeavy) : UnarmedDamage * (bHeavy ? 1.5f : 1.f);
+	const float Knockback = Weapon ? Weapon->GetKnockback(bHeavy) : 300.f;
+	const float PoiseDmg = Weapon ? Weapon->GetPoiseDamage(bHeavy) : 8.f;
+
+	const FVector Forward = GetActorForwardVector();
+	const FVector Start = GetActorLocation() + Forward * GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector End = Start + Forward * Range;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamMelee), false, this);
+	TArray<FHitResult> Hits;
+	World->SweepMultiByChannel(Hits, Start, End, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius), Params);
+
+	TSet<ADreamCharacterBase*> AlreadyHit;
+	for (const FHitResult& Hit : Hits)
+	{
+		ADreamCharacterBase* Target = Cast<ADreamCharacterBase>(Hit.GetActor());
+		if (!Target || AlreadyHit.Contains(Target) || !IsHostileTo(Target))
+		{
+			continue;
+		}
+		AlreadyHit.Add(Target);
+
+		const FVector Direction = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		Target->ReceiveDreamHit(Damage, PoiseDmg, Direction, Knockback, this);
+	}
+}
+
+void ADreamCharacterBase::PerformMagicShot(bool bHeavy)
+{
+	UWorld* World = GetWorld();
+	const UDreamWeaponData* Weapon = EquippedWeapon;
+	if (!World || !Weapon || !Weapon->ProjectileClass)
+	{
+		return;
+	}
+
+	const FVector SpawnLocation = GetActorLocation() + GetActorForwardVector() * 80.f + FVector(0.f, 0.f, 40.f);
+	const FRotator SpawnRotation = GetActorRotation();
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	if (ADreamProjectile* Projectile = World->SpawnActor<ADreamProjectile>(Weapon->ProjectileClass, SpawnLocation, SpawnRotation, SpawnParams))
+	{
+		Projectile->InitHit(Weapon->CalculateDamage(Attributes->Stats, bHeavy), Weapon->GetPoiseDamage(bHeavy), Weapon->GetKnockback(bHeavy));
+	}
+}
+
+void ADreamCharacterBase::FinishAttack()
+{
+	bIsAttacking = false;
+}
+
+// --- Golpes y empujes ----------------------------------------------------
+
+void ADreamCharacterBase::ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator)
+{
+	if (IsDead() || bFallingIntoHole || Attributes->bInvulnerable)
+	{
+		return;
+	}
+
+	if (HitInstigator)
+	{
+		LastAttacker = HitInstigator;
+		LastAttackerTime = GetWorld()->GetTimeSeconds();
+	}
+
+	const bool bPoiseBroken = Attributes->ApplyPoiseDamage(PoiseDamage);
+	const float DamageDone = Attributes->ApplyDamage(Damage, HitInstigator);
+
+	if (!IsDead())
+	{
+		const float Force = bPoiseBroken
+			? KnockbackForce * PoiseBrokenKnockbackMultiplier
+			: KnockbackForce * (1.f - KnockbackResistance);
+		ApplyKnockback(Direction, Force);
+	}
+
+	OnHitReceived(DamageDone, bPoiseBroken);
+}
+
+void ADreamCharacterBase::ApplyKnockback(FVector Direction, float Force)
+{
+	if (Force <= KINDA_SMALL_NUMBER || bFallingIntoHole)
+	{
+		return;
+	}
+
+	const FVector Dir = Direction.GetSafeNormal2D();
+	// Un pequeño impulso hacia arriba evita que la fricción del suelo se coma el empuje.
+	const FVector Launch = Dir * Force + FVector(0.f, 0.f, FMath::Min(Force * 0.2f, 250.f));
+	LaunchCharacter(Launch, true, true);
+}
+
+// --- Agujeros ------------------------------------------------------------
+
+void ADreamCharacterBase::FallIntoHole(ADreamHole* Hole, float FallDuration)
+{
+	if (bFallingIntoHole || bImmuneToHoles || IsDead())
+	{
+		return;
+	}
+	bFallingIntoHole = true;
+	bIsAttacking = false;
+
+	// Deja de chocar con el suelo para caer de verdad por el agujero.
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	Capsule->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
+	Capsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Ignore);
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	GetCharacterMovement()->Velocity = FVector(0.f, 0.f, -200.f);
+
+	OnStartedFalling();
+
+	GetWorldTimerManager().SetTimer(FallTimer, this, &ADreamCharacterBase::FinishFall, FMath::Max(FallDuration, 0.05f), false);
+}
+
+void ADreamCharacterBase::FinishFall()
+{
+	Attributes->Kill(GetRecentAttacker(), EDreamDeathCause::DreamHole);
+}
+
+void ADreamCharacterBase::FellOutOfWorld(const UDamageType& DmgType)
+{
+	// No destruimos al actor: lo trata HandleDeath (el jugador reaparece).
+	if (!IsDead())
+	{
+		Attributes->Kill(GetRecentAttacker(), EDreamDeathCause::OutOfWorld);
+	}
+}
+
+void ADreamCharacterBase::ResetFallState()
+{
+	bFallingIntoHole = false;
+	GetWorldTimerManager().ClearTimer(FallTimer);
+
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	Capsule->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Capsule->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+}
+
+void ADreamCharacterBase::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
+{
+	FTimerManager& Timers = GetWorldTimerManager();
+	Timers.ClearTimer(AttackHitTimer);
+	Timers.ClearTimer(AttackRecoveryTimer);
+	bIsAttacking = false;
+	bIsDodging = false;
+
+	OnDied(Killer, Cause);
+}

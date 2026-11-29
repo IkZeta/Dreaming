@@ -1,0 +1,137 @@
+#include "Characters/DreamEnemyCharacter.h"
+
+#include "AIController.h"
+#include "Characters/DreamPlayerCharacter.h"
+#include "Combat/DreamAttributeComponent.h"
+#include "Core/DreamingGameMode.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+
+ADreamEnemyCharacter::ADreamEnemyCharacter()
+{
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	AIControllerClass = AAIController::StaticClass();
+
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->RotationRate = FRotator(0.f, 360.f, 0.f);
+	GetCharacterMovement()->MaxWalkSpeed = 320.f;
+}
+
+void ADreamEnemyCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	HomeTransform = GetActorTransform();
+
+	if (bOnlyDefeatedByHoles)
+	{
+		Attributes->DamageTakenMultiplier = 0.f;
+		KnockbackResistance = FMath::Max(KnockbackResistance, 0.85f);
+	}
+
+	if (ADreamingGameMode* GM = GetWorld()->GetAuthGameMode<ADreamingGameMode>())
+	{
+		GM->OnWorldReset.AddDynamic(this, &ADreamEnemyCharacter::HandleWorldReset);
+	}
+}
+
+void ADreamEnemyCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (bUseSimpleAI && !bDefeated && !IsDead() && !bFallingIntoHole)
+	{
+		TickSimpleAI(DeltaSeconds);
+	}
+}
+
+void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
+{
+	AttackCooldownLeft = FMath::Max(AttackCooldownLeft - DeltaSeconds, 0.f);
+
+	ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Player || Player->IsDead() || IsBusy() || Attributes->IsPoiseBroken())
+	{
+		return;
+	}
+
+	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+	const float Distance = ToPlayer.Size2D();
+	if (Distance > AggroRange)
+	{
+		return;
+	}
+
+	if (Distance > AttackRange)
+	{
+		AddMovementInput(ToPlayer.GetSafeNormal2D(), 1.f);
+		return;
+	}
+
+	// En rango: encara al jugador y ataca cuando acabe la pausa.
+	SetActorRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
+	if (AttackCooldownLeft <= 0.f && TryAttack(FMath::FRand() < HeavyAttackChance))
+	{
+		AttackCooldownLeft = AttackCooldown;
+	}
+}
+
+void ADreamEnemyCharacter::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
+{
+	Super::HandleDeath(Killer, Cause);
+
+	bDefeated = true;
+
+	// Recompensa al jugador, también si lo hemos tirado a un agujero.
+	ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(Killer);
+	if (!Player)
+	{
+		Player = Cast<ADreamPlayerCharacter>(GetRecentAttacker());
+	}
+	if (Player)
+	{
+		Player->AddReality(RealityReward);
+	}
+
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+
+	const float HideDelay = (Cause == EDreamDeathCause::Damage) ? CorpseDuration : 0.1f;
+	GetWorldTimerManager().SetTimer(CorpseTimer, this, &ADreamEnemyCharacter::HideCorpse, HideDelay, false);
+}
+
+void ADreamEnemyCharacter::HideCorpse()
+{
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	SetActorTickEnabled(false);
+}
+
+void ADreamEnemyCharacter::HandleWorldReset()
+{
+	if (bDefeated && !bRespawnsOnReset)
+	{
+		return;
+	}
+	ResetEnemy();
+}
+
+void ADreamEnemyCharacter::ResetEnemy()
+{
+	GetWorldTimerManager().ClearTimer(CorpseTimer);
+	ResetFallState();
+
+	SetActorLocationAndRotation(HomeTransform.GetLocation(), HomeTransform.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	SetActorHiddenInGame(false);
+	SetActorEnableCollision(true);
+	SetActorTickEnabled(true);
+
+	Attributes->RestoreAll();
+	bDefeated = false;
+	AttackCooldownLeft = 0.f;
+
+	OnEnemyReset();
+}

@@ -1,0 +1,138 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "Core/DreamTypes.h"
+#include "DreamCharacterBase.generated.h"
+
+class UDreamAttributeComponent;
+class UDreamWeaponData;
+class UStaticMeshComponent;
+class ADreamHole;
+
+/**
+ * Base común del jugador y los enemigos: atributos, arma, ataques,
+ * recibir golpes con empuje y caer por los agujeros del sueño.
+ */
+UCLASS(Abstract)
+class DREAMING_API ADreamCharacterBase : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ADreamCharacterBase();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming")
+	TObjectPtr<UDreamAttributeComponent> Attributes;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming")
+	TObjectPtr<UStaticMeshComponent> WeaponMesh;
+
+	// --- Armas -----------------------------------------------------------
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
+	void EquipWeapon(UDreamWeaponData* NewWeapon);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Weapon")
+	UDreamWeaponData* GetEquippedWeapon() const { return EquippedWeapon; }
+
+	/** Daño a puño si no lleva arma. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon")
+	float UnarmedDamage = 40.f;
+
+	/** Ataque ligero o pesado con el arma equipada. Devuelve false si no puede atacar ahora. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	virtual bool TryAttack(bool bHeavy);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsBusy() const { return bIsAttacking || bIsDodging; }
+
+	// --- Recibir golpes y empujes ------------------------------------------
+
+	/**
+	 * Punto de entrada de todo golpe: hace daño, quita postura y empuja.
+	 * El empuje se reduce con KnockbackResistance salvo que la postura esté rota.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator);
+
+	/** Empuja al personaje (sin daño). Útil para trampas, jefes o hechizos de viento. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void ApplyKnockback(FVector Direction, float Force);
+
+	/** 0 = sale volando, 1 = no se mueve. Los jefes acorazados tienen valores altos hasta que se les rompe la postura. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0, ClampMax = 1))
+	float KnockbackResistance = 0.f;
+
+	/** Multiplicador del empuje cuando la postura está rota. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float PoiseBrokenKnockbackMultiplier = 1.5f;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	virtual bool IsHostileTo(const ADreamCharacterBase* Other) const;
+
+	/** Último que nos golpeó. Si caemos a un agujero poco después, la muerte cuenta como suya. */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	AActor* GetRecentAttacker() const;
+
+	// --- Agujeros del sueño -------------------------------------------------
+
+	/** Empieza la caída: atraviesa el suelo y muere al terminar FallDuration. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Holes")
+	virtual void FallIntoHole(ADreamHole* Hole, float FallDuration);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Holes")
+	bool IsFallingIntoHole() const { return bFallingIntoHole; }
+
+	/** Algunos jefes voladores o ligados al sueño pueden ignorar los agujeros. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Holes")
+	bool bImmuneToHoles = false;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming")
+	bool IsDead() const;
+
+	// --- Eventos para Blueprint (animación, efectos, sonido) ---------------
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnAttackStarted(bool bHeavy);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnHitReceived(float Damage, bool bPoiseBroken);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnStartedFalling();
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnDied(AActor* Killer, EDreamDeathCause Cause);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void FellOutOfWorld(const UDamageType& DmgType) override;
+
+	UFUNCTION()
+	virtual void HandleDeath(AActor* Killer, EDreamDeathCause Cause);
+
+	/** Restaura colisión y movimiento tras una caída o muerte (lo usa el jugador al reaparecer). */
+	void ResetFallState();
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dreaming|Weapon")
+	TObjectPtr<UDreamWeaponData> EquippedWeapon;
+
+	bool bIsAttacking = false;
+	bool bIsDodging = false;
+	bool bFallingIntoHole = false;
+
+private:
+	void ExecuteAttackHit(bool bHeavy);
+	void PerformMeleeHit(bool bHeavy);
+	void PerformMagicShot(bool bHeavy);
+	void FinishAttack();
+	void FinishFall();
+
+	TWeakObjectPtr<AActor> LastAttacker;
+	float LastAttackerTime = -1000.f;
+
+	FTimerHandle AttackHitTimer;
+	FTimerHandle AttackRecoveryTimer;
+	FTimerHandle FallTimer;
+};
