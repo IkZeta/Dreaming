@@ -28,6 +28,8 @@ enum class EDreamAnim : uint8
 	StandUp,
 	FallHole,
 	Talk,
+	/** Ninguna (valor por defecto de NextLoop). */
+	None,
 	MAX UMETA(Hidden)
 };
 
@@ -109,7 +111,7 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Animation")
 	bool PlayAction(EDreamAnim Action, float Duration = -1.f, bool bLoop = false, bool bHold = false,
-		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::MAX);
+		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::None);
 
 	/** Suelta la acción actual con un fundido. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Animation")

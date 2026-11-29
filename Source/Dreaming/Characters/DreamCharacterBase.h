@@ -83,7 +83,7 @@ public:
 
 	/** Atajo: reproduce una acción en la animación nativa si la hay. */
 	bool PlayDreamAnim(EDreamAnim Action, float Duration = -1.f, bool bLoop = false, bool bHold = false,
-		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::MAX);
+		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::None);
 
 	/** Aplica PlaceholderColor al cuerpo provisional. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Placeholder")
