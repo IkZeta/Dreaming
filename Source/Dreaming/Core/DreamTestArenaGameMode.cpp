@@ -7,6 +7,10 @@
 #include "Combat/DreamWeaponData.h"
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/Engine.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -23,9 +27,9 @@ namespace Arena
 	constexpr float Tile = 400.f;		// tamaño de cada baldosa del suelo
 	constexpr int32 HalfTiles = 6;		// 12 x 12 baldosas = 4800 x 4800
 
-	const FLinearColor FloorA(0.18f, 0.17f, 0.26f);
-	const FLinearColor FloorB(0.22f, 0.2f, 0.3f);
-	const FLinearColor BridgeColor(0.32f, 0.26f, 0.22f);
+	const FLinearColor FloorA(0.45f, 0.42f, 0.6f);
+	const FLinearColor FloorB(0.55f, 0.5f, 0.7f);
+	const FLinearColor BridgeColor(0.6f, 0.45f, 0.35f);
 	const FLinearColor VoidColor(0.f, 0.f, 0.f);
 
 	/** Baldosas que NO existen (agujeros). i = eje X, j = eje Y, de -6 a 5. */
@@ -105,6 +109,13 @@ void ADreamTestArenaGameMode::EnsureArenaBuilt()
 
 	BuildGeometry();
 	SpawnGameplayActors();
+
+#if !UE_BUILD_SHIPPING
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::Cyan, TEXT("Dreaming: arena de pruebas construida"));
+	}
+#endif
 }
 
 UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* Owner, UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color, bool bCollide)
@@ -164,15 +175,36 @@ void ADreamTestArenaGameMode::BuildGeometry()
 	AddMesh(Geometry, CubeMesh, FVector(-1400.f, -1400.f, 100.f), FVector(2.f, 2.f, 2.f), Arena::FloorB, true);
 	AddMesh(Geometry, CubeMesh, FVector(-600.f, 1500.f, 100.f), FVector(1.f, 4.f, 2.f), Arena::FloorB, true);
 
-	// Luz de luna fría + unas luces de relleno (el sueño es de noche).
-	UDirectionalLightComponent* Moon = NewObject<UDirectionalLightComponent>(Geometry, TEXT("Moon"));
-	Moon->SetMobility(EComponentMobility::Movable);
-	Moon->SetupAttachment(Root);
-	Moon->SetWorldRotation(FRotator(-50.f, 35.f, 0.f));
-	Moon->SetIntensity(3.f);
-	Moon->SetLightColor(FLinearColor(0.6f, 0.68f, 1.f));
-	Moon->RegisterComponent();
+	// Iluminación completa de exterior generada por código: sol de atardecer (tono de sueño),
+	// atmósfera para que haya cielo, luz de cielo en tiempo real y niebla.
+	UDirectionalLightComponent* Sun = NewObject<UDirectionalLightComponent>(Geometry, TEXT("DreamSun"));
+	Sun->SetMobility(EComponentMobility::Movable);
+	Sun->SetupAttachment(Root);
+	Sun->SetWorldRotation(FRotator(-35.f, 35.f, 0.f));
+	Sun->SetIntensity(8.f);
+	Sun->SetLightColor(FLinearColor(1.f, 0.85f, 0.95f));
+	Sun->SetAtmosphereSunLight(true);
+	Sun->RegisterComponent();
 
+	USkyAtmosphereComponent* Atmosphere = NewObject<USkyAtmosphereComponent>(Geometry, TEXT("DreamAtmosphere"));
+	Atmosphere->SetupAttachment(Root);
+	Atmosphere->RegisterComponent();
+
+	USkyLightComponent* SkyLight = NewObject<USkyLightComponent>(Geometry, TEXT("DreamSkyLight"));
+	SkyLight->SetMobility(EComponentMobility::Movable);
+	SkyLight->SetupAttachment(Root);
+	SkyLight->bRealTimeCapture = true;
+	SkyLight->SetIntensity(1.5f);
+	SkyLight->RegisterComponent();
+	SkyLight->RecaptureSky();
+
+	UExponentialHeightFogComponent* Fog = NewObject<UExponentialHeightFogComponent>(Geometry, TEXT("DreamFog"));
+	Fog->SetupAttachment(Root);
+	Fog->SetFogDensity(0.02f);
+	Fog->SetFogInscatteringColor(FLinearColor(0.45f, 0.4f, 0.7f));
+	Fog->RegisterComponent();
+
+	// Luces de relleno lilas para el ambiente onírico.
 	const FVector FillPositions[] = { FVector(-1600.f, 0.f, 700.f), FVector(0.f, -1600.f, 700.f), FVector(0.f, 1600.f, 700.f), FVector(1600.f, 0.f, 700.f) };
 	int32 FillIndex = 0;
 	for (const FVector& Pos : FillPositions)
@@ -183,7 +215,7 @@ void ADreamTestArenaGameMode::BuildGeometry()
 		Fill->SetWorldLocation(Pos);
 		Fill->SetIntensity(8000.f);
 		Fill->SetAttenuationRadius(2600.f);
-		Fill->SetLightColor(FLinearColor(0.55f, 0.55f, 0.9f));
+		Fill->SetLightColor(FLinearColor(0.7f, 0.6f, 1.f));
 		Fill->SetCastShadows(false);
 		Fill->RegisterComponent();
 	}
