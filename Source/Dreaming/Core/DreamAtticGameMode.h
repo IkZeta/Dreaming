@@ -18,8 +18,9 @@ class ADreamEnemyCharacter;
  *    mecánico agarra a Kroker y lo lanza contra la puerta, al pasillo, delante de la primera lucecita.
  *    Empieza la exploración de la casa.
  *
- * Si el mapa ya trae la geometría (p. ej. L_Desvan con los modelos de Blender), se pone este GameMode
- * en World Settings y se desmarca bBuildProceduralGeometry: el código solo coloca la parte jugable.
+ * Si el mapa ya trae la geometría (p. ej. L_Desvan con los modelos de Blender), basta con poner este GameMode
+ * en World Settings: en los mapas cuyo nombre empieza por "L_" no se genera geometría ni luces, solo la parte
+ * jugable. bBuildProceduralGeometry permite forzarlo también desde un Blueprint hijo.
  */
 UCLASS()
 class DREAMING_API ADreamAtticGameMode : public ADreamTestArenaGameMode

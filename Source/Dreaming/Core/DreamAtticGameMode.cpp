@@ -47,7 +47,9 @@ void ADreamAtticGameMode::BuildGeometry()
 	DoorBlockerActor = SpawnGeometryRoot(TEXT("DreamBedroomDoor"));
 	AddMesh(DoorBlockerActor, CubeMesh, FVector(R + 3600.f, 1250.f, Z + 200.f), FVector(4.f, 0.8f, 4.f), Attic::WoodDark, true);
 
-	if (!bBuildProceduralGeometry)
+	// Los mapas hechos a mano (L_Desvan...) ya traen su geometría y sus luces. El mapa vacío por defecto no.
+	const bool bHandMadeMap = GetWorld()->GetMapName().Contains(TEXT("L_"));
+	if (!bBuildProceduralGeometry || bHandMadeMap)
 	{
 		return; // la geometría y las luces vienen del mapa (p. ej. L_Desvan con los modelos de Blender)
 	}
