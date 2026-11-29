@@ -252,6 +252,47 @@ def _set_cvar(cmd):
         pass
 
 
+SK_TAG, SK_VERSION = "DreamingImport", "cm-v1"
+
+
+def _fresh_skeletal(tasks):
+    """Los personajes de la primera importación (cuando salían 100 veces más pequeños) arrastran un PhysicsAsset
+    y un esqueleto a esa escala: la reimportación no los rehace. Los límites de la malla salen del PhysicsAsset,
+    así que eran diminutos y Unreal descartaba el personaje unos fotogramas sí y otros no (se veía translúcido y
+    parpadeando). Si la malla no lleva la marca de la importación en cm y nada más usa su esqueleto (ninguna
+    animación todavía), se borran malla, PhysicsAsset y esqueleto y se importan de cero."""
+    for t in tasks:
+        name = os.path.splitext(os.path.basename(t.filename))[0]
+        if not name.startswith("SK_"):
+            continue
+        path = t.destination_path + "/" + name
+        if not EAL.does_asset_exist(path):
+            continue
+        mesh = EAL.load_asset(path)
+        if not isinstance(mesh, unreal.SkeletalMesh) or EAL.get_metadata_tag(mesh, SK_TAG) == SK_VERSION:
+            continue
+        doomed = [mesh]
+        for prop in ("physics_asset", "skeleton"):
+            try:
+                a = mesh.get_editor_property(prop)
+            except Exception:
+                a = None
+            if a:
+                doomed.append(a)
+        doomed_paths = {d.get_path_name().split(".")[0] for d in doomed}
+        skel = mesh.get_editor_property("skeleton")
+        if skel:
+            users = EAL.find_package_referencers_for_asset(skel.get_path_name().split(".")[0], False) or []
+            others = [u for u in users if str(u) not in doomed_paths]
+            if others:
+                unreal.log_warning("[Dreaming] %s: su esqueleto lo usan otros assets (%s); lo reimporto sin borrarlo"
+                                   % (name, ", ".join(str(u) for u in others)))
+                doomed = [d for d in doomed if not isinstance(d, unreal.Skeleton)]
+                t.options.set_editor_property("skeleton", skel)
+        ok = EAL.delete_loaded_assets(doomed)
+        log("%s: importación de cero (%s) -> %s" % (name, ", ".join(d.get_name() for d in doomed), ok))
+
+
 def import_fbx(made):
     fbx_root = os.path.join(ART, "FBX")
     # el importador clásico respeta todas las opciones de abajo; Interchange las ignora en parte
@@ -299,6 +340,7 @@ def import_fbx(made):
             t.save = False
             t.options = ui
             tasks.append(t)
+    _fresh_skeletal(tasks)
     # Si la malla ya existe, Unreal hace una "reimportación" y usa los ajustes guardados en el asset en vez de
     # los de arriba: se corrigen antes para que no arrastre una escala de una importación anterior.
     for t in tasks:
@@ -329,6 +371,7 @@ def import_fbx(made):
             continue
         count += 1
         if isinstance(asset, unreal.SkeletalMesh):
+            EAL.set_metadata_tag(asset, SK_TAG, SK_VERSION)
             new = []
             for m in asset.get_editor_property("materials"):
                 mi = _lookup(made, m.get_editor_property("material_slot_name"))
