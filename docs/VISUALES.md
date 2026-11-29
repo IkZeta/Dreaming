@@ -100,6 +100,12 @@ Los scripts:
 
 ## Importar en Unreal 5.7
 
+**De un clic:** con el proyecto abierto, *Herramientas > Ejecutar script de Python...* y elige
+[`tools/unreal/importar_dreaming.py`](../tools/unreal/importar_dreaming.py). Importa las texturas y todos los FBX a
+`Content/Dreaming`, crea los materiales maestros `M_DreamMaster` y `M_DreamOutline`, una instancia por material de
+Blender (con los colores de `Art/materials.json`) y monta el nivel `Dreaming/Maps/L_Desvan`. Se puede volver a ejecutar
+después de regenerar en Blender. Lo que sigue explica cómo hacerlo a mano.
+
 Arrastra los FBX al Content Browser. Carpetas recomendadas: `Content/Dreaming/Characters`,
 `Content/Dreaming/Enemies`, `Content/Dreaming/Weapons`, `Content/Dreaming/World`, `Content/Dreaming/House`.
 

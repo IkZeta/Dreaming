@@ -430,6 +430,31 @@ def scene_bedroom(built, out):
     render(sc, out)
 
 
+def export_material_table(path):
+    """Colores y ajustes de cada material, para que el importador de Unreal cree las instancias."""
+    import json
+    import dreaming_textures as T
+    table = {}
+    for m in bpy.data.materials:
+        if "dream_srgb" not in m or not m.node_tree:
+            continue
+        b = m.node_tree.nodes.get("Principled BSDF")
+        lin = list(b.inputs["Base Color"].default_value)[:3]
+        emis = b.inputs["Emission Strength"].default_value if b.inputs["Emission Color"].default_value[:3] != (0, 0, 0) else 0.0
+        kind = None if emis > 0 else K.detail_kind(m.name)
+        e = dict(color=[round(c, 5) for c in lin], roughness=round(b.inputs["Roughness"].default_value, 3),
+                 metallic=round(b.inputs["Metallic"].default_value, 3), glow=round(float(emis), 3),
+                 coat=round(b.inputs["Coat Weight"].default_value, 3), outline=m.name.startswith("M_Outline"),
+                 detail=kind)
+        if kind:
+            tiles, cs, ns = T.KINDS[kind]
+            e.update(tiles=tiles, detail_strength=cs, relief=ns)
+        table[m.name] = e
+    with open(path, "w") as f:
+        json.dump(table, f, indent=1, sort_keys=True)
+    print("[Dreaming] tabla de materiales ->", os.path.relpath(path, ROOT), len(table))
+
+
 def render(sc, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     sc.render.filepath = path
@@ -443,6 +468,8 @@ def main():
     K.clear_material_cache()
     K.TEXTURE_DIR = os.path.join(ROOT, "Art", "Textures")
     built = build_assets(a["only"])
+    if not a["only"]:
+        export_material_table(os.path.join(ROOT, "Art", "materials.json"))
     if a["render"] and not a["only"]:
         docs = os.path.join(ROOT, "docs", "visuales")
         scene_kroker(built, os.path.join(docs, "kroker.jpg"))
