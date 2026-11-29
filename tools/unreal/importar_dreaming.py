@@ -9,10 +9,10 @@ Qué hace:
   2. Crea los materiales maestros M_DreamMaster (color + detalle + relieve + brillo) y M_DreamOutline (contorno).
   3. Importa los FBX de Art/FBX a /Game/Dreaming/<Categoría> (SK_* como Skeletal Mesh con su esqueleto).
   4. Crea una instancia de material por cada material de Blender (colores de Art/materials.json) y la asigna.
-  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan con el desván del principio del juego.
+  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan: el desván del principio, un pasillo de 32 x 8 m.
 
-Se puede volver a ejecutar: reimporta y sobrescribe. El nivel solo se crea si no existe
-(bórralo si quieres que lo vuelva a montar).
+Se puede volver a ejecutar: reimporta, sobrescribe y vuelve a montar el desván. En el nivel solo borra
+los actores que puso él (etiqueta DreamingAuto); lo que añadas a mano se queda.
 """
 
 import json
@@ -359,41 +359,76 @@ def import_fbx(made):
 # Nivel del desván
 # ------------------------------------------------------------------------------------------
 
-# (asset, x, y, z en metros y giro en grados, como en Blender; escala)
-ATTIC = [
-    ("House/SM_Floor_4m", -4, -4, 0, 0), ("House/SM_Floor_4m", -4, 0, 0, 0), ("House/SM_Floor_4m", -4, 4, 0, 0),
-    ("House/SM_Floor_4m", 0, -4, 0, 0), ("House/SM_Floor_4m", 0, 0, 0, 0), ("House/SM_Floor_4m", 0, 4, 0, 0),
-    ("House/SM_Floor_4m", 4, -4, 0, 0), ("House/SM_Floor_4m", 4, 0, 0, 0), ("House/SM_Floor_4m_Hole", 4, 4, 0, 0),
-    ("World/SM_DreamHole", 4, 4, 0, 0),
-    ("House/SM_Attic_Wall_4m", -4, 6, 0, 0), ("House/SM_Attic_Wall_4m", 0, 6, 0, 0), ("House/SM_Attic_Wall_4m", 4, 6, 0, 0),
-    ("House/SM_Attic_Roof_4m", -4, 5.8, 1.4, 180), ("House/SM_Attic_Roof_4m", 0, 5.8, 1.4, 180),
-    ("House/SM_Attic_Roof_4m", 4, 5.8, 1.4, 180),
-    ("House/SM_Attic_Wall_4m", -4, -6, 0, 180), ("House/SM_Attic_Wall_4m", 0, -6, 0, 180),
-    ("House/SM_Attic_Wall_4m", 4, -6, 0, 180),
-    ("House/SM_Attic_Roof_4m", -4, -5.8, 1.4, 0), ("House/SM_Attic_Roof_4m", 0, -5.8, 1.4, 0),
-    ("House/SM_Attic_Roof_4m", 4, -5.8, 1.4, 0),
-    ("House/SM_Wall_4m", 6, -2, 0, -90), ("House/SM_Wall_4m", 6, 2, 0, -90),
-    ("House/SM_Wall_4m", -6, -2, 0, 90), ("House/SM_Wall_4m", -6, 2, 0, 90),
-    ("House/SM_Attic_Window_Round", 5.9, 0, 2.2, -90),
-    ("House/SM_Beam_4m", -4, 0, 3.6, 0), ("House/SM_Beam_4m", 0, 0, 3.6, 0), ("House/SM_Beam_4m", 4, 0, 3.6, 0),
-    ("Props/SM_Rug_Stars", 0, 0, 0, 0),
-    ("Props/SM_ClothesRack_Pajama", 2.8, 1.4, 0, -160),
-    ("Props/SM_Box_Closed", -3.0, 4.6, 0, 12), ("Props/SM_Box_Closed", -2.4, 4.9, 0, -8),
-    ("Props/SM_Box_Closed", -2.7, 4.75, 0.55, 30, 0.8),
-    ("Props/SM_Box_Open", 1.9, -2.4, 0, -20),
-    ("Props/SM_Trunk", -4.5, -4.3, 0, 15),
-    ("Props/SM_RockingHorse", -1.6, 4.4, 0, -140),
-    ("Props/SM_ABCBlocks", -1.2, -2.0, 0, 20),
-    ("Props/SM_BookStack", -4.0, 1.0, 0, 40),
-    ("Props/SM_HangingBulb", 0.6, 0.6, 3.6, 0),
-    ("Props/SM_Garland_4m", -2, 0, 3.55, 0),
-    ("House/SM_Attic_Stairs", -5.2, -1.0, 0, -90),
-    ("World/SM_NightLight_Wall", 6.0, 2.4, 0.4, -90),
-    ("Characters/SK_SinisterCat", 1.1, 0.4, 0.1, -70),
-    ("Enemies/SK_Foox", -2.6, 1.6, 0, -60), ("Enemies/SK_Foox", -3.4, 3.0, 0, -40),
-    ("Enemies/SK_Maton", 4.0, 1.6, 0, 160),
-]
-NO_COLLISION = ("SM_DreamHole", "SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars")
+# El desván es un pasillo largo (32 x 8 m) bajo el tejado, para que el tutorial sea lineal.
+# Se recorre hacia +X (en Unreal, hacia delante):
+#   0-8 m    Despertar: Kroker en la alfombra de estrellas, el Gato Siniestro le espera.
+#   8-11 m   El bate (caja abierta) y el pijama de El Bateador (perchero).
+#   12-21 m  Trastos y los primeros Foox.
+#   21 m     Lucecita de enchufe (la "hoguera") antes del Matón.
+#   23-29 m  El Matón junto al agujero: se aprende a tirarlo dentro.
+#   30-32 m  Trampilla con la escalera de mano que baja a la habitación.
+# Coordenadas en metros y giros en grados, como en Blender (Y invertida respecto a Unreal).
+LENGTH = 32.0
+HALF_W = 4.0
+SECTIONS = {  # en centímetros de Unreal, para el código del juego
+    "spawn": (300, 0), "bat": (850, 250), "pajama": (950, -250), "foox_zone": (1650, 0),
+    "nightlight": (2100, 395), "maton_arena": (2600, 0), "hole": (2600, 200), "stairs": (3100, 0),
+}
+
+
+def attic_layout():
+    L = []
+    tiles_x = [2.0 + 4.0 * i for i in range(int(LENGTH / 4))]
+    for x in tiles_x:
+        for y in (-2.0, 2.0):
+            L.append(("House/SM_Floor_4m_Hole" if (x, y) == (26.0, -2.0) else "House/SM_Floor_4m", x, y, 0, 0))
+        # paredes bajas y faldones del tejado a los dos lados; vigas en la cumbrera
+        L.append(("House/SM_Attic_Wall_4m", x, HALF_W, 0, 0))
+        L.append(("House/SM_Attic_Roof_4m", x, HALF_W - 0.2, 1.4, 180))
+        L.append(("House/SM_Attic_Wall_4m", x, -HALF_W, 0, 180))
+        L.append(("House/SM_Attic_Roof_4m", x, -HALF_W + 0.2, 1.4, 0))
+        L.append(("House/SM_Beam_4m", x, 0, 3.6, 0))
+    for y in (-2.0, 2.0):
+        L.append(("House/SM_Wall_4m", 0.0, y, 0, 90))       # pared de inicio
+        L.append(("House/SM_Wall_4m", LENGTH, y, 0, -90))   # pared del final
+    L += [
+        ("House/SM_Attic_Window_Round", 0.1, 0, 2.2, 90),
+        ("House/SM_Attic_Window_Round", LENGTH - 0.1, 0, 2.2, -90),
+        # 1. Despertar
+        ("Props/SM_Rug_Stars", 3.0, 0, 0, 0),
+        ("Props/SM_BookStack", 1.0, 2.8, 0, 40),
+        ("Props/SM_ABCBlocks", 5.2, -2.6, 0, 20),
+        ("Characters/SK_SinisterCat", 5.4, 1.0, 0.0, -120),
+        ("Props/SM_HangingBulb", 3.5, 0.3, 3.6, 0),
+        # 2. Bate y pijama
+        ("Props/SM_Box_Open", 8.5, -2.5, 0, -20),
+        ("Weapons/SM_Bat", 8.5, -2.5, 0.15, 0),
+        ("Props/SM_ClothesRack_Pajama", 9.5, 2.5, 0, 180),
+        ("Props/SM_Garland_4m", 10.0, 0, 3.55, 0),
+        # 3. Trastos y Foox (dejan un camino en zigzag)
+        ("Props/SM_Box_Closed", 12.5, 2.8, 0, 12), ("Props/SM_Box_Closed", 13.2, 3.1, 0, -8),
+        ("Props/SM_Box_Closed", 12.8, 2.9, 0.55, 30, 0.8),
+        ("Props/SM_Trunk", 15.0, -3.0, 0, 85),
+        ("Props/SM_RockingHorse", 17.5, 2.6, 0, -120),
+        ("Props/SM_Box_Closed", 19.5, -2.9, 0, 40), ("Props/SM_Box_Closed", 20.2, -3.2, 0, -15),
+        ("Props/SM_HangingBulb", 16.0, -0.3, 3.6, 0),
+        ("Enemies/SK_Foox", 14.0, 0.8, 0, -100), ("Enemies/SK_Foox", 16.8, -1.2, 0, -70),
+        ("Enemies/SK_Foox", 19.0, 1.4, 0, -110),
+        # 4. Lucecita antes del Matón
+        ("World/SM_NightLight_Wall", 21.0, -HALF_W + 0.05, 0.4, 180),
+        ("Props/SM_Garland_4m", 22.0, 0, 3.55, 0),
+        # 5. El Matón y el agujero
+        ("World/SM_DreamHole", 26.0, -2.0, 0, 0),
+        ("Enemies/SK_Maton", 25.0, 1.2, 0, -90),
+        ("Props/SM_HangingBulb", 26.5, 0.3, 3.6, 0),
+        # 6. Bajada a la habitación
+        ("House/SM_Attic_Stairs", 31.7, 1.0, 0, 90),
+    ]
+    return L
+
+
+NO_COLLISION = ("SM_DreamHole", "SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_Bat")
+TAG = "DreamingAuto"
 
 
 def ue_loc(x, y, z):
@@ -405,20 +440,38 @@ def ue_rot(rot_z):
     return unreal.Rotator(0.0, 0.0, -rot_z)  # (roll, pitch, yaw)
 
 
+def _light(actors, cls, comp_cls, loc, rot=None, **props):
+    a = actors.spawn_actor_from_class(cls, loc, rot or unreal.Rotator(0, 0, 0))
+    c = a.get_component_by_class(comp_cls)
+    for k, v in props.items():
+        c.set_editor_property(k, v)
+    return a
+
+
 def build_level():
-    if EAL.does_asset_exist(LEVEL):
-        log("El nivel L_Desvan ya existe; no lo toco (bórralo para que se vuelva a montar)")
-        return
+    """Monta (o vuelve a montar) el desván. Solo borra lo que puso este script (etiqueta DreamingAuto)."""
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    try:
-        ok = les.new_level(LEVEL)
-    except TypeError:
-        ok = les.new_level(LEVEL, False)
-    if not ok:
-        unreal.log_warning("[Dreaming] No se pudo crear el nivel")
-        return
-    for entry in ATTIC:
+    if EAL.does_asset_exist(LEVEL):
+        les.load_level(LEVEL)
+        ours = [a for a in actors.get_all_level_actors() if TAG in [str(t) for t in a.get_editor_property("tags")]]
+        if not ours:
+            # niveles montados por la primera versión del script (sin etiqueta)
+            kinds = (unreal.StaticMeshActor, unreal.SkeletalMeshActor, unreal.PointLight, unreal.DirectionalLight,
+                     unreal.SkyLight, unreal.ExponentialHeightFog, unreal.PlayerStart)
+            ours = [a for a in actors.get_all_level_actors() if isinstance(a, kinds)]
+        actors.destroy_actors(ours)
+    else:
+        try:
+            ok = les.new_level(LEVEL)
+        except TypeError:
+            ok = les.new_level(LEVEL, False)
+        if not ok:
+            unreal.log_warning("[Dreaming] No se pudo crear el nivel")
+            return
+
+    spawned = []
+    for entry in attic_layout():
         name, x, y, z, rz = entry[:5]
         scale = entry[5] if len(entry) > 5 else 1.0
         asset = EAL.load_asset(GAME + "/" + name)
@@ -431,41 +484,34 @@ def build_level():
         a.set_actor_label(name.split("/")[-1])
         if name.split("/")[-1] in NO_COLLISION:
             a.set_actor_enable_collision(False)
+        spawned.append(a)
 
-    # Kroker aparece tirado en la alfombra: ahí va el PlayerStart
-    actors.spawn_actor_from_class(unreal.PlayerStart, ue_loc(0.2, -0.2, 1.0), ue_rot(-25 - 90))
+    # Kroker aparece tirado en la alfombra, mirando hacia el pasillo
+    spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, ue_loc(3.0, 0, 1.0), unreal.Rotator(0, 0, 0)))
 
-    # Luz: luna azulada por la ventana redonda, bombilla cálida, lucecita y un relleno morado
-    moon = actors.spawn_actor_from_class(unreal.DirectionalLight, ue_loc(8, 0, 6), unreal.Rotator(0, -25, 180))
-    mc = moon.get_component_by_class(unreal.DirectionalLightComponent)
-    mc.set_editor_property("intensity", 2.0)
-    mc.set_editor_property("light_color", unreal.Color(176, 186, 255, 255))
-    bulb = actors.spawn_actor_from_class(unreal.PointLight, ue_loc(0.6, 0.6, 2.15), unreal.Rotator(0, 0, 0))
-    bc = bulb.get_component_by_class(unreal.PointLightComponent)
-    bc.set_editor_property("intensity", 40.0)
-    bc.set_editor_property("attenuation_radius", 1600.0)
-    bc.set_editor_property("light_color", unreal.Color(255, 211, 138, 255))
-    nl = actors.spawn_actor_from_class(unreal.PointLight, ue_loc(5.6, 2.4, 0.6), unreal.Rotator(0, 0, 0))
-    nc = nl.get_component_by_class(unreal.PointLightComponent)
-    nc.set_editor_property("intensity", 8.0)
-    nc.set_editor_property("attenuation_radius", 500.0)
-    nc.set_editor_property("light_color", unreal.Color(255, 227, 160, 255))
-    fill = actors.spawn_actor_from_class(unreal.PointLight, ue_loc(0, -2, 3.2), unreal.Rotator(0, 0, 0))
-    fc = fill.get_component_by_class(unreal.PointLightComponent)
-    fc.set_editor_property("intensity", 15.0)
-    fc.set_editor_property("attenuation_radius", 1400.0)
-    fc.set_editor_property("light_color", unreal.Color(122, 106, 224, 255))
-    fc.set_editor_property("cast_shadows", False)
-    sky = actors.spawn_actor_from_class(unreal.SkyLight, ue_loc(0, 0, 5), unreal.Rotator(0, 0, 0))
-    sc = sky.get_component_by_class(unreal.SkyLightComponent)
-    sc.set_editor_property("intensity", 0.6)
-    sc.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.08, 0.06, 0.2, 1))
-    fog = actors.spawn_actor_from_class(unreal.ExponentialHeightFog, ue_loc(0, 0, 0), unreal.Rotator(0, 0, 0))
-    fgc = fog.get_component_by_class(unreal.ExponentialHeightFogComponent)
-    fgc.set_editor_property("fog_density", 0.03)
-    fgc.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.11, 0.1, 0.29, 1))
+    # Luz: luna azulada por las ventanas redondas, bombillas cálidas, la lucecita y un relleno morado
+    spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, ue_loc(-4, 0, 6),
+                          unreal.Rotator(0, -25, 0), intensity=2.0, light_color=unreal.Color(176, 186, 255, 255)))
+    for bx, by in ((3.5, 0.3), (16.0, -0.3), (26.5, 0.3)):
+        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(bx, by, 2.15),
+                              intensity=40.0, attenuation_radius=1300.0, light_color=unreal.Color(255, 211, 138, 255)))
+    spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(21.0, -3.6, 0.6),
+                          intensity=10.0, attenuation_radius=500.0, light_color=unreal.Color(255, 227, 160, 255)))
+    for fx in (8.0, 24.0):
+        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, ue_loc(fx, 0, 3.2),
+                              intensity=15.0, attenuation_radius=1400.0, cast_shadows=False,
+                              light_color=unreal.Color(122, 106, 224, 255)))
+    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, ue_loc(16, 0, 5), intensity=0.6,
+                          lower_hemisphere_color=unreal.LinearColor(0.08, 0.06, 0.2, 1)))
+    spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, ue_loc(16, 0, 0),
+                          fog_density=0.02, fog_inscattering_luminance=unreal.LinearColor(0.11, 0.1, 0.29, 1)))
+    for a in spawned:
+        if a is not None:
+            tags = list(a.get_editor_property("tags"))
+            tags.append(unreal.Name(TAG))
+            a.set_editor_property("tags", tags)
     les.save_current_level()
-    log("Nivel creado: " + LEVEL)
+    log("Nivel montado: %s (%d actores)" % (LEVEL, len(spawned)))
 
 
 def main():
