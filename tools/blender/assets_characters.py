@@ -123,6 +123,14 @@ def kroker(collection=None, pajama="Bateador"):
     for z in (0.62, 0.71, 0.8):
         A.cyl(pipe, 0.016, depth=0.012, segs=10, loc=(0.0, -0.152 - (0.8 - z) * 0.04, z), rot=(90, 0, 0), bone="spine_02", outline=False)
     A.box(pipe, (0.07, 0.012, 0.06), (0.09, -0.142, 0.79), rot=(-8, 0, 12), bevel=0.004, bone="spine_03", outline=False)
+    # solapas del cuello del pijama, con ribete
+    for sx in (1, -1):
+        lap = [(0.0, 0.0), (sx * 0.085, 0.015), (sx * 0.06, -0.1)]
+        if sx < 0:
+            lap.reverse()
+        A.prism(base, lap, 0.012, loc=(0.0, -0.118, 0.915), rot=(-62, 0, 0), bone="spine_03", outline=True)
+    # entrepierna: une las dos perneras con el cuerpo
+    A.sphere(base, 0.16, (0, 0, 0.53), scale=(1.05, 0.78, 0.55), segs=18, rings=10, bone="pelvis")
 
     # --- Brazos: mangas de rayas, puño con ribete y manos de manopla ---
     for s, sx in (("l", 1), ("r", -1)):
@@ -134,6 +142,10 @@ def kroker(collection=None, pajama="Bateador"):
         hc = p["hand_" + s] + d * 0.045
         A.sphere(skin, 0.05, hc, scale=(0.85, 1.0, 1.1), segs=14, rings=8, bone="hand_" + s)
         A.sphere(skin, 0.02, hc + Vector((0, -0.04, 0.012)), segs=10, rings=6, bone="hand_" + s)
+        # tres deditos asomando por delante de la manopla
+        for k in range(3):
+            A.sphere(skin, 0.014, hc + d * 0.035 + Vector((sx * (0.012 * (k - 1)), -0.022 + 0.012 * k, 0.0)),
+                     segs=8, rings=6, bone="hand_" + s, outline=False)
 
     # --- Cabeza ---
     hc = Vector((0, 0, h["head"]))
@@ -151,11 +163,11 @@ def kroker(collection=None, pajama="Bateador"):
     for sx in (1, -1):
         A.sphere(skin, 0.05, (sx * 0.24, 0.0, hc.z - 0.01), scale=(0.55, 1, 1.1), segs=12, rings=8, bone="head")
         # ojos
-        A.sphere(eye, 0.024, on_face(sx * 0.085, hc.z - 0.005, -0.006), scale=(0.9, 0.5, 1.35), segs=12, rings=8,
+        A.sphere(eye, 0.024, on_face(sx * 0.085, hc.z - 0.005, 0.009), scale=(0.9, 0.5, 1.35), segs=12, rings=8,
                  bone="head", outline=False)
-        A.sphere(white, 0.007, on_face(sx * 0.085 - 0.008, hc.z + 0.012, 0.008), segs=8, rings=5, bone="head", outline=False)
+        A.sphere(white, 0.007, on_face(sx * 0.085 - 0.008, hc.z + 0.012, 0.021), segs=8, rings=5, bone="head", outline=False)
         # coloretes
-        A.sphere(blush, 0.034, on_face(sx * 0.14, hc.z - 0.075, -0.012), scale=(1.2, 0.35, 0.7), segs=12, rings=6,
+        A.sphere(blush, 0.034, on_face(sx * 0.14, hc.z - 0.075, 0.003), scale=(1.2, 0.3, 0.7), segs=12, rings=6,
                  bone="head", outline=False)
         # gafas redondas
         g = on_face(sx * 0.085, hc.z - 0.005, 0.03)
@@ -164,9 +176,9 @@ def kroker(collection=None, pajama="Bateador"):
                bone="head", outline=False)
     A.limb(frame, on_face(0.03, hc.z, 0.035), on_face(-0.03, hc.z, 0.035), 0.008, segs=6, bone="head", outline=False)
     # nariz y boca
-    A.sphere(skin, 0.016, on_face(0, hc.z - 0.06, -0.004), scale=(1.1, 0.8, 0.9), segs=10, rings=6, bone="head", outline=False)
-    smile = [on_face(x, hc.z - 0.1 - 0.012 * (1 - (x / 0.035) ** 2), 0.002) for x in (-0.035, -0.018, 0.0, 0.018, 0.035)]
-    A.tube(mouth, smile, radius=0.0055, segs=6, bone="head")
+    A.sphere(skin, 0.016, on_face(0, hc.z - 0.06, 0.004), scale=(1.1, 0.8, 0.9), segs=10, rings=6, bone="head", outline=False)
+    smile = [on_face(x, hc.z - 0.1 - 0.012 * (1 - (x / 0.035) ** 2), 0.012) for x in (-0.035, -0.018, 0.0, 0.018, 0.035)]
+    A.tube(mouth, smile, radius=0.007, segs=6, bone="head")
 
     # --- Pelo: casquete, flequillo de puntas, mechón de punta arriba y reflejo azulado ---
     HR = R * 1.07
@@ -187,6 +199,21 @@ def kroker(collection=None, pajama="Bateador"):
     A.tube(hair, tuft, radii=[0.05, 0.03, 0.004], segs=8, bone="head", outline=True)
     A.tube(hair, [hc + Vector((-0.05, 0.0, R * 0.98)), hc + Vector((-0.08, 0.04, R * 1.1))], radii=[0.035, 0.004],
            segs=8, bone="head")
+    # mechones laterales y de la nuca (puntas hacia abajo)
+    for i in range(14):
+        a = math.radians(-70 + i * (320 / 13))
+        x, y = math.sin(a) * HR * 0.97, math.cos(a) * HR * 0.9
+        if y < -0.12:
+            continue  # por delante ya está el flequillo
+        t = (y / HR + 1) * 0.5
+        zt = hc.z + HR * (0.26 + (-0.55 - 0.26) * t) * 0.95
+        top = hc + Vector((x, y, zt - hc.z + 0.06))
+        tip = hc + Vector((x * 1.04, y * 1.04, zt - hc.z - 0.06 - (0.02 if i % 2 else 0)))
+        A.limb(hair, top, tip, 0.05, 0.005, 8, "head", outline=False)
+    # cejas finas por encima de las gafas
+    for sx in (1, -1):
+        brow = [on_face(sx * x, hc.z + 0.075 + (0.012 if abs(x - 0.085) < 0.02 else 0.0), 0.006) for x in (0.045, 0.085, 0.12)]
+        A.tube(hair, brow, radius=0.0075, segs=6, bone="head")
     # reflejo azulado en el lado izquierdo del flequillo
     A.torus(shine, HR * 0.96, 0.012, 24, 5, loc=hc + Vector((0, -0.01, 0.0)), rot=(70, 0, 25), arc=0.16, bone="head")
 

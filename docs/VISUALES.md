@@ -14,7 +14,9 @@ Dreaming es la secuela de *Dreamed*, así que copia su identidad y la pasa a 3D:
   la pared azul petróleo con papel de rayas, muebles lila y detalles dorados (estrellas y lunas).
   Todos los colores están en `PALETTE`, en [`tools/blender/dreaming_kit.py`](../tools/blender/dreaming_kit.py),
   sacados de los sprites de Dreamed.
-- **Formas de juguete:** volúmenes redondos y gorditos, pocas caras, colores planos sin texturas.
+- **Formas de juguete:** volúmenes redondos y gorditos, con bordes biselados y curvas suaves. El color es plano
+  (sale del material o del color de vértice); las texturas solo añaden el relieve del material: la veta de la
+  madera, el tejido del pijama, el punto de la sudadera, las fibras del papel o del cartón.
 - **Contorno oscuro** como el de 1 píxel del pixel art: un casco invertido (*inverted hull*) metido en la
   propia malla de los personajes y los objetos. En Unreal funciona solo, con un material normal de una cara.
 - **Lo que brilla es lo que importa:** ojos de los enemigos, la lucecita de enchufe, la realidad fragmentada,
@@ -71,6 +73,9 @@ Salida:
 - `Art/FBX/<Categoría>/<Asset>.fbx`: un FBX por asset (van por Git LFS).
 - `Art/Blend/Dreaming_Visuals.blend`: todos los assets en una escena, por si quieres retocar algo a mano
   (si lo haces, recuerda que al volver a generar se sobrescribe; mejor cambiar el script).
+- `Art/Textures/T_<Tipo>_H.png` y `T_<Tipo>_N.png`: texturas de detalle en gris y sus mapas de normales
+  (formato DirectX, el de Unreal), que se repiten sin costuras. Hay de madera, tela, punto, papel, cartón, papel
+  pintado, yeso, metal y pelo. Las genera `dreaming_textures.py`.
 - `docs/visuales/*.jpg`: las vistas previas de esta página.
 
 Los scripts:
@@ -78,6 +83,7 @@ Los scripts:
 | Archivo | Contenido |
 |---|---|
 | `dreaming_kit.py` | Paleta, materiales, primitivas, contorno, esqueletos y exportación a FBX |
+| `dreaming_textures.py` | Texturas de detalle y mapas de normales |
 | `assets_characters.py` | Kroker, Gato Siniestro, Foox, Matón, Armatoste y la Cama |
 | `assets_weapons.py` | Bate, almohada, libro y pistola de dedos |
 | `assets_world.py` | Lucecitas, agujero, tapa y realidad fragmentada |
@@ -154,6 +160,14 @@ Al importar se crea un material por cada `M_...` con su color. Tres retoques:
 3. **Atajo con un solo material:** crea `M_DreamVertexColor` con el nodo **Vertex Color** conectado a *Base Color*
    (Roughness 0.8) y úsalo en todas las ranuras excepto en las que brillan y en los contornos. Así cambiar el
    aspecto de todo el juego es tocar un único material.
+4. **Relieve (texturas de detalle):** importa `Art/Textures` en `Content/Dreaming/Textures`. Los `_N` como
+   *Normal Map* (es lo que pone Unreal al ver el nombre) y los `_H` con *sRGB* desactivado. En el material maestro:
+   - `TexCoord` × parámetro `Tiles` (madera 1, tela 8, punto 5, papel 3, cartón 2.5, metal 3, pelo 6, por metro).
+   - *Base Color* = color × `lerp(1 - Detalle, 1 + Detalle, T_X_H)`, con `Detalle` entre 0.1 y 0.3.
+   - *Normal* = `FlattenNormal(T_X_N, 1 - Relieve)`, con `Relieve` entre 0.2 y 0.6.
+   Haz una instancia por tipo (`MI_Wood`, `MI_Fabric`...) y asígnala a las ranuras con ese nombre: qué material va con
+   qué textura está en `DETAIL_RULES`, en `dreaming_kit.py`. La piel, los ojos y lo que brilla van sin textura.
+   La madera y los muebles lacados quedan mejor con un poco de *Clear Coat* (0.35).
 
 Para que se parezca aún más al pixel art de Dreamed: un *post process* con un poco de posterizado o un *cel shading*
 suave, y niebla volumétrica morada (`#1d1a4a`) en los espacios abiertos.
@@ -171,6 +185,11 @@ Las clases están en la base jugable (rama del PR #1):
 | `DreamWeaponData` | `WeaponMesh` | `SM_Bat`, `SM_Pillow`, `SM_StoryBook`, `SM_FingerGun` | `AttachSocket = weapon_r`, `MeshScale = 1` |
 
 ## El desván y la habitación (inicio del juego)
+
+![Cámara al hombro](visuales/camara_hombro.jpg)
+
+La vista de juego, con la cámara por encima del hombro derecho como en los soulslike (el ajuste está en el
+`SpringArm` del personaje, en el código: brazo de unos 2,5 m y desplazamiento lateral de unos 60 cm).
 
 - **Desván:** Kroker se despierta en la alfombra de estrellas del centro. El Gato Siniestro le guía (tutorial).
   El bate asoma de una caja abierta y el pijama de El Bateador cuelga del perchero. Los primeros Foox salen entre las

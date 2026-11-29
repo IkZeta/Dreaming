@@ -165,7 +165,7 @@ def instance(built, name, scene_col, loc=(0, 0, 0), rot_z=0.0, scale=1.0, rot=No
 def new_scene(name, world_top="#2a2466", world_bottom="#0d0b22", strength=1.0):
     sc = bpy.data.scenes.new(name)
     sc.render.engine = "CYCLES"
-    sc.cycles.samples = 64
+    sc.cycles.samples = 96
     sc.cycles.use_denoising = True
     sc.cycles.max_bounces = 6
     sc.render.resolution_x = 1600
@@ -328,9 +328,10 @@ def scene_hole(built, out):
     render(sc, out)
 
 
-def scene_attic(built, out):
-    """El desván: donde se despierta Kroker, consigue el bate y su primer pijama."""
-    sc = new_scene("Preview_Attic", "#2a2466", "#0d0b22", 0.9)
+def scene_attic(built, out, shoulder=False):
+    """El desván: donde se despierta Kroker, consigue el bate y su primer pijama.
+    Con shoulder=True es la vista de juego: cámara al hombro, como en los soulslike."""
+    sc = new_scene("Preview_Shoulder" if shoulder else "Preview_Attic", "#2a2466", "#0d0b22", 0.9)
     col = sc.collection
     need = ["SM_Floor_4m", "SM_Attic_Wall_4m", "SM_Attic_Roof_4m"]
     if not all(n in built for n in need):
@@ -350,15 +351,25 @@ def scene_attic(built, out):
     for x in (-4, 0, 4):
         instance(built, "SM_Beam_4m", col, (x, 0, 3.6))
     instance(built, "SM_Rug_Stars", col, (0, 0, 0))
-    k = instance(built, "SK_Kroker", col, (0.2, -0.2, 0), rot_z=-25)
-    instance(built, "SK_SinisterCat", col, (1.1, 0.4, 0.1), rot_z=-70)
+    if shoulder:
+        # Kroker de espaldas, bate en mano, avanzando hacia los Foox y el Matón del final del tutorial
+        kp = Vector((0.6, -3.4, 0))
+        k = instance(built, "SK_Kroker", col, kp, rot_z=172)
+        bat = instance(built, "SM_Bat", col, (-0.44, 0.0, 0.59), rot=(math.radians(-10), math.radians(-35), 0))
+        bat.parent = k
+        instance(built, "SK_SinisterCat", col, (2.2, -0.6, 0.0), rot_z=150)
+        instance(built, "SK_Maton", col, (-0.6, 3.2, 0), rot_z=-15)
+    else:
+        k = instance(built, "SK_Kroker", col, (0.2, -0.2, 0), rot_z=-25)
+        instance(built, "SK_SinisterCat", col, (1.1, 0.4, 0.1), rot_z=-70)
     instance(built, "SM_ClothesRack_Pajama", col, (2.8, 1.4, 0), rot_z=-160)
     instance(built, "SM_Box_Closed", col, (-3.0, 4.6, 0), rot_z=12)
     instance(built, "SM_Box_Closed", col, (-2.4, 4.9, 0), rot_z=-8)
     instance(built, "SM_Box_Closed", col, (-2.7, 4.75, 0.55), rot_z=30, scale=0.8)
     instance(built, "SM_Box_Open", col, (1.9, -2.4, 0), rot_z=-20)
-    # el bate asoma de la caja abierta
-    instance(built, "SM_Bat", col, (1.9, -2.4, 0.15), rot=(math.radians(18), math.radians(-12), 0))
+    if not shoulder:
+        # el bate asoma de la caja abierta
+        instance(built, "SM_Bat", col, (1.9, -2.4, 0.15), rot=(math.radians(18), math.radians(-12), 0))
     instance(built, "SM_Trunk", col, (-4.5, -4.3, 0), rot_z=15)
     instance(built, "SM_RockingHorse", col, (-1.6, 4.4, 0), rot_z=-140)
     instance(built, "SM_ABCBlocks", col, (-1.2, -2.0, 0), rot_z=20)
@@ -374,7 +385,11 @@ def scene_attic(built, out):
     add_light(col, "POINT", (0.6, 0.6, 2.15), 450, "#ffd38a", size=0.15)
     add_light(col, "POINT", (5.6, 2.4, 0.6), 60, "#ffe3a0", size=0.2)
     add_light(col, "AREA", (0, -3, 6), 700, "#7a6ae0", rot=(30, 0, 0), size=8)
-    add_camera(sc, (-1.2, -7.8, 5.6), (0.6, 0.4, 0.6), lens=24)
+    if shoulder:
+        # detrás y por encima del hombro derecho; Kroker queda a la izquierda del encuadre
+        add_camera(sc, kp + Vector((0.8, -2.9, 2.05)), kp + Vector((0.1, 4.0, 1.0)), lens=30)
+    else:
+        add_camera(sc, (-1.2, -7.8, 5.6), (0.6, 0.4, 0.6), lens=24)
     render(sc, out)
 
 
@@ -426,6 +441,7 @@ def main():
     a = args()
     K.reset_scene()
     K.clear_material_cache()
+    K.TEXTURE_DIR = os.path.join(ROOT, "Art", "Textures")
     built = build_assets(a["only"])
     if a["render"] and not a["only"]:
         docs = os.path.join(ROOT, "docs", "visuales")
@@ -434,6 +450,7 @@ def main():
         scene_items(built, os.path.join(docs, "armas_y_objetos.jpg"))
         scene_hole(built, os.path.join(docs, "agujero.jpg"))
         scene_attic(built, os.path.join(docs, "desvan.jpg"))
+        scene_attic(built, os.path.join(docs, "camara_hombro.jpg"), shoulder=True)
         scene_bedroom(built, os.path.join(docs, "habitacion.jpg"))
     layout_gallery(built)
     if not a["only"]:

@@ -119,6 +119,93 @@ def reset_scene():
 
 _MATS = {}
 
+# Carpeta donde se guardan las texturas de detalle (la fija build_all.py). Si es None, no se usan.
+TEXTURE_DIR = None
+
+# Qué textura de detalle lleva cada material, según su nombre (el primero que coincida)
+DETAIL_RULES = [
+    (("Outline", "Glow", "Eye", "Star", "Spark", "Magic", "Rune", "Swirl", "Socket", "Void", "Inside", "Hole_",
+      "Mouth", "Blush", "Nose", "Pupil", "Grin", "Lid", "Face", "Crayon", "Ink", "Glass", "Reality", "Garland",
+      "Cord", "Clock", "Stripes"), None),
+    (("Rug",), "knit"),
+    (("Hoodie",), "knit"),
+    (("PJ_", "Pillow", "Curtain", "Sheet", "Quilt", "Jeans", "Saddle", "Laces", "Ribbon", "Horse_Mane"), "fabric"),
+    (("Cardboard", "Box", "Tape"), "cardboard"),
+    (("Paper", "Page", "Drawing", "Door_Sign", "PaperStar"), "paper"),
+    (("Wall_Paper", "Wall_Stripe"), "wallpaper"),
+    (("Iron", "Metal", "Brass", "Rivet", "Rack", "Knob", "Bands", "Socket", "Rod", "Nail"), "metal"),
+    (("Cat_Fur", "Foox"), None),
+    (("Cat_",), "fur"),
+    (("Skin", "FingerGun"), None),  # la piel queda lisa: con relieve se ve sucia
+    (("Plate", "Trim", "Frame"), "plaster"),
+    (("Wood", "Floor", "Beam", "Roof", "Shelf", "Desk", "Nightstand", "Trunk", "Stairs", "Rockers", "Hanger",
+      "Door", "Bat_", "Splinter", "Block", "Book_", "Horse_Body", "Pencil", "Hole_Lid"), "wood"),
+]
+
+
+def detail_kind(name):
+    for keys, kind in DETAIL_RULES:
+        if any(k in name for k in keys):
+            return kind
+    return None
+
+
+def _add_detail(mat, kind, lin):
+    """Multiplica el color por la textura de detalle y le pone su mapa de normales."""
+    import dreaming_textures as T
+    himg, nimg = T.get(kind, TEXTURE_DIR)
+    tiles, cstrength, nstrength = T.KINDS[kind]
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (tiles, tiles, tiles)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+    th = nt.nodes.new("ShaderNodeTexImage")
+    th.image = himg
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = nimg
+    for t in (th, tn):
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+    # v = 1 + fuerza * (h - 0.5) * 2
+    m1 = nt.nodes.new("ShaderNodeMath")
+    m1.operation = "MULTIPLY_ADD"
+    nt.links.new(th.outputs["Color"], m1.inputs[0])
+    m1.inputs[1].default_value = 2 * cstrength
+    m1.inputs[2].default_value = 1 - cstrength
+    vm = nt.nodes.new("ShaderNodeVectorMath")
+    vm.operation = "SCALE"
+    vm.inputs[0].default_value = lin[:3]
+    nt.links.new(m1.outputs[0], vm.inputs["Scale"])
+    nt.links.new(vm.outputs[0], bsdf.inputs["Base Color"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = nstrength
+    # La textura de normales está en formato DirectX (para Unreal): en Blender se le da la vuelta al verde
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    comb = nt.nodes.new("ShaderNodeCombineColor")
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(tn.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs[0], comb.inputs[0])
+    nt.links.new(sep.outputs[1], inv.inputs[1])
+    nt.links.new(inv.outputs[0], comb.inputs[1])
+    nt.links.new(sep.outputs[2], comb.inputs[2])
+    nt.links.new(comb.outputs[0], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    if kind in ("fabric", "knit", "fur"):
+        bsdf.inputs["Sheen Weight"].default_value = 0.4
+        bsdf.inputs["Sheen Roughness"].default_value = 0.4
+    if kind == "skin":
+        bsdf.inputs["Subsurface Weight"].default_value = 0.2
+        bsdf.inputs["Subsurface Radius"].default_value = (0.02, 0.008, 0.005)
+        bsdf.inputs["Subsurface Scale"].default_value = 0.05
+    mat["dream_detail"] = kind
+
+
+# Multiplicador de resolución: todas las piezas curvas salen con QUALITY veces más segmentos.
+QUALITY = 2
+
 
 def material(name, color, emission=0.0, roughness=0.75, metallic=0.0, alpha=1.0):
     """Material Principled sencillo. Se reutiliza por nombre. 'emission' es la fuerza del brillo."""
@@ -143,6 +230,11 @@ def material(name, color, emission=0.0, roughness=0.75, metallic=0.0, alpha=1.0)
             pass
     mat.diffuse_color = (*lin, alpha)
     mat["dream_srgb"] = list(srgb)  # para el color de vértice
+    if any(k in name for k in ("Shelf", "Desk", "Nightstand", "Bed_Wood", "Trunk", "Horse", "Block", "Door")):
+        bsdf.inputs["Coat Weight"].default_value = 0.35  # barnizado, como un mueble infantil
+    kind = detail_kind(name) if TEXTURE_DIR else None
+    if kind and emission <= 0:
+        _add_detail(mat, kind, lin)
     _MATS[name] = mat
     return mat
 
@@ -285,11 +377,18 @@ class Asset:
         return start, end
 
     # -- primitivas ---------------------------------------------------------------------
-    def box(self, mat, size=(1, 1, 1), loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0, segments=2, bone=None,
+    def box(self, mat, size=(1, 1, 1), loc=(0, 0, 0), rot=(0, 0, 0), bevel=None, segments=2, bone=None,
             smooth=40, outline=True, scale=None):
+        """Caja. Sin 'bevel', los cantos se redondean solos un poco (aspecto de juguete)."""
         tmp = bmesh.new()
         bmesh.ops.create_cube(tmp, size=1.0)
         bmesh.ops.scale(tmp, vec=Vector(size), verts=tmp.verts)
+        if bevel is None:
+            bevel = min(min(size) * 0.18, 0.025)
+            segments = 1 if smooth is None else 2
+        if bevel > 0 and smooth is not None:
+            smooth = max(smooth, 50)
+            segments = max(segments, 3) if bevel > 0.02 else segments
         if bevel > 0:
             bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=bevel, offset_type="OFFSET",
                             segments=segments, profile=0.5, affect="EDGES", clamp_overlap=True)
@@ -299,6 +398,9 @@ class Asset:
             caps=True, bone=None, smooth=40, stripes=None, outline=True, matrix=None):
         """Cilindro/cono a lo largo de Z, con la base en Z=0 y la tapa en Z=depth."""
         r2 = r1 if r2 is None else r2
+        segs *= QUALITY
+        if stripes:
+            stripes = (stripes[0], stripes[1] * QUALITY, stripes[2] * QUALITY)
         tmp = bmesh.new()
         bmesh.ops.create_cone(tmp, cap_ends=caps, cap_tris=False, segments=segs, radius1=r1, radius2=r2,
                               depth=depth, matrix=Matrix.Translation((0, 0, depth / 2)), calc_uvs=False)
@@ -316,7 +418,7 @@ class Asset:
                smooth=40, outline=True, cut=None):
         """Esfera (o elipsoide con 'scale'). cut(v_local) -> True borra ese vértice."""
         tmp = bmesh.new()
-        bmesh.ops.create_uvsphere(tmp, u_segments=segs, v_segments=rings, radius=r)
+        bmesh.ops.create_uvsphere(tmp, u_segments=segs * QUALITY, v_segments=rings * QUALITY, radius=r)
         if cut is not None:
             dead = [v for v in tmp.verts if cut(v.co)]
             bmesh.ops.delete(tmp, geom=dead, context="VERTS")
@@ -325,6 +427,8 @@ class Asset:
     def torus(self, mat, R=0.5, r=0.1, segs=24, ring=8, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None,
               arc=1.0, outline=False, smooth=60):
         """Toro en el plano XY. arc < 1 hace solo un trozo del anillo (abierto)."""
+        segs *= QUALITY
+        ring = max(ring, min(ring * QUALITY, 12))
         tmp = bmesh.new()
         closed = arc >= 0.999
         n = segs if closed else segs + 1
@@ -347,10 +451,17 @@ class Asset:
     def lathe(self, mat, profile, segs=16, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None, smooth=40,
               stripes=None, outline=True, matrix=None):
         """Sólido de revolución alrededor de Z. profile: lista de (radio, z) de abajo arriba.
-        Un radio 0 en un extremo cierra la forma en un punto."""
+        Un radio 0 en un extremo cierra la forma en un punto. El perfil se suaviza (Catmull-Rom)."""
+        segs *= QUALITY
+        if stripes:
+            stripes = (stripes[0], stripes[1] * QUALITY, stripes[2] * QUALITY)
+        profile = smooth_polyline(profile, QUALITY, keep_ends=True)
         tmp = bmesh.new()
         rows = []
-        for (rad, z) in profile:
+        last = len(profile) - 1
+        for k_, (rad, z) in enumerate(profile):
+            if 0 < k_ < last:
+                rad = max(rad, 1e-3)
             if rad <= 1e-6:
                 rows.append([tmp.verts.new((0, 0, z))])
             else:
@@ -379,7 +490,7 @@ class Asset:
         return self.add_bmesh(tmp, mat, m, bone, smooth, stripes, outline)
 
     def prism(self, mat, points, depth=0.05, loc=(0, 0, 0), rot=(0, 0, 0), scale=1, bone=None, smooth=None,
-              outline=False, bevel=0.0):
+              outline=False, bevel=None):
         """Extruye un polígono 2D (en XY) hacia +Z. Sirve para estrellas, lunas y siluetas planas."""
         tmp = bmesh.new()
         vs = [tmp.verts.new((x, y, 0)) for (x, y) in points]
@@ -390,13 +501,21 @@ class Asset:
         top = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
         bmesh.ops.translate(tmp, vec=(0, 0, depth), verts=top)
         bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
+        if bevel is None:
+            bevel = min(depth * 0.3, 0.006)
         if bevel > 0:
             bmesh.ops.bevel(tmp, geom=list(tmp.edges), offset=bevel, segments=1, affect="EDGES",
                             clamp_overlap=True, profile=0.5)
         return self.add_bmesh(tmp, mat, mat4(loc, rot, scale), bone, smooth, outline=outline)
 
     def tube(self, mat, points, radius=0.02, segs=8, bone=None, outline=False, radii=None, caps=True):
-        """Tubo que sigue una lista de puntos (cables, colas, cuerdas)."""
+        """Tubo que sigue una lista de puntos (cables, colas, cuerdas). La curva se suaviza."""
+        segs *= QUALITY
+        if radii:
+            pr = smooth_polyline([(*p, r) for p, r in zip(points, radii)], QUALITY * 2)
+            points, radii = [q[:3] for q in pr], [q[3] for q in pr]
+        else:
+            points = smooth_polyline([tuple(p) for p in points], QUALITY * 2)
         tmp = bmesh.new()
         pts = [Vector(p) for p in points]
         rings_v = []
@@ -643,6 +762,27 @@ def crescent_points(r=1.0, inner_offset=0.45, inner_r=0.85, n=24):
         a = bt + (tt - bt) * i / n
         pts.append((d + ri * math.cos(a), ri * math.sin(a)))
     return pts
+
+
+def smooth_polyline(points, steps=2, keep_ends=True):
+    """Catmull-Rom: mete 'steps - 1' puntos entre cada par para que las curvas salgan redondas.
+    Vale para tuplas de cualquier longitud (x, y, z, radio...)."""
+    if steps <= 1 or len(points) < 3:
+        return list(points)
+    pts = [tuple(p) for p in points]
+    n = len(pts[0])
+    out = []
+    for i in range(len(pts) - 1):
+        p0 = pts[i - 1] if i > 0 else pts[i]
+        p1, p2 = pts[i], pts[i + 1]
+        p3 = pts[i + 2] if i + 2 < len(pts) else pts[i + 1]
+        for k in range(steps):
+            t = k / steps
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2
+                                    + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3) for j in range(n)))
+    out.append(pts[-1])
+    return out
 
 
 def rng(seed):
