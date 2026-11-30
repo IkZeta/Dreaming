@@ -107,13 +107,13 @@ def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door
 
 
 def attic_roof(collection=None):
-    """Faldón del tejado del desván: 4 m de ancho, inclinado 45 grados, con tablas y vigas.
+    """Faldón del tejado del desván: 4 m de ancho y 4 m de largo, inclinado 45 grados, con tablas y vigas.
     Pivote en el borde de abajo (encima de una pared de 1,4 m); sube hacia +Y."""
     A = Asset("SM_Attic_Roof_4m", collection)
     a = M("M_Roof_A", "roof_a", roughness=0.85)
     b = M("M_Roof_B", "roof_b", roughness=0.85)
     beam = M("M_Beam", "beam", roughness=0.8)
-    L = 3.0
+    L = 4.0  # llega a la cumbrera (2,8 m en horizontal): los dos faldones se juntan sin dejar hueco
     ang = 45
     d = Vector((0, math.cos(math.radians(ang)), math.sin(math.radians(ang))))
     for k in range(int(L / 0.25)):
