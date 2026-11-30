@@ -75,6 +75,13 @@ struct FDreamTutorialStep
 	/** Para ReachX. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float GoalX = 0.f;
+
+	/**
+	 * Explicación importante: Kroker se para y el gato sale de su nube (solo si no hay pelea en marcha).
+	 * Si es false (controles y avisos sencillos), solo sale una tarjetita arriba y el juego sigue.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bCinematic = false;
 };
 
 /**
@@ -158,6 +165,10 @@ private:
 	void TickCatScene(ADreamPlayerCharacter* Player, const FDreamTutorialStep& Step, float DeltaSeconds);
 	void EndCatScene(ADreamPlayerCharacter* Player);
 	void SetSceneLock(ADreamPlayerCharacter* Player, bool bLock);
+	/** Hay algún enemigo peleando con Kroker (entonces el gato nunca interrumpe). */
+	bool IsAnyEnemyInCombat() const;
+	/** Tarjeta arriba con la frase del gato, sin parar el juego. */
+	void ShowCard(const FDreamTutorialStep& Step);
 
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> CatModel;

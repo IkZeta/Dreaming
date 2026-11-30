@@ -164,7 +164,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 		Foox->RealityReward = 60;
 		Foox->UnarmedDamage = 25.f;
 		Foox->AttackCooldown = 1.8f;
-		Foox->AggroRange = 1100.f;
+		Foox->AggroRange = 750.f;
 		Foox->AttackRange = 70.f; // de borde a borde
 		Foox->PlaceholderColor = FLinearColor(0.9f, 0.5f, 0.15f);
 		Foox->Attributes->MaxHealthScale = 0.3f;
@@ -250,7 +250,8 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	// y espera a que Kroker lo haga antes de pasar al siguiente.
 	if (ADreamTutorialDirector* Tutorial = World->SpawnActor<ADreamTutorialDirector>(ADreamTutorialDirector::StaticClass(), FTransform::Identity, Params))
 	{
-		auto Step = [Tutorial](EDreamTutorialGoal Goal, const FText& Line, const FText& Objective, float StartX, float SkipX, int32 Count = 1)
+		// bCinematic: explicaciones de verdad (el gato sale de su nube). El resto son tarjetitas de controles.
+		auto Step = [Tutorial](EDreamTutorialGoal Goal, const FText& Line, const FText& Objective, float StartX, float SkipX, int32 Count = 1, bool bCinematic = false)
 		{
 			FDreamTutorialStep& NewStep = Tutorial->Steps.AddDefaulted_GetRef();
 			NewStep.Goal = Goal;
@@ -259,12 +260,13 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			NewStep.StartX = StartX;
 			NewStep.SkipX = SkipX;
 			NewStep.Count = Count;
+			NewStep.bCinematic = bCinematic;
 		};
 		const float Never = 1.e9f;
 
 		Step(EDreamTutorialGoal::Move,
 			LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Come on, stretch your legs."),
-			LOCTEXT("Obj1", "Move with {Move}"), -1.e9f, 700.f);
+			LOCTEXT("Obj1", "Move with {Move}"), -1.e9f, 700.f, 1, true);
 		Step(EDreamTutorialGoal::Look,
 			LOCTEXT("Cat1b", "Look around with {Look}. The attic gets stranger every night..."),
 			LOCTEXT("Obj1b", "Look around with {Look}"), -1.e9f, 700.f);
@@ -276,7 +278,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			LOCTEXT("Obj4", "Attack {Attack}"), 1700.f, 2500.f);
 		Step(EDreamTutorialGoal::DefeatEnemies,
 			LOCTEXT("Cat5", "Foox! They're weak, don't worry. Careful though: you have nothing to heal yourself with yet."),
-			LOCTEXT("Obj5", "Defeat the Foox"), 2300.f, 3900.f, 2);
+			LOCTEXT("Obj5", "Defeat the Foox"), 2300.f, 3900.f, 2, true);
 		Step(EDreamTutorialGoal::Dodge,
 			LOCTEXT("Cat6", "Now roll with {Dodge}. While you roll, nothing can hurt you. Roll towards a direction to dodge through attacks."),
 			LOCTEXT("Obj6", "Roll {Dodge}"), 2600.f, 4400.f);
@@ -291,7 +293,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			LOCTEXT("Obj9", "Defeat the Foox"), 4300.f, R - 300.f, 3);
 		Step(EDreamTutorialGoal::Special,
 			LOCTEXT("Cat10", "That's a Bully. Too tough to beat just by hitting him... Every hit you land charges your bat. With two, press {Special}: a wide swing that sends him flying."),
-			LOCTEXT("Obj10", "Land 2 hits, then use your special {Special}"), R - 250.f, R + 2100.f);
+			LOCTEXT("Obj10", "Land 2 hits, then use your special {Special}"), R - 250.f, R + 2100.f, 1, true);
 		Step(EDreamTutorialGoal::DefeatEnemies,
 			LOCTEXT("Cat11", "Now push him into the hole! You don't need to empty his health."),
 			LOCTEXT("Obj11", "Throw the Bully into the hole"), R - 250.f, R + 2100.f);
@@ -301,8 +303,9 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	}
 
 	// Foox: dos tandas, la segunda de tres
-	SpawnFoox(FVector(2700.f, 100.f, 100.f), 180.f);
-	SpawnFoox(FVector(3100.f, -100.f, 100.f), 180.f);
+	// Los dos primeros, algo más lejos para que el gato pueda presentarlos antes de que te vean.
+	SpawnFoox(FVector(3150.f, 100.f, 100.f), 180.f);
+	SpawnFoox(FVector(3450.f, -100.f, 100.f), 180.f);
 	SpawnFoox(FVector(4700.f, 120.f, 100.f), 180.f);
 	SpawnFoox(FVector(5050.f, -120.f, 100.f), 180.f);
 	SpawnFoox(FVector(5400.f, 0.f, 100.f), 180.f);

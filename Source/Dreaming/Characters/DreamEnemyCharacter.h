@@ -79,6 +79,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Enemy")
 	void ResetEnemy();
 
+	/** Está peleando con el jugador (lo ha visto y no ha perdido su rastro). */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|AI")
+	bool IsInCombat() const { return bEngaged && !bDefeated && !IsDead(); }
+
 	/** Congela su IA (escenas del gato, cinemáticas). Corta el ataque que estuviera haciendo. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|AI")
 	void SetAIPaused(bool bPaused);

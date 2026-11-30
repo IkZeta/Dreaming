@@ -198,6 +198,33 @@ void ADreamTutorialDirector::UpdateTravelCamera(float Alpha, bool bReturning)
 	SceneCamera->SetWorldLocationAndRotation(Loc, Rot);
 }
 
+bool ADreamTutorialDirector::IsAnyEnemyInCombat() const
+{
+	for (TActorIterator<ADreamEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->IsInCombat())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ADreamTutorialDirector::ShowCard(const FDreamTutorialStep& Step)
+{
+	ShowCat(false);
+	const float ReadTime = FMath::Max(4.f, Step.Line.ToString().Len() / 14.f);
+	LineTime = ReadTime;
+	if (ADreamHUD* HUD = GetHUD())
+	{
+		HUD->ShowCatLine(Step.Line, ReadTime);
+		if (!Step.Objective.IsEmpty())
+		{
+			HUD->SetTutorialObjective(Step.Objective);
+		}
+	}
+}
+
 void ADreamTutorialDirector::SetSceneLock(ADreamPlayerCharacter* Player, bool bLock)
 {
 	// Kroker se queda quieto e intocable y los enemigos se congelan mientras habla el gato.
@@ -591,9 +618,13 @@ void ADreamTutorialDirector::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		else
+		else if (Step.bCinematic && !IsAnyEnemyInCombat())
 		{
 			BeginCatScene(Player);
+		}
+		else
+		{
+			ShowCard(Step);
 		}
 		return;
 	}
