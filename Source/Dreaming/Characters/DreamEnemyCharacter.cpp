@@ -23,6 +23,10 @@ ADreamEnemyCharacter::ADreamEnemyCharacter()
 	GetCharacterMovement()->MaxWalkSpeed = 320.f;
 
 	PlaceholderColor = FLinearColor(0.7f, 0.15f, 0.2f);
+
+	// Los enemigos avisan el golpe más que el jugador: da tiempo a esquivar o bloquear.
+	UnarmedHitDelay = 0.45f;
+	UnarmedRecovery = 1.05f;
 }
 
 void ADreamEnemyCharacter::BeginPlay()
@@ -59,41 +63,135 @@ void ADreamEnemyCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+namespace
+{
+	/** Último ataque de cualquier enemigo del mundo: así no atacan todos en el mismo instante. */
+	TWeakObjectPtr<UWorld> GLastGroupAttackWorld;
+	double GLastGroupAttackTime = -100.0;
+	constexpr double MinTimeBetweenGroupAttacks = 0.55;
+}
+
+bool ADreamEnemyCharacter::IsHoleAt(const FVector& FootLocation) const
+{
+	for (TActorIterator<ADreamHole> It(GetWorld()); It; ++It)
+	{
+		if (It->IsFootOverHole(FootLocation))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ADreamEnemyCharacter::CanTakeAttackSlot() const
+{
+	UWorld* World = GetWorld();
+	if (GLastGroupAttackWorld.Get() != World)
+	{
+		GLastGroupAttackWorld = World;
+		GLastGroupAttackTime = -100.0;
+	}
+	if (World->GetTimeSeconds() - GLastGroupAttackTime < MinTimeBetweenGroupAttacks)
+	{
+		return false;
+	}
+	int32 Attacking = 0;
+	for (TActorIterator<ADreamEnemyCharacter> It(World); It; ++It)
+	{
+		if (*It != this && It->bIsAttacking && !It->IsDead())
+		{
+			++Attacking;
+		}
+	}
+	return Attacking < MaxSimultaneousAttackers;
+}
+
+void ADreamEnemyCharacter::FaceTowards(const FVector& Direction, float DeltaSeconds, float DegreesPerSecond)
+{
+	if (Direction.IsNearlyZero())
+	{
+		return;
+	}
+	const FRotator Target(0.f, Direction.Rotation().Yaw, 0.f);
+	SetActorRotation(FMath::RInterpConstantTo(GetActorRotation(), Target, DeltaSeconds, DegreesPerSecond));
+}
+
+void ADreamEnemyCharacter::SetStrafing(bool bStrafe)
+{
+	// Rodeando: mira al jugador y se mueve de lado. Persiguiendo: gira hacia donde anda.
+	GetCharacterMovement()->bOrientRotationToMovement = !bStrafe;
+}
+
 void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 {
 	AttackCooldownLeft = FMath::Max(AttackCooldownLeft - DeltaSeconds, 0.f);
+	StrafeTimeLeft -= DeltaSeconds;
 
 	ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!Player || Player->IsDead() || IsBusy() || Attributes->IsPoiseBroken())
+	if (!Player || Player->IsDead())
 	{
+		bEngaged = false;
+		SetStrafing(false);
 		return;
 	}
 
 	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+	const FVector Dir = ToPlayer.GetSafeNormal2D();
 	const float Distance = ToPlayer.Size2D();
-	if (Distance > AggroRange)
+
+	// Cargando el golpe: corrige un poco la dirección, como en los soulslike (se puede esquivar hacia un lado).
+	if (bIsAttacking)
+	{
+		if (IsAttackWindingUp())
+		{
+			FaceTowards(Dir, DeltaSeconds, AttackTrackingRate);
+		}
+		return;
+	}
+	if (IsBusy() || Attributes->IsPoiseBroken())
 	{
 		return;
 	}
 
-	// Distancia de borde a borde de las cápsulas: la misma que usa el golpe.
-	const float Gap = Distance - GetCapsuleComponent()->GetScaledCapsuleRadius() - Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
-	if (Gap > AttackRange)
+	// Detección: tarda un momento en reaccionar y deja de perseguir si el jugador se aleja mucho.
+	if (!bEngaged)
 	{
-		// No se tira solo a los agujeros: solo caen si los empujan.
-		const FVector Dir = ToPlayer.GetSafeNormal2D();
-		const FVector Foot = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-		const FVector Probe = Foot + Dir * (GetCapsuleComponent()->GetScaledCapsuleRadius() + 80.f);
-		bool bHoleAhead = false;
-		for (TActorIterator<ADreamHole> It(GetWorld()); It; ++It)
+		if (Distance > AggroRange)
 		{
-			if (It->IsFootOverHole(Probe))
-			{
-				bHoleAhead = true;
-				break;
-			}
+			return;
 		}
-		if (!bHoleAhead)
+		if (AggroDelayLeft < 0.f)
+		{
+			AggroDelayLeft = AggroReactionTime;
+		}
+		AggroDelayLeft -= DeltaSeconds;
+		FaceTowards(Dir, DeltaSeconds, TurnRate * 0.5f);
+		if (AggroDelayLeft > 0.f)
+		{
+			return;
+		}
+		bEngaged = true;
+		AttackCooldownLeft = FMath::Max(AttackCooldownLeft, FMath::FRandRange(0.2f, 0.6f));
+	}
+	else if (Distance > AggroRange * 1.6f)
+	{
+		bEngaged = false;
+		AggroDelayLeft = -1.f;
+		SetStrafing(false);
+		return;
+	}
+
+	// Distancia de borde a borde de las cápsulas: la misma que usa el golpe.
+	const float MyRadius = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float Gap = Distance - MyRadius - Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const FVector Foot = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const bool bWantsToAttack = AttackCooldownLeft <= 0.f && CanTakeAttackSlot();
+
+	if (Gap > (bWantsToAttack ? AttackRange : StandoffDistance))
+	{
+		// Se acerca. No se tira solo a los agujeros: solo caen si los empujan.
+		SetStrafing(false);
+		if (!IsHoleAt(Foot + Dir * (MyRadius + 80.f)))
 		{
 			AddMovementInput(Dir, 1.f);
 		}
@@ -101,30 +199,49 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		{
 			// Rodea el agujero por un lado.
 			const FVector Side = FVector::CrossProduct(Dir, FVector::UpVector);
-			const FVector SideProbe = Foot + Side * 120.f;
-			bool bSideBlocked = false;
-			for (TActorIterator<ADreamHole> It(GetWorld()); It; ++It)
-			{
-				if (It->IsFootOverHole(SideProbe))
-				{
-					bSideBlocked = true;
-					break;
-				}
-			}
-			if (!bSideBlocked)
+			if (!IsHoleAt(Foot + Side * 120.f))
 			{
 				AddMovementInput(Side, 0.8f);
 			}
-			SetActorRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
+			FaceTowards(Dir, DeltaSeconds, TurnRate);
 		}
 		return;
 	}
 
-	// En rango: encara al jugador y ataca cuando acabe la pausa.
-	SetActorRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
-	if (AttackCooldownLeft <= 0.f && TryAttack(FMath::FRand() < HeavyAttackChance))
+	SetStrafing(true);
+	FaceTowards(Dir, DeltaSeconds, TurnRate);
+
+	// A tiro, mirándolo y con turno libre: ataca.
+	const float Facing = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), Dir);
+	if (bWantsToAttack && Gap <= AttackRange && Facing > 0.85f)
 	{
-		AttackCooldownLeft = AttackCooldown;
+		if (TryAttack(FMath::FRand() < HeavyAttackChance))
+		{
+			AttackCooldownLeft = AttackCooldown * FMath::FRandRange(0.8f, 1.3f);
+			GLastGroupAttackTime = GetWorld()->GetTimeSeconds();
+		}
+		return;
+	}
+
+	// Esperando turno: rodea despacio al jugador, guardando la distancia.
+	if (StrafeTimeLeft <= 0.f)
+	{
+		StrafeSign = FMath::RandBool() ? 1.f : -1.f;
+		StrafeTimeLeft = FMath::FRandRange(1.f, 2.4f);
+	}
+	FVector Move = FVector::CrossProduct(Dir, FVector::UpVector) * StrafeSign * 0.4f;
+	if (Gap < StandoffDistance * 0.55f)
+	{
+		Move -= Dir * 0.5f; // demasiado cerca: retrocede un poco
+	}
+	if (IsHoleAt(Foot + Move.GetSafeNormal2D() * (MyRadius + 60.f)))
+	{
+		StrafeSign = -StrafeSign;
+		return;
+	}
+	if (!Move.IsNearlyZero())
+	{
+		AddMovementInput(Move.GetSafeNormal2D(), FMath::Min(Move.Size(), 1.f));
 	}
 }
 
@@ -181,7 +298,10 @@ void ADreamEnemyCharacter::ResetEnemy()
 
 	Attributes->RestoreAll();
 	bDefeated = false;
+	bEngaged = false;
+	AggroDelayLeft = -1.f;
 	AttackCooldownLeft = 0.f;
+	SetStrafing(false);
 
 	OnEnemyReset();
 }

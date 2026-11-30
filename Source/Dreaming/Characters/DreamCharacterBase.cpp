@@ -228,8 +228,8 @@ bool ADreamCharacterBase::TryAttack(bool bHeavy)
 	bIsAttacking = true;
 
 	UAnimMontage* Montage = Weapon ? (bHeavy ? Weapon->HeavyAttackMontage : Weapon->LightAttackMontage).Get() : nullptr;
-	const float HitDelay = Weapon ? Weapon->HitDelay : 0.2f;
-	const float Recovery = Weapon ? Weapon->Recovery * (bHeavy ? 1.4f : 1.f) : 0.5f;
+	const float HitDelay = Weapon ? Weapon->HitDelay : UnarmedHitDelay * (bHeavy ? 1.3f : 1.f);
+	const float Recovery = (Weapon ? Weapon->Recovery : UnarmedRecovery) * (bHeavy ? 1.4f : 1.f);
 
 	if (Montage)
 	{
@@ -344,6 +344,17 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 		Target->ReceiveDreamHit(Damage, PoiseDmg, ToTarget.GetSafeNormal2D(), Knockback, this);
 		NotifyHitLanded(Target);
 	}
+
+	// Hitstop: atacante y víctimas se congelan un instante para que el impacto pese.
+	if (AlreadyHit.Num() > 0)
+	{
+		const float Stop = bHeavy ? HitStopHeavy : HitStopLight;
+		ApplyHitStop(Stop);
+		for (ADreamCharacterBase* Target : AlreadyHit)
+		{
+			Target->ApplyHitStop(Stop);
+		}
+	}
 }
 
 void ADreamCharacterBase::PerformMagicShot(bool bHeavy)
@@ -374,6 +385,70 @@ void ADreamCharacterBase::FinishAttack()
 	bIsAttacking = false;
 }
 
+bool ADreamCharacterBase::IsAttackWindingUp() const
+{
+	return bIsAttacking && GetWorldTimerManager().IsTimerActive(AttackHitTimer);
+}
+
+void ADreamCharacterBase::InterruptAttack()
+{
+	FTimerManager& Timers = GetWorldTimerManager();
+	Timers.ClearTimer(AttackHitTimer);
+	Timers.ClearTimer(AttackRecoveryTimer);
+	if (bIsAttacking)
+	{
+		bIsAttacking = false;
+		if (UDreamAnimInstance* Anim = GetDreamAnim())
+		{
+			Anim->StopAction(0.1f);
+		}
+	}
+}
+
+void ADreamCharacterBase::ApplyStun(float Duration)
+{
+	if (IsDead() || bFallingIntoHole || Duration <= 0.f)
+	{
+		return;
+	}
+	InterruptAttack();
+	StunTimeLeft = FMath::Max(StunTimeLeft, Duration);
+	PlayDreamAnim(EDreamAnim::Hit, -1.f, false, false, false, 0.04f, 0.15f);
+}
+
+void ADreamCharacterBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (StunTimeLeft > 0.f)
+	{
+		StunTimeLeft = FMath::Max(StunTimeLeft - DeltaSeconds, 0.f);
+	}
+}
+
+void ADreamCharacterBase::ApplyHitStop(float Duration)
+{
+	UWorld* World = GetWorld();
+	if (!World || Duration <= 0.f || bFallingIntoHole)
+	{
+		return;
+	}
+	FTimerManager& Timers = GetWorldTimerManager();
+	CustomTimeDilation = 0.03f;
+	Timers.PauseTimer(AttackHitTimer);
+	Timers.PauseTimer(AttackRecoveryTimer);
+	// Si ya estaba congelado, alarga hasta el final del nuevo.
+	const float Remaining = Timers.IsTimerActive(HitStopTimer) ? Timers.GetTimerRemaining(HitStopTimer) : 0.f;
+	Timers.SetTimer(HitStopTimer, this, &ADreamCharacterBase::EndHitStop, FMath::Max(Duration, Remaining), false);
+}
+
+void ADreamCharacterBase::EndHitStop()
+{
+	CustomTimeDilation = 1.f;
+	FTimerManager& Timers = GetWorldTimerManager();
+	Timers.UnPauseTimer(AttackHitTimer);
+	Timers.UnPauseTimer(AttackRecoveryTimer);
+}
+
 // --- Golpes y empujes ----------------------------------------------------
 
 void ADreamCharacterBase::ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator)
@@ -399,9 +474,15 @@ void ADreamCharacterBase::ReceiveDreamHit(float Damage, float PoiseDamage, FVect
 			: KnockbackForce * (1.f - KnockbackResistance);
 		ApplyKnockback(Direction, Force);
 
-		// Encoge al recibir el golpe, salvo a mitad de un ataque o esquiva (no se corta la animación).
-		if (!IsBusy())
+		// Postura rota (o enemigo pequeño): el golpe corta su ataque y lo deja aturdido un momento.
+		const bool bFlinch = (bPoiseBroken || (bFlinchOnHit && DamageDone > 0.f)) && !bIsDodging;
+		if (bFlinch)
 		{
+			ApplyStun(bPoiseBroken ? PoiseBreakStunDuration : FlinchDuration);
+		}
+		else if (!bIsAttacking && !bIsDodging)
+		{
+			// Encoge al recibir el golpe, salvo a mitad de un ataque o esquiva (no se corta la animación).
 			PlayDreamAnim(EDreamAnim::Hit, -1.f, false, false, true, 0.05f, 0.15f);
 		}
 	}
@@ -431,7 +512,9 @@ void ADreamCharacterBase::FallIntoHole(ADreamHole* Hole, float FallDuration)
 		return;
 	}
 	bFallingIntoHole = true;
-	bIsAttacking = false;
+	InterruptAttack();
+	GetWorldTimerManager().ClearTimer(HitStopTimer);
+	CustomTimeDilation = 1.f;
 
 	// Deja de chocar con el suelo para caer de verdad por el agujero.
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
@@ -463,7 +546,10 @@ void ADreamCharacterBase::FellOutOfWorld(const UDamageType& DmgType)
 void ADreamCharacterBase::ResetFallState()
 {
 	bFallingIntoHole = false;
+	StunTimeLeft = 0.f;
 	GetWorldTimerManager().ClearTimer(FallTimer);
+	GetWorldTimerManager().ClearTimer(HitStopTimer);
+	CustomTimeDilation = 1.f;
 
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
 	Capsule->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
@@ -484,6 +570,7 @@ void ADreamCharacterBase::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
 	Timers.ClearTimer(AttackRecoveryTimer);
 	bIsAttacking = false;
 	bIsDodging = false;
+	StunTimeLeft = 0.f;
 
 	// Al caer por un agujero sigue la animación de caída; si no, cae al suelo y se queda ahí.
 	if (Cause != EDreamDeathCause::DreamHole)

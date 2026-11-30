@@ -267,6 +267,14 @@ public:
 	virtual void NotifyHitLanded(ADreamCharacterBase* Target) override;
 	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator) override;
 
+	/** Sacude la cámara (centímetros de desplazamiento) durante Duration segundos. */
+	UFUNCTION(BlueprintCallable, Category = "Camera")
+	void AddCameraShake(float Strength, float Duration);
+
+	/** 0 = sin sacudidas (opción de accesibilidad), 1 = normal. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Camera", meta = (ClampMin = 0, ClampMax = 2))
+	float CameraShakeScale = 1.f;
+
 	// --- Contadores (los usa el gato del tutorial) ------------------------
 
 	const FDreamActionCounters& GetActionCounters() const { return Counters; }
@@ -493,6 +501,11 @@ private:
 	int32 SpecialCharge = 0;
 	bool bPerformingSpecial = false;
 	float SpecialSpinLeft = 0.f;
+
+	void TickCameraShake();
+	float ShakeStrength = 0.f;
+	float ShakeDuration = 0.f;
+	float ShakeTimeLeft = 0.f;
 	float SpecialSpinDelay = 0.f;
 
 	FDreamActionCounters Counters;

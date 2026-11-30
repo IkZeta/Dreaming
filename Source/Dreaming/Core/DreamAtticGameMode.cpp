@@ -150,6 +150,11 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 		Foox->PlaceholderColor = FLinearColor(0.9f, 0.5f, 0.15f);
 		Foox->Attributes->MaxHealthScale = 0.3f;
 		Foox->Attributes->MaxPoise = 20.f;
+		Foox->Attributes->PoiseBrokenDuration = 1.1f;
+		Foox->bFlinchOnHit = true; // cada golpe le corta el ataque
+		Foox->UnarmedHitDelay = 0.42f;
+		Foox->UnarmedRecovery = 1.f;
+		Foox->StandoffDistance = 150.f;
 		Foox->FinishSpawning(T);
 	}
 	return Foox;
@@ -175,6 +180,13 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->Attributes->MaxHealthScale = 3.5f;
 		Bully->Attributes->MaxPoise = 80.f;
 		Bully->Attributes->PoiseBrokenDuration = 3.5f;
+		Bully->UnarmedHitDelay = 0.65f; // golpe lento y muy avisado
+		Bully->UnarmedRecovery = 1.5f;
+		Bully->HeavyAttackChance = 0.35f;
+		Bully->StandoffDistance = 220.f;
+		Bully->TurnRate = 240.f;
+		Bully->AttackTrackingRate = 120.f;
+		Bully->HitStopHeavy = 0.12f;
 		Bully->FinishSpawning(T);
 	}
 	return Bully;

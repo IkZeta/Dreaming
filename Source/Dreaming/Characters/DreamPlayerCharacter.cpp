@@ -251,7 +251,7 @@ void ADreamPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 void ADreamPlayerCharacter::Input_Move(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (Axis.IsNearlyZero() || !Controller || bFallingIntoHole || bDodgeMoving || bIsClimbing)
+	if (Axis.IsNearlyZero() || !Controller || bFallingIntoHole || bDodgeMoving || bIsClimbing || IsStunned())
 	{
 		return; // mientras rueda manda la voltereta; al acabar el desplazamiento ya se puede andar
 	}
@@ -479,10 +479,51 @@ void ADreamPlayerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 
+	TickCameraShake();
 	TickDodge(DeltaSeconds);
 	TickSpecial(DeltaSeconds);
 	TickInputBuffer();
 	UpdateLockOn(DeltaSeconds);
+}
+
+// --- Sacudida de cámara ------------------------------------------------------------
+
+void ADreamPlayerCharacter::AddCameraShake(float Strength, float Duration)
+{
+	// Se queda con la más fuerte de las que estén sonando.
+	const float CurrentStrength = ShakeDuration > 0.f ? ShakeStrength * (ShakeTimeLeft / ShakeDuration) : 0.f;
+	if (Strength * CameraShakeScale < CurrentStrength)
+	{
+		return;
+	}
+	ShakeStrength = Strength * CameraShakeScale;
+	ShakeDuration = FMath::Max(Duration, 0.01f);
+	ShakeTimeLeft = ShakeDuration;
+}
+
+void ADreamPlayerCharacter::TickCameraShake()
+{
+	if (!FollowCamera)
+	{
+		return;
+	}
+	// Tiempo real del mundo: la sacudida sigue durante el hitstop (que congela al personaje).
+	const float RealDelta = GetWorld()->GetDeltaSeconds();
+	if (ShakeTimeLeft <= 0.f)
+	{
+		if (!FollowCamera->GetRelativeLocation().IsNearlyZero())
+		{
+			FollowCamera->SetRelativeLocation(FVector::ZeroVector);
+		}
+		return;
+	}
+	ShakeTimeLeft = FMath::Max(ShakeTimeLeft - RealDelta, 0.f);
+	const float Alpha = ShakeTimeLeft / ShakeDuration;
+	const float Amplitude = ShakeStrength * Alpha * Alpha;
+	const float T = GetWorld()->GetRealTimeSeconds() * 38.f;
+	FollowCamera->SetRelativeLocation(FVector(0.f,
+		FMath::PerlinNoise1D(T) * Amplitude,
+		FMath::PerlinNoise1D(T + 71.3f) * Amplitude));
 }
 
 // --- Realidad fragmentada --------------------------------------------------
@@ -813,7 +854,13 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 	const bool bFromFront = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), -Direction.GetSafeNormal2D()) > 0.2f;
 	if (!bIsBlocking || !bFromFront)
 	{
+		const float HealthBefore = Attributes->GetHealth();
 		Super::ReceiveDreamHit(Damage, PoiseDamage, Direction, KnockbackForce, HitInstigator);
+		const float Taken = HealthBefore - Attributes->GetHealth();
+		if (Taken > 0.f)
+		{
+			AddCameraShake(FMath::Clamp(3.f + Taken * 0.08f, 3.f, 10.f), 0.25f);
+		}
 		return;
 	}
 
@@ -825,8 +872,12 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 		if (Attacker && !Attacker->IsDead())
 		{
 			Attacker->Attributes->ApplyPoiseDamage(Attacker->Attributes->MaxPoise + 1000.f);
+			Attacker->ApplyStun(Attacker->PoiseBreakStunDuration + 0.5f);
 			Attacker->ApplyKnockback(-Direction, 350.f);
+			Attacker->ApplyHitStop(0.14f);
 		}
+		ApplyHitStop(0.14f);
+		AddCameraShake(6.f, 0.25f);
 		++Counters.Parries;
 		PlayDreamAnim(EDreamAnim::Parry, -1.f, false, false, true, 0.04f, 0.15f);
 		OnParried(Attacker);
@@ -849,6 +900,7 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 		return;
 	}
 	OnBlockedHit(Blocked, false);
+	AddCameraShake(2.5f, 0.15f);
 	Super::ReceiveDreamHit(Damage - Blocked, PoiseDamage * 0.3f, Direction, KnockbackForce * 0.3f, HitInstigator);
 }
 
@@ -866,6 +918,7 @@ void ADreamPlayerCharacter::NotifyHitLanded(ADreamCharacterBase* Target)
 		return; // el especial no se recarga a sí mismo
 	}
 	SpecialCharge = FMath::Min(SpecialCharge + 1, GetSpecialChargeMax());
+	AddCameraShake(2.f, 0.12f);
 }
 
 bool ADreamPlayerCharacter::TrySpecialAttack()
@@ -942,7 +995,9 @@ void ADreamPlayerCharacter::ExecuteSpecial()
 			}
 			AlreadyHit.Add(Target);
 			Target->ReceiveDreamHit(Damage, Weapon->SpecialPoiseDamage, ToTarget, Weapon->SpecialKnockback, this);
+			Target->ApplyHitStop(0.12f);
 		}
+		AddCameraShake(AlreadyHit.Num() > 0 ? 7.f : 3.f, 0.3f);
 		break;
 	}
 	case EDreamSpecialAttack::Volley:

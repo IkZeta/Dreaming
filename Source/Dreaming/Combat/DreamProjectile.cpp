@@ -77,6 +77,7 @@ void ADreamProjectile::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor
 	}
 
 	Target->ReceiveDreamHit(Damage, PoiseDamage, Direction, Knockback, Attacker);
+	Target->ApplyHitStop(0.04f);
 	if (Attacker)
 	{
 		Attacker->NotifyHitLanded(Target);

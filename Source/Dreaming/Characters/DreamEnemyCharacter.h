@@ -48,6 +48,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 0, ClampMax = 1))
 	float HeavyAttackChance = 0.25f;
 
+	/** Distancia (borde a borde) a la que espera rodeando al jugador mientras no le toca atacar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	float StandoffDistance = 170.f;
+
+	/** Grados por segundo que gira para encarar al jugador. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	float TurnRate = 420.f;
+
+	/** Grados por segundo que corrige la dirección durante la carga del ataque (antes del golpe). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	float AttackTrackingRate = 200.f;
+
+	/** Cuántos enemigos pueden estar atacando a la vez. El resto espera rodeando. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 1))
+	int32 MaxSimultaneousAttackers = 2;
+
+	/** Segundos que reacciona tarde al ver al jugador por primera vez. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 0))
+	float AggroReactionTime = 0.45f;
+
 	/** Desactívalo si vas a usar Behavior Trees / StateTree en su lugar. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	bool bUseSimpleAI = true;
@@ -74,8 +94,17 @@ private:
 	void HideCorpse();
 	void TickSimpleAI(float DeltaSeconds);
 
+	void FaceTowards(const FVector& Direction, float DeltaSeconds, float DegreesPerSecond);
+	bool IsHoleAt(const FVector& FootLocation) const;
+	bool CanTakeAttackSlot() const;
+	void SetStrafing(bool bStrafe);
+
 	FTransform HomeTransform;
 	float AttackCooldownLeft = 0.f;
+	float StrafeTimeLeft = 0.f;
+	float StrafeSign = 1.f;
+	float AggroDelayLeft = -1.f;
+	bool bEngaged = false;
 	bool bDefeated = false;
 	FTimerHandle CorpseTimer;
 };

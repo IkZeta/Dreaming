@@ -101,12 +101,58 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon")
 	float UnarmedDamage = 40.f;
 
+	/** Sin arma: segundos desde que empieza el ataque hasta que golpea (el aviso que ve el rival). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon", meta = (ClampMin = 0.01))
+	float UnarmedHitDelay = 0.2f;
+
+	/** Sin arma: segundos que dura el ataque entero. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon", meta = (ClampMin = 0.05))
+	float UnarmedRecovery = 0.5f;
+
 	/** Ataque ligero o pesado con el arma equipada. Devuelve false si no puede atacar ahora. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	virtual bool TryAttack(bool bHeavy);
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
-	bool IsBusy() const { return bIsAttacking || bIsDodging; }
+	bool IsBusy() const { return bIsAttacking || bIsDodging || StunTimeLeft > 0.f; }
+
+	/** Aturdido por un golpe (no puede atacar ni esquivar). */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsStunned() const { return StunTimeLeft > 0.f; }
+
+	/** Entre el inicio del ataque y el golpe: el momento en que aún se puede corregir la dirección. */
+	bool IsAttackWindingUp() const;
+
+	/** Corta el ataque en curso (sin golpe). */
+	void InterruptAttack();
+
+	/** Corta su ataque y lo deja aturdido Duration segundos, con la animación de golpe. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void ApplyStun(float Duration);
+
+	/** Cualquier golpe recibido corta su ataque y lo deja aturdido FlinchDuration (enemigos pequeños). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	bool bFlinchOnHit = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float FlinchDuration = 0.4f;
+
+	/** Aturdimiento al romperse la postura (además, la postura rota ya deja al enemigo sin atacar). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float PoiseBreakStunDuration = 0.7f;
+
+	/**
+	 * Congela al personaje un instante al dar o recibir un golpe (hitstop), para que el impacto se note.
+	 * Pausa también sus ataques para que el golpe siga sincronizado con la animación.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	virtual void ApplyHitStop(float Duration);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Feel", meta = (ClampMin = 0))
+	float HitStopLight = 0.055f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Feel", meta = (ClampMin = 0))
+	float HitStopHeavy = 0.095f;
 
 	// --- Recibir golpes y empujes ------------------------------------------
 
@@ -171,6 +217,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void FellOutOfWorld(const UDamageType& DmgType) override;
 
 	UFUNCTION()
@@ -185,8 +232,11 @@ protected:
 	bool bIsAttacking = false;
 	bool bIsDodging = false;
 	bool bFallingIntoHole = false;
+	float StunTimeLeft = 0.f;
 
 private:
+	void EndHitStop();
+
 	void ExecuteAttackHit(bool bHeavy);
 	void PerformMeleeHit(bool bHeavy);
 	void PerformMagicShot(bool bHeavy);
@@ -199,4 +249,5 @@ private:
 	FTimerHandle AttackHitTimer;
 	FTimerHandle AttackRecoveryTimer;
 	FTimerHandle FallTimer;
+	FTimerHandle HitStopTimer;
 };

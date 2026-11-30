@@ -374,6 +374,11 @@ void ADreamTestArenaGameMode::SpawnGameplayActors()
 		Armored->Attributes->MaxPoise = 140.f;
 		Armored->Attributes->PoiseBrokenDuration = 4.f;
 		Armored->Attributes->PoiseRegenDelay = 3.f;
+		Armored->UnarmedHitDelay = 0.75f;
+		Armored->UnarmedRecovery = 1.7f;
+		Armored->TurnRate = 200.f;
+		Armored->AttackTrackingRate = 100.f;
+		Armored->StandoffDistance = 240.f;
 		Armored->FinishSpawning(ArmoredTransform);
 	}
 }
