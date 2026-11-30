@@ -271,10 +271,13 @@ def export_anim(arm_obj, action, path, length):
 # Humanoides: Kroker y el Matón (nombres del maniquí de UE5, pose en A)
 # --------------------------------------------------------------------------------------------
 
-def humanoid_anims(arm_down, heavy=False):
+def humanoid_anims(arm_down, heavy=False, grip=0.0):
     """arm_down: grados para bajar los brazos desde la pose en A hasta los costados.
     heavy: andares de grandullón (más lentos y pesados)."""
     relax = merge(both("upperarm", (0, arm_down, 0)), both("lowerarm", (-12, 0, 0)))
+    if grip:
+        # muñeca doblada: el arma (que sigue la dirección de la mano) apunta hacia delante en vez de al suelo
+        relax = merge(relax, {"hand_r": (grip, 0, 0)})
 
     # --- Idle: respira y se balancea un poco, con el arma lista ----------------------------
     guard = merge(relax, {"upperarm_r": (-18, 0, 8), "lowerarm_r": (-40, 0, 0)},
@@ -311,6 +314,8 @@ def humanoid_anims(arm_down, heavy=False):
 
     # --- Correr ---------------------------------------------------------------------------
     run_arms = merge(both("upperarm", (0, arm_down - 10, 0)), both("lowerarm", (-70, 0, 0)))
+    if grip:
+        run_arms = merge(run_arms, {"hand_r": (grip * 0.4, 0, 0)})
     r_contact = merge(run_arms, {
         "thigh_l": (-38, 0, 0), "calf_l": (16, 0, 0), "foot_l": (10, 0, 0),
         "thigh_r": (28, 0, 0), "calf_r": (60, 0, 0), "foot_r": (-10, 0, 0),
@@ -330,6 +335,17 @@ def humanoid_anims(arm_down, heavy=False):
     run = Anim("Run", run_len, loop=True, keys=[
         (0, r_contact), (q, r_air), (2 * q, mirror(r_contact)), (3 * q, mirror(r_air)), (run_len, r_contact),
     ])
+
+    if grip:
+        # mirror() pasa la muñeca doblada a la mano izquierda en los medios ciclos: se devuelve a la derecha
+        for anim, g in ((walk, grip), (run, grip * 0.4)):
+            fixed = []
+            for f, pose in anim.keys:
+                pose = dict(pose)
+                pose.pop("hand_l", None)
+                pose["hand_r"] = (g, 0, 0)
+                fixed.append((f, pose))
+            anim.keys = fixed
 
     stance = merge(both("calf", (12, 0, 0)), {"thigh_l": (-16, -4, 0), "thigh_r": (10, 4, 0), "foot_l": (4, 0, 0),
                                                "foot_r": (-22, 0, 0), "@pelvis": (0, 0, -3)})
@@ -437,7 +453,7 @@ def humanoid_anims(arm_down, heavy=False):
 
 
 def kroker_anims():
-    anims, relax, guard = humanoid_anims(35)
+    anims, relax, guard = humanoid_anims(35, grip=-75)
 
     # --- Gotas para los ojos (EyeDropUseDuration 0.9 s): mira arriba y se echa las gotas ---
     up = merge(relax, {"upperarm_r": (-150, 20, 40), "lowerarm_r": (-80, 0, 0), "neck_01": (-18, 0, 0),
@@ -755,6 +771,22 @@ def preview(arm_obj, mesh_obj, anim, path):
     return imgs
 
 
+def attach_preview_bat(arm_obj):
+    """Solo para las vistas previas: pone el bate en hand_r como lo engancha Unreal (siguiendo el hueso)."""
+    try:
+        import assets_weapons as W
+    except ImportError:
+        return
+    bat = W.bat(None)
+    bat.data.transform(Matrix.Scale(100.0, 4))
+    bat.parent = arm_obj
+    bat.parent_type = "BONE"
+    bat.parent_bone = "hand_r"
+    length = arm_obj.data.bones["hand_r"].length
+    bat.location = (0.0, -length, 0.0)  # del final del hueso (donde lo pone Blender) a su cabeza
+    bat.rotation_euler = (math.radians(-90.0), 0.0, 0.0)  # +Z del bate a lo largo del hueso
+
+
 def main():
     opt = args()
     done = []
@@ -765,6 +797,8 @@ def main():
         K.clear_material_cache()
         arm, obj = build(None)
         prepare(arm, obj)
+        if opt["preview"] and prefix == "Kroker":
+            attach_preview_bat(arm)
         for anim in make():
             action = bake(arm, anim, prefix)
             path = os.path.join(opt["out"], prefix, "A_%s_%s.fbx" % (prefix, anim.name))
