@@ -11,7 +11,7 @@ import os
 import numpy as np
 import bpy
 
-SIZE = 512
+SIZE = 1024  # más resolución: la veta y las fibras se ven nítidas de cerca
 
 # tipo: (repeticiones por metro, fuerza del detalle en el color, fuerza del relieve)
 KINDS = {  # (repeticiones, fuerza del color, fuerza del relieve): algo más marcado para un acabado más real
@@ -29,11 +29,12 @@ KINDS = {  # (repeticiones, fuerza del color, fuerza del relieve): algo más mar
 }
 
 
-def _noise(rng, size, falloff=2.0, lo=1, hi=None):
-    """Ruido que se repite: espectro aleatorio filtrado y FFT inversa."""
+def _noise(rng, size, falloff=2.0, lo=1, hi=None, stretch=1.0):
+    """Ruido que se repite: espectro aleatorio filtrado y FFT inversa. stretch > 1 alarga las manchas a lo
+    largo de X (fibras de la madera)."""
     fx = np.fft.fftfreq(size) * size
     kx, ky = np.meshgrid(fx, fx)
-    k = np.sqrt(kx ** 2 + ky ** 2)
+    k = np.sqrt((kx * stretch) ** 2 + ky ** 2)
     k[0, 0] = 1
     amp = 1.0 / (k ** falloff)
     if lo:
@@ -58,13 +59,18 @@ def height(kind, size=SIZE, seed=1):
     u = np.linspace(0, 1, size, endpoint=False)
     x, y = np.meshgrid(u, u)
     if kind == "wood":
-        warp = _noise(rng, size, 2.2, 1, 40) * 6.0
-        rings = np.sin((y * 9 + warp * 0.5 + _noise(rng, size, 1.6, 2, 120) * 0.6) * 2 * np.pi)
-        fine = _noise(rng, size, 0.8, 30, None)
-        h = 0.55 + 0.3 * rings * 0.5 + 0.25 * (fine - 0.5)
-        # vetas finas a lo largo de X
-        streak = _noise(np.random.default_rng(seed + 7), size, 1.0, 4, None)
-        h += 0.06 * np.sin(y * 2 * np.pi * 90 + streak * 8)
+        # madera de tabla real: anillos casi rectos a lo largo de X con algún "arco de catedral",
+        # líneas de madera tardía más oscuras, fibras alargadas y poros
+        warp = (_noise(rng, size, 2.4, 1, 12) - 0.5) * 0.35
+        arch = 0.22 * np.cos(2 * np.pi * x) + 0.08 * np.cos(4 * np.pi * x + 1.3)
+        phase = y * 7 + arch + warp + (_noise(rng, size, 1.8, 2, 40) - 0.5) * 0.12
+        f = phase % 1.0
+        late = np.exp(-((f - 0.75) / 0.07) ** 2)           # banda oscura de madera tardía
+        early = np.clip((f - 0.1) / 0.6, 0, 1) * 0.25        # degradado dentro de cada anillo
+        fibers = _noise(rng, size, 1.0, 20, None, stretch=12.0)
+        pores = (_noise(np.random.default_rng(seed + 3), size, 0.5, 120, None, stretch=6.0) > 0.78) * 1.0
+        broad = _noise(rng, size, 2.0, 1, 6)
+        h = 0.62 + early - 0.32 * late + 0.16 * (fibers - 0.5) - 0.12 * pores + 0.1 * (broad - 0.5)
     elif kind == "fabric":
         warp = np.sin(x * 2 * np.pi * 32) * 0.5 + 0.5
         weft = np.sin(y * 2 * np.pi * 32) * 0.5 + 0.5
@@ -85,9 +91,12 @@ def height(kind, size=SIZE, seed=1):
         r = np.sqrt(sx ** 2 + sy ** 2)
         ang = np.arctan2(sy, sx)
         star = np.clip(1 - r / (0.12 + 0.05 * np.cos(5 * ang)), 0, 1)
-        h = 0.5 + 0.4 * np.clip(star * 3, 0, 1) + 0.2 * _noise(rng, size, 1.2, 4, None)
+        fib = _noise(rng, size, 0.8, 60, None)
+        stain = _noise(rng, size, 2.2, 1, 8)
+        h = 0.55 + 0.22 * np.clip(star * 3, 0, 1) + 0.12 * (fib - 0.5) + 0.18 * (stain - 0.5)
     elif kind == "plaster":
-        h = 0.7 * _noise(rng, size, 1.8, 2, None) + 0.3 * _noise(rng, size, 0.9, 40, None)
+        h = 0.55 * _noise(rng, size, 1.8, 2, None) + 0.3 * _noise(rng, size, 0.9, 40, None) \
+            + 0.15 * _noise(rng, size, 1.2, 8, 60, stretch=3.0)
     elif kind == "metal":
         streak = _noise(rng, size, 1.0, 2, None)
         h = 0.5 + 0.5 * (np.repeat(streak[:1, :], size, axis=0) * 0.6 + streak * 0.4) - 0.25
@@ -131,6 +140,16 @@ def _save(name, rgb, path, non_color):
 _CACHE = {}
 
 
+def macro(out_dir, size=512):
+    """T_Macro_H: manchas grandes y suaves (polvo, sol, desgaste) que el material maestro aplica en
+    coordenadas de mundo para que ninguna superficie se vea de un color plano."""
+    rng = np.random.default_rng(77)
+    h = 0.6 * _noise(rng, size, 2.2, 1, 10) + 0.3 * _noise(rng, size, 1.6, 6, 40) + 0.1 * _noise(rng, size, 1.0, 40, None)
+    h = _norm(h)
+    os.makedirs(out_dir, exist_ok=True)
+    return _save("T_Macro_H", np.repeat(h[..., None], 3, axis=-1), os.path.join(out_dir, "T_Macro_H.png"), True)
+
+
 def get(kind, out_dir):
     """Devuelve (imagen de detalle, imagen de normales) para un tipo, creándolas si hace falta."""
     if kind in _CACHE:
@@ -139,6 +158,6 @@ def get(kind, out_dir):
     h = height(kind, seed=sum(ord(c) for c in kind))
     tag = kind.capitalize()
     himg = _save("T_%s_H" % tag, np.repeat(h[..., None], 3, axis=-1), os.path.join(out_dir, "T_%s_H.png" % tag), True)
-    nimg = _save("T_%s_N" % tag, normal_from_height(h, KINDS[kind][2] * 6), os.path.join(out_dir, "T_%s_N.png" % tag), True)
+    nimg = _save("T_%s_N" % tag, normal_from_height(h, KINDS[kind][2] * 6 * SIZE / 512), os.path.join(out_dir, "T_%s_N.png" % tag), True)
     _CACHE[kind] = (himg, nimg)
     return _CACHE[kind]

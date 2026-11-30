@@ -30,7 +30,7 @@ def floor_tile(collection=None, with_hole=False, seed=3):
     A = Asset(name, collection)
     cols = _floor_mats()
     gap = M("M_Floor_Gap", "floor_gap", roughness=1.0)
-    nail = M("M_Floor_Nail", "#8a84b0", roughness=0.4, metallic=0.6)
+    nail = M("M_Floor_Nail", "#55524e", roughness=0.4, metallic=0.6)
     r = K.rng(seed)
     w = 0.2
     A.box(gap, (4.0, 4.0, 0.04), (0, 0, -0.07), smooth=None, outline=False) if not with_hole else None
@@ -149,12 +149,9 @@ def ceiling_tile(collection=None, wood=False):
         for i in range(4):
             A.box(beam, (0.16, 4.0, 0.18), (-1.5 + i * 1.0, 0, -0.09), bevel=0.01, smooth=None, outline=False)
     else:
-        plaster = M("M_Ceiling_Plaster", "#cdc4ea", roughness=0.9)
-        trim = M("M_Wall_Trim", "trim", roughness=0.7)
+        # yeso liso de color hueso (la cuadrícula de molduras parecía el techo de una oficina)
+        plaster = M("M_Ceiling_Plaster", "#ddd5c8", roughness=0.92)
         A.box(plaster, (4.0, 4.0, 0.05), (0, 0, 0.025), smooth=None, outline=False)
-        for c in (-1.0, 1.0):
-            A.box(trim, (4.0, 0.06, 0.03), (0, c, -0.015), smooth=None, outline=False)
-            A.box(trim, (0.06, 4.0, 0.03), (c, 0, -0.015), smooth=None, outline=False)
     return A.build()
 
 
@@ -174,7 +171,7 @@ def round_window(collection=None):
     """Ventana redonda del desván con cruceta y cristal que deja pasar la luz de la luna.
     Pivote en el centro; el cristal mira a -Y."""
     A = Asset("SM_Attic_Window_Round", collection)
-    frame = M("M_Window_Frame", "#e8e4f4", roughness=0.5)
+    frame = M("M_Window_Frame", "#e4ddd0", roughness=0.5)
     glass = M("M_Window_MoonGlass", "#8fa0ff", emission=1.5, roughness=0.1)
     A.torus(frame, 0.6, 0.07, 40, 8, rot=(90, 0, 0), outline=True)
     A.cyl(glass, 0.6, depth=0.02, segs=40, rot=(90, 0, 0), loc=(0, 0.01, 0), outline=False)
@@ -188,10 +185,10 @@ def window_curtains(collection=None):
     """Ventana de la habitación (1,6 x 1,3 m) con cuatro cristales, alféizar y cortinas lilas.
     Encaja en el hueco de SM_Wall_4m_Window. Pivote abajo en el centro del hueco."""
     A = Asset("SM_Window_Curtains", collection)
-    frame = M("M_Window_Frame", "#e8e4f4", roughness=0.5)
+    frame = M("M_Window_Frame", "#e4ddd0", roughness=0.5)
     glass = M("M_Window_NightGlass", "#3a3f9a", emission=1.0, roughness=0.1)
-    curtain = M("M_Curtain", "#9a86d6", roughness=0.95)
-    curtain_d = M("M_CurtainShade", "#7a66b6", roughness=0.95)
+    curtain = M("M_Curtain", "#7f7aa6", roughness=0.95)
+    curtain_d = M("M_CurtainShade", "#646089", roughness=0.95)
     rod = M("M_CurtainRod", "brass", roughness=0.3, metallic=0.8)
     W, H = 1.6, 1.3
     A.box(glass, (W, 0.02, H), (0, 0.1, H / 2), smooth=None, outline=False)
@@ -215,8 +212,8 @@ def door(collection=None):
     """Puerta de la habitación (sale al pasillo): blanca con cuarterones, pomo dorado y un cartel
     de "KROKER". Encaja en el hueco de SM_Wall_4m_Door. Pivote abajo en la bisagra (X = -0,55)."""
     A = Asset("SM_Door", collection)
-    wood = M("M_Door", "#dcd6ee", roughness=0.6)
-    wood_d = M("M_DoorPanel", "#bfb6dc", roughness=0.6)
+    wood = M("M_Door", "#e6e0d4", roughness=0.55)
+    wood_d = M("M_DoorPanel", "#d6cebf", roughness=0.55)
     brass = M("M_Door_Knob", "brass", roughness=0.3, metallic=0.85)
     sign = M("M_Door_Sign", "#f2c94c", roughness=0.7)
     ink = M("M_Door_SignInk", "#2b3d8f")
@@ -284,14 +281,14 @@ def ladder(collection=None, height=4.9, half_width=0.28, step=0.35):
     return A.build()
 
 
-def attic_trapdoor(collection=None, size_x=3.0, size_y=6.0, frame=0.14):
-    """Marco de la trampilla del desván y su tapa abierta, apoyada en la pared del fondo.
-    Pivote en el centro del hueco a ras de suelo; el hueco mide 3 m (X) x 6 m (Y) y la tapa
+def attic_trapdoor(collection=None, size_x=2.0, size_y=1.2, frame=0.1):
+    """Marco de la trampilla del desván y su tapa abierta, levantada a un lado.
+    Pivote en el centro del hueco a ras de suelo; el hueco mide 2 m (X) x 1,2 m (Y) y la tapa
     está en el lado +X, levantada en vertical."""
     A = Asset("SM_Attic_Trapdoor", collection)
     wood = M("M_Stairs_Wood", "wood", roughness=0.6)
     wood_d = M("M_Stairs_WoodDark", "wood_dark", roughness=0.6)
-    metal = M("M_Trapdoor_Iron", "#3a3550", roughness=0.4, metallic=0.8)
+    metal = M("M_Trapdoor_Iron", "#3b3936", roughness=0.4, metallic=0.8)
     hx, hy = size_x / 2, size_y / 2
     # marco: cuatro listones algo levantados sobre el suelo
     for sx in (1, -1):
@@ -306,7 +303,7 @@ def attic_trapdoor(collection=None, size_x=3.0, size_y=6.0, frame=0.14):
     # tapa levantada: tablas en vertical con dos travesaños, bisagras y argolla
     t = 0.08
     lx = hx + frame + t / 2
-    n = 12
+    n = 6
     w = size_y / n
     for i in range(n):
         y = -hy + w * (i + 0.5)
@@ -614,8 +611,8 @@ def picture_frame(collection=None, seed=1):
 def sheet_furniture(collection=None):
     """Mueble viejo tapado con una sábana (como un fantasma del desván). 1,3 x 0,7 x 1,15 m, pivote en el suelo."""
     A = Asset("SM_SheetFurniture", collection)
-    sheet = M("M_Sheet_Cover", "#e8e2f2", roughness=0.95)
-    shade = M("M_Sheet_CoverShade", "#c9c0de", roughness=0.95)
+    sheet = M("M_Sheet_Cover", "#e6e1d6", roughness=0.95)
+    shade = M("M_Sheet_CoverShade", "#c8c0b2", roughness=0.95)
     leg = M("M_Shelf_Dark", "wood_dark", roughness=0.7)
     A.box(sheet, (1.3, 0.7, 0.9), (0, 0, 0.62), bevel=0.12, segments=4)
     A.sphere(sheet, 0.34, (-0.3, 0, 1.08), scale=(1.2, 1.0, 0.45), segs=16, rings=8)
@@ -637,7 +634,7 @@ def toy_chest(collection=None):
     A = Asset("SM_ToyChest", collection)
     wood = M("M_ToyChest", "#d98a6a", roughness=0.6)
     trim = M("M_ToyChest_Trim", "#f2d27a", roughness=0.5)
-    inside = M("M_BoxInside", "#2a1f3d")
+    inside = M("M_BoxInside", "#2e2016")
     bear = M("M_Teddy", "#b98a5e", roughness=0.9)
     bear_d = M("M_Teddy_Dark", "#7a5536", roughness=0.9)
     eye = M("M_Horse_Eye", "eye")
@@ -689,9 +686,9 @@ def hall_console(collection=None):
 def bookshelf(collection=None):
     """Estantería de la habitación con tres baldas de cuentos de colores (1,2 x 1,8 m)."""
     A = Asset("SM_Bookshelf", collection)
-    W1, W2, W3 = "#3a2f7a", "#5446a4", "#7564c8"
+    W1, W2, W3 = "#4a3424", "#6b4c35", "#86634a"  # madera natural
     w1, w2, w3 = M("M_Shelf_Dark", W1), M("M_Shelf", W2), M("M_Shelf_Light", W3)
-    inside = M("M_Shelf_Inside", "#16123a")
+    inside = M("M_Shelf_Inside", "#22180f")
     books = [M("M_ShelfBook_%d" % i, c, roughness=0.7) for i, c in
              enumerate(("#e3a6c4", "#f6d993", "#8fb3e8", "#b6e0d6", "#c9b6f0", "#f2a07a"))]
     band = M("M_ShelfBookBand", "#fbfaff")
@@ -722,8 +719,8 @@ def bookshelf(collection=None):
 def desk(collection=None):
     """Escritorio lila con lámpara de luna, un cuaderno y lápices de colores, más su silla."""
     A = Asset("SM_Desk", collection)
-    top = M("M_Desk", "#7c6bb8", roughness=0.6)
-    leg = M("M_DeskLegs", "#4a3c88", roughness=0.6)
+    top = M("M_Desk", "#8a6a4c", roughness=0.6)
+    leg = M("M_DeskLegs", "#5a4230", roughness=0.6)
     lamp = M("M_DeskLamp", "#e8e4f4", roughness=0.4)
     glow = M("M_DeskLamp_Glow", "moon", emission=6.0)
     paper = M("M_Paper", "paper", roughness=0.9)
@@ -752,8 +749,8 @@ def desk(collection=None):
 def nightstand(collection=None):
     """Mesilla con un cajón y un despertador redondo."""
     A = Asset("SM_Nightstand", collection)
-    w = M("M_Nightstand", "#7c6bb8", roughness=0.6)
-    wd = M("M_NightstandDark", "#5a4a98", roughness=0.6)
+    w = M("M_Nightstand", "#8a6a4c", roughness=0.6)
+    wd = M("M_NightstandDark", "#5e4533", roughness=0.6)
     knob = M("M_Bed_Knob", "#e8ecff", roughness=0.3)
     clock = M("M_Clock", "#e2737e", roughness=0.4)
     face = M("M_ClockFace", "#fbfaff", emission=0.5)
@@ -798,8 +795,8 @@ def bedroom_door(collection=None, width=4.0, height=3.9, frame=0.14, thick=0.12)
     de golpe). Pivote abajo en el centro, de grosor centrado; mira a -Y (+Y en Unreal). Marco, dos hojas
     con cuarterones, pomos dorados y el cartel de KROKER en la hoja derecha."""
     A = Asset("SM_Door_Bedroom", collection)
-    wood = M("M_Door", "#dcd6ee", roughness=0.6)
-    wood_d = M("M_DoorPanel", "#bfb6dc", roughness=0.6)
+    wood = M("M_Door", "#e6e0d4", roughness=0.55)
+    wood_d = M("M_DoorPanel", "#d6cebf", roughness=0.55)
     trim = M("M_Wall_Trim", "trim", roughness=0.7)
     brass = M("M_Door_Knob", "brass", roughness=0.3, metallic=0.85)
     sign = M("M_Door_Sign", "#f2c94c", roughness=0.7)

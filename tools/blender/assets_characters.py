@@ -292,15 +292,15 @@ def maton(collection=None):
 # --------------------------------------------------------------------------------------------
 
 def foox(collection=None):
-    """Foox: zorro fantasma que flota, con orejas de punta, hocico largo, pechera de pelo y la parte de
-    abajo deshilachada en jirones de niebla y cuatro patitas de humo que apoyan en el suelo (Z = 0),
+    """Foox: zorro fantasma con orejas de punta, hocico largo, pechera de pelo y
+    cuatro patitas de humo que apoyan en el suelo (Z = 0),
     con su hueso cada una para andar sin flotar. Cola de humo en tres trozos."""
-    G3, G2, G1, G0 = "#f6f7ff", "#d9ddf6", "#aeb5e4", "#858dcc"
+    G3, G2, G1, G0 = "#cfd3ea", "#aab1d6", "#868fbf", "#666fa4"  # más oscuro: en Unreal se quemaba a blanco
     A = Asset("SK_Foox", collection)
-    g3 = M("M_Foox_Light", G3, emission=0.08)
-    g2 = M("M_Foox_Body", G2, emission=0.08)
-    g1 = M("M_Foox_Shade", G1, emission=0.06)
-    g0 = M("M_Foox_Deep", G0, emission=0.05)
+    g3 = M("M_Foox_Light", G3, emission=0.02)
+    g2 = M("M_Foox_Body", G2, emission=0.02)
+    g1 = M("M_Foox_Shade", G1, emission=0.015)
+    g0 = M("M_Foox_Deep", G0, emission=0.01)
     ear = M("M_Foox_Ear", "#c9a8ec", emission=0.2)
     nose = M("M_Foox_Nose", "#3d3f7a")
     eye = M("M_Foox_Eye", "#9ff3ff", emission=8.0)
@@ -309,10 +309,6 @@ def foox(collection=None):
     A.sphere(g2, 0.25, (0, 0.02, z), scale=(0.85, 1.45, 0.85), segs=18, rings=10, bone="body")
     A.sphere(g3, 0.17, (0, -0.02, z + 0.12), scale=(0.8, 1.6, 0.5), segs=14, rings=8, bone="body", outline=False)
     A.sphere(g3, 0.16, (0, -0.25, z - 0.03), scale=(0.95, 0.8, 1.05), segs=14, rings=8, bone="body")
-    # jirones de niebla cortos bajo la panza (ya no llegan al suelo: apoyan las patas)
-    for i, (x, y, l) in enumerate(((0.0, 0.0, 0.2), (0.0, 0.26, 0.16), (-0.06, -0.08, 0.14), (0.06, 0.1, 0.15))):
-        A.cyl(g1 if i % 2 else g0, 0.08, 0.006, l, 10, loc=(x, y, z - 0.1), rot=(180 + (8 if x > 0 else -8), 0, 0),
-              bone="body")
     # cuatro patitas: muslo de humo que sale del cuerpo y pata redondeada apoyada en Z = 0
     legs = {}
     for name, sx, y in (("leg_fl", 1, -0.17), ("leg_fr", -1, -0.17), ("leg_bl", 1, 0.2), ("leg_br", -1, 0.2)):

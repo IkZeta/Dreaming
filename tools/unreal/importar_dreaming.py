@@ -118,10 +118,12 @@ def make_placeholder_color():
 
 def make_master():
     """Color plano (como en Dreamed) multiplicado por la textura de detalle, con su relieve y brillo opcional."""
-    # v2: la textura de detalle también varía la rugosidad (acabado más real). Nombre nuevo para no reutilizar el viejo.
-    mat = _new_material(MAT_DIR + "/M_DreamMaster_v2")
+    # v2: la textura de detalle también varía la rugosidad (acabado más real).
+    # v3: variación grande en coordenadas de mundo (T_Macro_H, parámetro Macro) para que suelos, paredes y
+    #     muebles no se vean de un color plano. Nombre nuevo para no reutilizar el viejo.
+    mat = _new_material(MAT_DIR + "/M_DreamMaster_v3")
     if mat is None:
-        return EAL.load_asset(MAT_DIR + "/M_DreamMaster_v2")
+        return EAL.load_asset(MAT_DIR + "/M_DreamMaster_v3")
     link = MEL.connect_material_expressions
 
     color = _node(mat, unreal.MaterialExpressionVectorParameter, -1400, -200)
@@ -159,9 +161,51 @@ def make_master():
     add = _node(mat, unreal.MaterialExpressionAdd, -350, 60)
     add.set_editor_property("const_b", 1.0)
     link(m2, "", add, "A")
-    base = _node(mat, unreal.MaterialExpressionMultiply, -200, -150)
-    link(rgb, "", base, "A")
-    link(add, "", base, "B")
+    base0 = _node(mat, unreal.MaterialExpressionMultiply, -200, -150)
+    link(rgb, "", base0, "A")
+    link(add, "", base0, "B")
+
+    # macro = T_Macro_H en (X + 0,7 Z, Y + 0,7 Z) / 14 m: vale para suelos y paredes en cualquier dirección
+    wp = _node(mat, unreal.MaterialExpressionWorldPosition, -1600, -600)
+    wxy = _node(mat, unreal.MaterialExpressionComponentMask, -1400, -650)
+    wxy.set_editor_property("r", True)
+    wxy.set_editor_property("g", True)
+    link(wp, "", wxy, "")
+    wz = _node(mat, unreal.MaterialExpressionComponentMask, -1400, -550)
+    wz.set_editor_property("b", True)
+    link(wp, "", wz, "")
+    wz7 = _node(mat, unreal.MaterialExpressionMultiply, -1250, -550)
+    wz7.set_editor_property("const_b", 0.7)
+    link(wz, "", wz7, "A")
+    wuv = _node(mat, unreal.MaterialExpressionAdd, -1100, -600)
+    link(wxy, "", wuv, "A")
+    link(wz7, "", wuv, "B")
+    wsc = _node(mat, unreal.MaterialExpressionMultiply, -950, -600)
+    wsc.set_editor_property("const_b", 1.0 / 1400.0)
+    link(wuv, "", wsc, "A")
+    mt = _node(mat, unreal.MaterialExpressionTextureSampleParameter2D, -800, -600)
+    mt.set_editor_property("parameter_name", "MacroTex")
+    mt.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    if texture("T_Macro_H"):
+        mt.set_editor_property("texture", texture("T_Macro_H"))
+    link(wsc, "", mt, "UVs")
+    # factor = 1 + (m - 0.5) * 1.2 * Macro  (Macro 0,35 -> de 0,79 a 1,21)
+    msub = _node(mat, unreal.MaterialExpressionSubtract, -600, -600)
+    msub.set_editor_property("const_b", 0.5)
+    link(mt, "R", msub, "A")
+    macro = _scalar(mat, "Macro", 0.0, -600, -480)
+    mm = _node(mat, unreal.MaterialExpressionMultiply, -450, -560)
+    link(msub, "", mm, "A")
+    link(macro, "", mm, "B")
+    mm2 = _node(mat, unreal.MaterialExpressionMultiply, -350, -560)
+    mm2.set_editor_property("const_b", 1.2)
+    link(mm, "", mm2, "A")
+    mfac = _node(mat, unreal.MaterialExpressionAdd, -250, -560)
+    mfac.set_editor_property("const_b", 1.0)
+    link(mm2, "", mfac, "A")
+    base = _node(mat, unreal.MaterialExpressionMultiply, -100, -250)
+    link(base0, "", base, "A")
+    link(mfac, "", base, "B")
     MEL.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
     n = _node(mat, unreal.MaterialExpressionTextureSampleParameter2D, -1150, 400)
@@ -193,7 +237,13 @@ def make_master():
     rmul = _node(mat, unreal.MaterialExpressionMultiply, -250, 250)
     link(rough, "", rmul, "A")
     link(rv3, "", rmul, "B")
-    MEL.connect_material_property(rmul, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    rinv = _node(mat, unreal.MaterialExpressionOneMinus, -250, 350)
+    link(mm2, "", rinv, "")
+    rmac = _node(mat, unreal.MaterialExpressionMultiply, -100, 300)
+    link(rmul, "", rmac, "A")
+    link(rinv, "", rmac, "B")  # donde la mancha aclara el color, la superficie está más gastada y brilla un poco más
+    MEL.connect_material_property(rmac, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(_scalar(mat, "Specular", 0.45, -100, 420), "", unreal.MaterialProperty.MP_SPECULAR)
     MEL.connect_material_property(_scalar(mat, "Metallic", 0.0, -300, 330), "", unreal.MaterialProperty.MP_METALLIC)
 
     glow = _scalar(mat, "Glow", 0.0, -500, -350)
@@ -245,6 +295,7 @@ def make_instances(table, master, outline):
             MEL.set_material_instance_scalar_parameter_value(mi, "Roughness", e["roughness"])
             MEL.set_material_instance_scalar_parameter_value(mi, "Metallic", e["metallic"])
             MEL.set_material_instance_scalar_parameter_value(mi, "Glow", e["glow"])
+            MEL.set_material_instance_scalar_parameter_value(mi, "Macro", e.get("macro", 0.0))
             kind = e.get("detail")
             th, tn = (texture("T_%s_H" % kind.capitalize()), texture("T_%s_N" % kind.capitalize())) if kind else (None, None)
             if th and tn:
@@ -454,7 +505,7 @@ def import_fbx(made):
 #   Pasillo de la casa   X 9350..13450,  Y 1300..2100,  suelo a Z -400 (allí está la primera lucecita)
 SECTIONS = {
     "spawn": (200, 0, 0), "bat": (900, 150, 0), "pajama": (1650, -150, 0), "foox": (2700, 5400),
-    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "landing": (9200, 9550), "trapdoor": (9550, 9850), "ladder_foot": (9570, 0, -400),
+    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "landing": (9200, 9550), "trapdoor": (9550, 9750), "ladder_foot": (9570, 0, -400),
     "attic_end_wall": 9875, "lower_floor": (9200, 10200, -350, 350, -400),
     "bedroom": (10200, 12400, -1200, 1200, -400), "bedroom_door": (10600, 11000), "hallway": (9350, 13450, 1300, 2100),
     "first_nightlight": (10800, 2050, -400),
@@ -587,11 +638,12 @@ def attic_layout():
 
     # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
     # (la escalera la pone el código, ADreamLadder con SM_Ladder, pie en X 9570 a Z -400)
-    _floor(L, 9200, 9550, -300, 300, 0)
+    # suelo del rellano con un hueco pequeño para la escalera (X 9550..9750, Y -60..60, con marco de madera)
+    _floor_around(L, 9200, 9850, -300, 300, 0, 9550, 9750, -60, 60)
     _floor(L, 9850, 10200, -350, 350, 0)          # suelo detrás de la pared del fondo: techo de la planta de abajo
     for y0, y1 in ((-350, -300), (300, 350)):
         _floor(L, 9200, 9850, y0, y1, 0)          # tiras de techo bajo las paredes del rellano
-    L.append(("House/SM_Attic_Trapdoor", 9700, 0, 0, 0, 1))
+    L.append(("House/SM_Attic_Trapdoor", 9650, 0, 0, 0, 1))  # hueco de 2 x 1,2 m, centrado
     for cx in (9368.75, 9706.25):
         sx = 337.5 / 400
         L.append(("House/SM_Attic_Wall_4m", cx, -300, 0, 0, (sx, 1, 1)))
@@ -610,7 +662,11 @@ def attic_layout():
     _wall(L, "x", 350, 9200, 10200, z, -1, zscale=390 / 300)
     _wall(L, "y", 9225, -350, 350, z, 1, zscale=350 / 300)   # bajo el rellano, de Z -400 a -50
     L.append(("Props/SM_HangingBulb", 9900, 0, -10, 0, 1))
-    _ceiling(L, 9200, 10200, -350, 350, -10, wood=True)
+    # techo con el mismo hueco que el suelo del rellano (X 9550..9750, Y -60..60): la escalera pasa por él
+    _ceiling(L, 9200, 9550, -350, 350, -10, wood=True)
+    _ceiling(L, 9750, 10200, -350, 350, -10, wood=True)
+    for y0, y1 in ((-350, -60), (60, 350)):
+        _ceiling(L, 9550, 9750, y0, y1, -10, wood=True)
 
     # ---- Habitación del jefe (la Cama la pone el código) ----
     z = -400
@@ -628,7 +684,6 @@ def attic_layout():
     _wall(L, "y", 10600, 1200, 1300, z, 1, zscale=BEDROOM_H / 300)
     _wall(L, "y", 11000, 1200, 1300, z, -1, zscale=BEDROOM_H / 300)
     L += [
-        ("House/SM_Door", 10560, 1250, z, 120, 1.6),  # la puerta, arrancada y tirada junto al hueco
         ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
         ("Props/SM_Bookshelf", 12000, -1170, z, 0, 1),
         ("Props/SM_Nightstand", 10650, -1150, z, 0, 1),
@@ -668,7 +723,10 @@ def _light(actors, cls, comp_cls, loc, rot=None, **props):
     a = actors.spawn_actor_from_class(cls, loc, rot or unreal.Rotator(0, 0, 0))
     c = a.get_component_by_class(comp_cls)
     for k, v in props.items():
-        c.set_editor_property(k, v)
+        try:
+            c.set_editor_property(k, v)
+        except Exception as exc:  # una propiedad que no exista en esta versión no debe parar el montaje
+            unreal.log_warning("[Dreaming] Luz %s.%s: %s" % (cls.__name__, k, exc))
     return a
 
 
@@ -679,18 +737,30 @@ def _post_process(actors):
     a.set_editor_property("unbound", True)
     s = a.get_editor_property("settings")
     values = {
-        "auto_exposure_bias": 0.0,
+        # luz y reflejos con Lumen (rebote de luz real: las bombillas tiñen paredes y suelo)
+        "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.LUMEN,
+        "reflection_method": unreal.ReflectionMethod.LUMEN,
+        "lumen_scene_lighting_quality": 2.0,
+        "lumen_final_gather_quality": 2.0,
+        "lumen_reflection_quality": 2.0,
+        # exposición estable de interior de noche (sin que el pijama se queme junto a una bombilla)
+        "auto_exposure_bias": 0.3,
+        "auto_exposure_min_brightness": 0.4,
+        "auto_exposure_max_brightness": 2.0,
         "auto_exposure_speed_up": 2.0,
         "auto_exposure_speed_down": 1.5,
-        "bloom_intensity": 0.55,
-        "bloom_threshold": 1.2,
-        "vignette_intensity": 0.35,
-        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.9),
-        "color_gain": unreal.Vector4(1.04, 1.0, 0.95, 1.0),
-        "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.05),
-        "film_toe": 0.6,
-        "ambient_occlusion_intensity": 0.8,
-        "ambient_occlusion_radius": 120.0,
+        "bloom_intensity": 0.35,
+        "bloom_threshold": 1.5,
+        "vignette_intensity": 0.3,
+        # color neutro (antes todo salía rosado), algo de contraste y un grano muy suave de película
+        "white_temp": 6000.0,
+        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
+        "color_gain": unreal.Vector4(1.0, 1.0, 1.0, 1.0),
+        "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.08),
+        "film_toe": 0.55,
+        "film_grain_intensity": 0.06,
+        "ambient_occlusion_intensity": 0.6,
+        "ambient_occlusion_radius": 80.0,
     }
     for k, v in values.items():
         try:
@@ -712,7 +782,7 @@ def build_level():
         ours = [a for a in actors.get_all_level_actors() if TAG in [str(t) for t in a.get_editor_property("tags")]]
         if not ours:
             # niveles montados por la primera versión del script (sin etiqueta)
-            kinds = (unreal.StaticMeshActor, unreal.SkeletalMeshActor, unreal.PointLight, unreal.DirectionalLight,
+            kinds = (unreal.StaticMeshActor, unreal.SkeletalMeshActor, unreal.PointLight, unreal.DirectionalLight, unreal.RectLight,
                      unreal.SkyLight, unreal.ExponentialHeightFog, unreal.PlayerStart,
                      unreal.PostProcessVolume)
             ours = [a for a in actors.get_all_level_actors() if isinstance(a, kinds)]
@@ -749,32 +819,45 @@ def build_level():
     V = unreal.Vector
     spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, V(200, 0, 100), unreal.Rotator(0, 0, 0)))
     # ojo: unreal.Color se construye en orden B, G, R, A; con nombres no hay confusión
-    warm = unreal.Color(r=255, g=196, b=130, a=255)
-    purple = unreal.Color(r=130, g=112, b=220, a=255)
-    # luna azulada que entra por la ventana redonda del principio (solo luz de relleno: el tejado ya no tiene huecos)
+    # bombilla incandescente (~2700 K) y luna fría: el contraste cálido/frío da el ambiente sin teñirlo todo
+    warm = unreal.Color(r=255, g=184, b=118, a=255)
+    cool = unreal.Color(r=150, g=168, b=210, a=255)
+    # luna azulada que entra por la ventana redonda del principio
     spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, V(-400, 0, 600),
-                          unreal.Rotator(0, -25, 0), intensity=1.2, light_color=unreal.Color(r=176, g=186, b=255, a=255)))
-    # una luz cálida dentro de cada bombilla colgada (el cristal queda 1,28 m por debajo del techo)
+                          unreal.Rotator(0, -25, 0), intensity=1.0, light_color=unreal.Color(r=170, g=190, b=255, a=255),
+                          source_angle=1.0, volumetric_scattering_intensity=2.0))
+    # una luz cálida dentro de cada bombilla colgada (el cristal queda 1,28 m por debajo del techo):
+    # fuente pequeña pero no puntual, para sombras con borde suave, y algo de dispersión en la niebla
     for name, x, y, z, yaw, scale in layout:
         if name.endswith("SM_HangingBulb"):
             spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(x, y, z - 128),
-                                  intensity=60.0, attenuation_radius=1500.0, source_radius=6.0,
-                                  light_color=warm))
-    # relleno morado suave a lo largo del recorrido (sin sombras)
+                                  intensity=55.0, attenuation_radius=1600.0, source_radius=4.0, soft_source_radius=12.0,
+                                  volumetric_scattering_intensity=0.6, light_color=warm))
+    # relleno frío muy suave a lo largo del recorrido (la noche que entra por las rendijas; sin sombras)
     for p in ((1800, 0, 320), (5400, 0, 320), (8200, 0, 400), (9700, 0, -150), (11300, 0, -150), (11400, 1700, -150)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=7.0, attenuation_radius=1800.0, cast_shadows=False, light_color=purple))
-    # la Cama: un brillo rosa en el centro de la habitación
+                              intensity=3.0, attenuation_radius=1800.0, cast_shadows=False, light_color=cool))
+    # la Cama: un brillo rosa muy tenue en el centro de la habitación
     spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
-                          intensity=8.0, attenuation_radius=900.0, light_color=unreal.Color(r=255, g=143, b=168, a=255)))
-    # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón
+                          intensity=3.0, attenuation_radius=700.0, cast_shadows=False,
+                          light_color=unreal.Color(r=255, g=150, b=170, a=255)))
+    # luz de luna que entra por la ventana de la habitación (rectangular, fría, con haz en la niebla)
+    spawned.append(_light(actors, unreal.RectLight, unreal.RectLightComponent, V(11300, -1150, -150),
+                          unreal.Rotator(0, -20, 90), intensity=12.0, attenuation_radius=1400.0, source_width=160.0,
+                          source_height=130.0, barn_door_angle=60.0, volumetric_scattering_intensity=3.0,
+                          light_color=unreal.Color(r=160, g=180, b=255, a=255)))
+    # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:
+    # con Lumen el rebote ya ilumina los rincones)
     for p in ((12000, -850, -180), (11800, 900, -180), (10450, 950, -180), (7700, 0, 240), (8700, 0, 240)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=16.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
-    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.6,
-                          lower_hemisphere_color=unreal.LinearColor(0.07, 0.05, 0.14, 1)))
+                              intensity=8.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
+    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.35,
+                          lower_hemisphere_color=unreal.LinearColor(0.03, 0.035, 0.05, 1)))
+    # niebla volumétrica muy ligera: los haces de las bombillas y de la luna se notan sin enturbiar
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
-                          fog_density=0.015, fog_inscattering_luminance=unreal.LinearColor(0.1, 0.08, 0.2, 1)))
+                          fog_density=0.008, fog_inscattering_luminance=unreal.LinearColor(0.035, 0.04, 0.055, 1),
+                          volumetric_fog=True, volumetric_fog_extinction_scale=0.4,
+                          volumetric_fog_albedo=unreal.Color(r=235, g=232, b=225, a=255)))
     spawned.append(_post_process(actors))
     for a in spawned:
         if a is not None:

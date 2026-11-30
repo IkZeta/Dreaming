@@ -58,17 +58,17 @@ PALETTE = {
     "shard_pink": "#e88aa8",
     "shard_green": "#8fd6a0",
     # Madera y desván
-    "floor_a": "#4b4378",
-    "floor_b": "#433b6c",
-    "floor_c": "#3c3462",
-    "floor_gap": "#231d3d",
-    "wall": "#2e4a63",
-    "wall_stripe": "#365671",
-    "trim": "#3a3158",
-    "roof_a": "#5a4a7e",
-    "roof_b": "#4f416f",
-    "beam": "#3b2f55",
-    "beam_light": "#4a3c68",
+    "floor_a": "#6e5039",
+    "floor_b": "#5f4431",
+    "floor_c": "#775a42",
+    "floor_gap": "#251a13",
+    "wall": "#4a5f5c",
+    "wall_stripe": "#536a66",
+    "trim": "#d6cfc0",
+    "roof_a": "#7d5d42",
+    "roof_b": "#6c4f38",
+    "beam": "#4f3826",
+    "beam_light": "#6a4c34",
     "wood": "#c99a68",
     "wood_dark": "#8a5d3c",
     "wood_light": "#f0cb9a",
@@ -77,14 +77,14 @@ PALETTE = {
     "tape": "#e8dcc0",
     "lilac": "#b89bd6",
     "lilac_light": "#d2bde8",
-    "metal": "#6e6a96",
+    "metal": "#76767e",
     "metal_light": "#c9cce0",
     "brass": "#c8a050",
     "brass_dark": "#8a6830",
     "paper": "#fbf3dc",
     "paper_shade": "#e6d8b4",
     "cream": "#f4efe6",
-    "rug": "#55498c",
+    "rug": "#5b507e",
     "rug_ring": "#7a6fae",
     "rug_star": "#c9b8f0",
     "outline": "#17142b",
@@ -205,7 +205,7 @@ def _add_detail(mat, kind, lin):
 
 # Multiplicador de resolución: todas las piezas curvas salen con QUALITY veces más segmentos.
 QUALITY = 2
-OUTLINE_SCALE = 0.65  # contornos más finos: estilo de cuento pero más creíble
+OUTLINE_SCALE = 0.45  # contorno muy fino y solo en personajes (SK_): el escenario va sin contorno, más realista
 
 
 def material(name, color, emission=0.0, roughness=0.75, metallic=0.0, alpha=1.0):
@@ -313,6 +313,7 @@ class Asset:
         self.materials = []
         self.bones = []
         self.outline_parts = []  # (primer vértice, último) de las piezas con contorno
+        self.uv_offset = []  # (primer vértice, último, (du, dv)): cada tabla con su propia veta
         self.collection = collection
 
     # -- utilidades internas --------------------------------------------------------------
@@ -375,6 +376,9 @@ class Asset:
                 self.bm.verts[i][self.deform][bi] = 1.0
         if outline:
             self.outline_parts.append((start, end))
+        if detail_kind(mat.name) == "wood":
+            h = (start * 2654435761 + len(self.name) * 97) % 1000003
+            self.uv_offset.append((start, end, ((h % 997) / 997 * 7.0, (h // 997 % 991) / 991 * 7.0)))
         return start, end
 
     # -- primitivas ---------------------------------------------------------------------
@@ -565,6 +569,8 @@ class Asset:
     def add_outline(self, color="outline", thickness=0.012):
         """Casco invertido: copia las piezas marcadas, las hincha y les da la vuelta. En Unreal se
         ve como un contorno oscuro con un material normal de una cara (como el contorno del pixel art)."""
+        if not self.name.startswith("SK_"):
+            return  # escenario y objetos sin contorno: con luz realista el trazo negro se ve a dibujo animado
         omat = outline_material("M_Outline_" + color.lstrip("#"), color)
         oi = self._mat_index(omat)
         bm = self.bm
@@ -601,6 +607,17 @@ class Asset:
             obj.vertex_groups.new(name=b)
         if uv:
             _box_uvs(me)
+            if self.uv_offset:
+                offs = {}
+                for a, b, d in self.uv_offset:
+                    for i in range(a, b):
+                        offs[i] = d
+                uvl = me.uv_layers["UVMap"]
+                for li, loop in enumerate(me.loops):
+                    d = offs.get(loop.vertex_index)
+                    if d:
+                        u, v = uvl.data[li].uv
+                        uvl.data[li].uv = (u + d[0], v + d[1])
         if color_layer:
             _vertex_colors(me)
         return obj

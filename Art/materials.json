@@ -9,6 +9,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.8,
   "outline": false,
   "relief": 0.25,
@@ -24,6 +25,7 @@
   ],
   "detail": null,
   "glow": 8.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -38,6 +40,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.3,
   "outline": false,
   "relief": 0.45,
@@ -53,6 +56,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 1.0
@@ -67,6 +71,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.7,
   "outline": false,
   "relief": 0.25,
@@ -83,6 +88,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.8,
   "outline": false,
   "relief": 0.25,
@@ -99,6 +105,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -115,6 +122,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -131,6 +139,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -147,6 +156,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -163,6 +173,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -178,6 +189,7 @@
   ],
   "detail": null,
   "glow": 0.4,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -192,6 +204,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -208,6 +221,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -217,13 +231,14 @@
  "M_Beam": {
   "coat": 0.0,
   "color": [
-   0.04374,
-   0.02843,
-   0.09084
+   0.07819,
+   0.03955,
+   0.01938
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -233,13 +248,14 @@
  "M_BeamLight": {
   "coat": 0.0,
   "color": [
-   0.06848,
-   0.04519,
-   0.13843
+   0.14413,
+   0.07227,
+   0.03434
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -255,6 +271,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -268,6 +285,7 @@
   ],
   "detail": null,
   "glow": 7.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -282,6 +300,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.25,
@@ -298,6 +317,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.85,
   "outline": false,
   "relief": 0.25,
@@ -314,6 +334,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.85,
   "outline": false,
   "relief": 0.25,
@@ -330,6 +351,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -346,6 +368,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -362,6 +385,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -378,6 +402,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -394,6 +419,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -409,6 +435,7 @@
   ],
   "detail": null,
   "glow": 0.6,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -423,6 +450,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -439,6 +467,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -455,6 +484,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -471,6 +501,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -486,6 +517,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -499,6 +531,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -512,6 +545,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -526,6 +560,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -542,6 +577,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -558,6 +594,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -574,6 +611,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -590,6 +628,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -606,6 +645,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -622,6 +662,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -638,6 +679,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -654,6 +696,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -670,6 +713,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -685,6 +729,7 @@
   ],
   "detail": null,
   "glow": 8.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -699,6 +744,7 @@
   "detail": "paper",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -715,6 +761,7 @@
   "detail": "paper",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -731,6 +778,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -746,6 +794,7 @@
   ],
   "detail": null,
   "glow": 4.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -753,12 +802,13 @@
  "M_BoxInside": {
   "coat": 0.0,
   "color": [
-   0.02315,
-   0.0137,
-   0.04667
+   0.02732,
+   0.01444,
+   0.00802
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -773,6 +823,7 @@
   "detail": "cardboard",
   "detail_strength": 0.26,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.55,
@@ -788,6 +839,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.8,
   "outline": false,
   "roughness": 0.4
@@ -801,6 +853,7 @@
   ],
   "detail": null,
   "glow": 12.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -815,6 +868,7 @@
   "detail": "cardboard",
   "detail_strength": 0.26,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.55,
@@ -831,6 +885,7 @@
   "detail": "cardboard",
   "detail_strength": 0.26,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.55,
@@ -847,6 +902,7 @@
   "detail": "fur",
   "detail_strength": 0.28,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.8,
@@ -862,6 +918,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -875,6 +932,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -888,6 +946,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -901,6 +960,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -914,6 +974,7 @@
   ],
   "detail": null,
   "glow": 1.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -927,6 +988,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -940,6 +1002,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -953,6 +1016,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -966,6 +1030,7 @@
   ],
   "detail": null,
   "glow": 1.5,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -973,15 +1038,16 @@
  "M_Ceiling_Plaster": {
   "coat": 0.0,
   "color": [
-   0.6105,
-   0.55201,
-   0.82279
+   0.72306,
+   0.66539,
+   0.57758
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
-  "roughness": 0.9
+  "roughness": 0.92
  },
  "M_Ceiling_WoodA": {
   "coat": 0.0,
@@ -993,6 +1059,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1009,6 +1076,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1024,6 +1092,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.4
@@ -1037,6 +1106,7 @@
   ],
   "detail": null,
   "glow": 0.5,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1050,6 +1120,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1063,6 +1134,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1076,6 +1148,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1089,6 +1162,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1102,6 +1176,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1109,13 +1184,14 @@
  "M_Curtain": {
   "coat": 0.0,
   "color": [
-   0.32314,
-   0.2384,
-   0.67244
+   0.21223,
+   0.19462,
+   0.38133
   ],
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -1132,6 +1208,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.8,
   "outline": false,
   "relief": 0.6,
@@ -1141,13 +1218,14 @@
  "M_CurtainShade": {
   "coat": 0.0,
   "color": [
-   0.19462,
-   0.13287,
-   0.46778
+   0.12744,
+   0.11697,
+   0.25016
   ],
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -1157,13 +1235,14 @@
  "M_Desk": {
   "coat": 0.35,
   "color": [
-   0.20156,
-   0.14703,
-   0.47932
+   0.25415,
+   0.14413,
+   0.07227
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1180,6 +1259,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1195,6 +1275,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1202,13 +1283,14 @@
  "M_DeskLegs": {
   "coat": 0.35,
   "color": [
-   0.06848,
-   0.04519,
-   0.2462
+   0.10224,
+   0.05448,
+   0.02956
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1218,33 +1300,35 @@
  "M_Door": {
   "coat": 0.35,
   "color": [
-   0.71569,
-   0.67244,
-   0.85499
+   0.7913,
+   0.7454,
+   0.65837
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
-  "roughness": 0.6,
+  "roughness": 0.55,
   "tiles": 1.0
  },
  "M_DoorPanel": {
   "coat": 0.35,
   "color": [
-   0.521,
-   0.46778,
-   0.71569
+   0.67244,
+   0.61721,
+   0.521
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
-  "roughness": 0.6,
+  "roughness": 0.55,
   "tiles": 1.0
  },
  "M_Door_Knob": {
@@ -1257,6 +1341,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.7,
   "outline": false,
   "relief": 0.25,
@@ -1273,6 +1358,7 @@
   "detail": "paper",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -1288,6 +1374,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1301,6 +1388,7 @@
   ],
   "detail": null,
   "glow": 0.25,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.95
@@ -1314,6 +1402,7 @@
   ],
   "detail": null,
   "glow": 0.08,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.95
@@ -1327,6 +1416,7 @@
   ],
   "detail": null,
   "glow": 0.15,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.95
@@ -1340,6 +1430,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1353,6 +1444,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -1366,6 +1458,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1373,13 +1466,14 @@
  "M_Floor_A": {
   "coat": 0.0,
   "color": [
-   0.07036,
-   0.05613,
-   0.18782
+   0.15593,
+   0.08022,
+   0.04092
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1389,13 +1483,14 @@
  "M_Floor_B": {
   "coat": 0.0,
   "color": [
-   0.05613,
-   0.04374,
-   0.14996
+   0.11444,
+   0.05781,
+   0.03071
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1405,13 +1500,14 @@
  "M_Floor_C": {
   "coat": 0.0,
   "color": [
-   0.04519,
-   0.03434,
-   0.12214
+   0.18447,
+   0.10224,
+   0.05448
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1421,13 +1517,14 @@
  "M_Floor_Gap": {
   "coat": 0.0,
   "color": [
-   0.01681,
-   0.01229,
-   0.04667
+   0.0185,
+   0.01033,
+   0.00651
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1437,13 +1534,14 @@
  "M_Floor_Nail": {
   "coat": 0.0,
   "color": [
-   0.25415,
-   0.23074,
-   0.43415
+   0.09084,
+   0.08438,
+   0.07619
   ],
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.6,
   "outline": false,
   "relief": 0.25,
@@ -1453,12 +1551,13 @@
  "M_Foox_Body": {
   "coat": 0.0,
   "color": [
-   0.69387,
-   0.72306,
-   0.92158
+   0.40198,
+   0.43966,
+   0.67244
   ],
   "detail": null,
-  "glow": 0.08,
+  "glow": 0.02,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1466,12 +1565,13 @@
  "M_Foox_Deep": {
   "coat": 0.0,
   "color": [
-   0.23455,
-   0.26636,
-   0.60383
+   0.13287,
+   0.15896,
+   0.37124
   ],
   "detail": null,
-  "glow": 0.05,
+  "glow": 0.01,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1485,6 +1585,7 @@
   ],
   "detail": null,
   "glow": 0.2,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1498,6 +1599,7 @@
   ],
   "detail": null,
   "glow": 8.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1505,12 +1607,13 @@
  "M_Foox_Light": {
   "coat": 0.0,
   "color": [
-   0.92158,
-   0.93011,
-   1.0
+   0.62396,
+   0.65141,
+   0.82279
   ],
   "detail": null,
-  "glow": 0.08,
+  "glow": 0.02,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1524,6 +1627,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1531,12 +1635,13 @@
  "M_Foox_Shade": {
   "coat": 0.0,
   "color": [
-   0.42327,
-   0.46208,
-   0.77582
+   0.2384,
+   0.27468,
+   0.521
   ],
   "detail": null,
-  "glow": 0.06,
+  "glow": 0.015,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1551,6 +1656,7 @@
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.7,
   "outline": false,
   "relief": 0.35,
@@ -1566,6 +1672,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1579,6 +1686,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1592,6 +1700,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1605,6 +1714,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1619,6 +1729,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1634,6 +1745,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 1.0
@@ -1647,6 +1759,7 @@
   ],
   "detail": null,
   "glow": 0.6,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1654,12 +1767,13 @@
  "M_Hole_Splinter": {
   "coat": 0.0,
   "color": [
-   0.05613,
-   0.04374,
-   0.14996
+   0.11444,
+   0.05781,
+   0.03071
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -1667,12 +1781,13 @@
  "M_Hole_SplinterDark": {
   "coat": 0.0,
   "color": [
-   0.01681,
-   0.01229,
-   0.04667
+   0.0185,
+   0.01033,
+   0.00651
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -1686,6 +1801,7 @@
   ],
   "detail": null,
   "glow": 10.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1699,6 +1815,7 @@
   ],
   "detail": null,
   "glow": 10.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1712,6 +1829,7 @@
   ],
   "detail": null,
   "glow": 10.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1725,6 +1843,7 @@
   ],
   "detail": null,
   "glow": 1.2,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1738,6 +1857,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 1.0
@@ -1752,6 +1872,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1767,6 +1888,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1781,6 +1903,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -1797,6 +1920,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -1813,6 +1937,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -1828,6 +1953,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.7
@@ -1841,6 +1967,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.2
@@ -1854,6 +1981,7 @@
   ],
   "detail": null,
   "glow": 0.5,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1867,6 +1995,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.2,
   "outline": false,
   "roughness": 0.35
@@ -1880,6 +2009,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.5
@@ -1893,6 +2023,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.4
@@ -1906,6 +2037,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1919,6 +2051,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -1932,6 +2065,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1945,6 +2079,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 1.0
@@ -1959,6 +2094,7 @@
   "detail": "knit",
   "detail_strength": 0.24,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.7,
@@ -1975,6 +2111,7 @@
   "detail": "knit",
   "detail_strength": 0.24,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.7,
@@ -1991,6 +2128,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2007,6 +2145,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2022,6 +2161,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -2035,6 +2175,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.7
@@ -2048,6 +2189,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -2061,6 +2203,7 @@
   ],
   "detail": null,
   "glow": 1.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2074,6 +2217,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.35
@@ -2087,6 +2231,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2100,6 +2245,7 @@
   ],
   "detail": null,
   "glow": 6.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.3
@@ -2114,6 +2260,7 @@
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.35,
@@ -2130,6 +2277,7 @@
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.35,
@@ -2145,6 +2293,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2158,6 +2307,7 @@
   ],
   "detail": null,
   "glow": 4.8,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2172,6 +2322,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2188,6 +2339,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2203,6 +2355,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": true,
   "roughness": 1.0
@@ -2216,32 +2369,7 @@
   ],
   "detail": null,
   "glow": 0.0,
-  "metallic": 0.0,
-  "outline": true,
-  "roughness": 1.0
- },
- "M_Outline_1b2a5a": {
-  "coat": 0.0,
-  "color": [
-   0.01096,
-   0.02315,
-   0.10224
-  ],
-  "detail": null,
-  "glow": 0.0,
-  "metallic": 0.0,
-  "outline": true,
-  "roughness": 1.0
- },
- "M_Outline_2a2058": {
-  "coat": 0.0,
-  "color": [
-   0.02315,
-   0.01444,
-   0.09759
-  ],
-  "detail": null,
-  "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": true,
   "roughness": 1.0
@@ -2255,6 +2383,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": true,
   "roughness": 1.0
@@ -2268,6 +2397,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": true,
   "roughness": 1.0
@@ -2282,6 +2412,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2298,6 +2429,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2314,6 +2446,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2330,6 +2463,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2346,6 +2480,7 @@
   "detail": "paper",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -2361,6 +2496,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.8
@@ -2375,6 +2511,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2391,6 +2528,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2407,6 +2545,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2423,6 +2562,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2438,6 +2578,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.9
@@ -2451,6 +2592,7 @@
   ],
   "detail": null,
   "glow": 0.4,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2464,6 +2606,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.9
@@ -2477,6 +2620,7 @@
   ],
   "detail": null,
   "glow": 0.3,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2491,6 +2635,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2507,6 +2652,7 @@
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2523,6 +2669,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.85,
   "outline": false,
   "relief": 0.25,
@@ -2539,6 +2686,7 @@
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.85,
   "outline": false,
   "relief": 0.25,
@@ -2554,6 +2702,7 @@
   ],
   "detail": null,
   "glow": 3.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.15
@@ -2567,6 +2716,7 @@
   ],
   "detail": null,
   "glow": 3.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.15
@@ -2580,6 +2730,7 @@
   ],
   "detail": null,
   "glow": 3.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.15
@@ -2593,6 +2744,7 @@
   ],
   "detail": null,
   "glow": 1.5,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.1
@@ -2600,13 +2752,14 @@
  "M_Roof_A": {
   "coat": 0.0,
   "color": [
-   0.10224,
-   0.06848,
-   0.20864
+   0.20508,
+   0.10946,
+   0.05448
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2616,13 +2769,14 @@
  "M_Roof_B": {
   "coat": 0.0,
   "color": [
+   0.14996,
    0.07819,
-   0.05286,
-   0.15896
+   0.03955
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2632,13 +2786,14 @@
  "M_Rug": {
   "coat": 0.0,
   "color": [
-   0.09084,
-   0.06663,
-   0.26225
+   0.10462,
+   0.08022,
+   0.20864
   ],
   "detail": "knit",
   "detail_strength": 0.24,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.7,
@@ -2655,6 +2810,7 @@
   "detail": "knit",
   "detail_strength": 0.24,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.7,
@@ -2671,6 +2827,7 @@
   "detail": "knit",
   "detail_strength": 0.24,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.7,
@@ -2686,6 +2843,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 1.0
@@ -2693,13 +2851,14 @@
  "M_Sheet_Cover": {
   "coat": 0.0,
   "color": [
-   0.80695,
-   0.76052,
-   0.88792
+   0.7913,
+   0.75294,
+   0.67244
   ],
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2709,13 +2868,14 @@
  "M_Sheet_CoverShade": {
   "coat": 0.0,
   "color": [
-   0.58408,
+   0.57758,
    0.52712,
-   0.73046
+   0.4452
   ],
   "detail": "fabric",
   "detail_strength": 0.22,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.6,
@@ -2725,13 +2885,14 @@
  "M_Shelf": {
   "coat": 0.35,
   "color": [
-   0.08866,
-   0.06125,
-   0.37124
+   0.14703,
+   0.07227,
+   0.0356
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2748,6 +2909,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2764,6 +2926,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2780,6 +2943,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2796,6 +2960,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2812,6 +2977,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2828,6 +2994,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2844,6 +3011,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2860,6 +3028,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2869,12 +3038,13 @@
  "M_Shelf_Inside": {
   "coat": 0.35,
   "color": [
-   0.00802,
-   0.00605,
-   0.04231
+   0.016,
+   0.00913,
+   0.00478
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2882,13 +3052,14 @@
  "M_Shelf_Light": {
   "coat": 0.35,
   "color": [
-   0.17789,
-   0.12744,
-   0.57758
+   0.2384,
+   0.12477,
+   0.06848
   ],
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2905,6 +3076,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2921,6 +3093,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2936,6 +3109,7 @@
   ],
   "detail": null,
   "glow": 0.8,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -2950,6 +3124,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2966,6 +3141,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2982,6 +3158,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -2998,6 +3175,7 @@
   "detail": "cardboard",
   "detail_strength": 0.26,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.55,
@@ -3013,6 +3191,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.9
@@ -3026,6 +3205,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.9
@@ -3039,6 +3219,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
@@ -3053,6 +3234,7 @@
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.35,
@@ -3062,13 +3244,14 @@
  "M_Trapdoor_Iron": {
   "coat": 0.0,
   "color": [
-   0.04231,
-   0.0356,
-   0.08022
+   0.04374,
+   0.04092,
+   0.03689
   ],
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.8,
   "outline": false,
   "relief": 0.25,
@@ -3085,6 +3268,7 @@
   "detail": "wood",
   "detail_strength": 0.2,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.45,
@@ -3094,13 +3278,14 @@
  "M_TrunkBands": {
   "coat": 0.35,
   "color": [
-   0.15593,
-   0.14413,
-   0.30499
+   0.18116,
+   0.18116,
+   0.20864
   ],
   "detail": "metal",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.7,
   "outline": false,
   "relief": 0.25,
@@ -3116,6 +3301,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.7
@@ -3129,6 +3315,7 @@
   ],
   "detail": null,
   "glow": 0.3,
+  "macro": 0.0,
   "metallic": 0.6,
   "outline": false,
   "roughness": 0.3
@@ -3142,6 +3329,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.3
@@ -3155,6 +3343,7 @@
   ],
   "detail": null,
   "glow": 0.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -3162,13 +3351,14 @@
  "M_Wall_Paper": {
   "coat": 0.0,
   "color": [
-   0.02732,
    0.06848,
-   0.12477
+   0.11444,
+   0.10702
   ],
   "detail": "wallpaper",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -3178,13 +3368,14 @@
  "M_Wall_Stripe": {
   "coat": 0.0,
   "color": [
-   0.03689,
-   0.09306,
-   0.16513
+   0.0865,
+   0.14413,
+   0.13287
   ],
   "detail": "wallpaper",
   "detail_strength": 0.18,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.3,
@@ -3194,13 +3385,14 @@
  "M_Wall_Trim": {
   "coat": 0.0,
   "color": [
-   0.04231,
-   0.03071,
-   0.09759
+   0.67244,
+   0.62396,
+   0.52712
   ],
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.35,
@@ -3210,13 +3402,14 @@
  "M_Window_Frame": {
   "coat": 0.0,
   "color": [
-   0.80695,
    0.77582,
-   0.90466
+   0.72306,
+   0.63076
   ],
   "detail": "plaster",
   "detail_strength": 0.14,
   "glow": 0.0,
+  "macro": 0.35,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.35,
@@ -3232,6 +3425,7 @@
   ],
   "detail": null,
   "glow": 1.5,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.1
@@ -3245,6 +3439,7 @@
   ],
   "detail": null,
   "glow": 1.0,
+  "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.1

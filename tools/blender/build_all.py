@@ -462,7 +462,10 @@ def export_material_table(path):
         if kind:
             tiles, cs, ns = T.KINDS[kind]
             e.update(tiles=tiles, detail_strength=cs, relief=ns)
+        # variación grande en coordenadas de mundo solo para lo que no se mueve (casa y muebles)
+        e["macro"] = 0.35 if kind in ("wood", "wallpaper", "plaster", "cardboard") and not m.name.startswith("M_Bat") else 0.0
         table[m.name] = e
+    T.macro(os.path.join(ROOT, "Art", "Textures"))
     with open(path, "w") as f:
         json.dump(table, f, indent=1, sort_keys=True)
     print("[Dreaming] tabla de materiales ->", os.path.relpath(path, ROOT), len(table))
