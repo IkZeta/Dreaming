@@ -13,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
 #include "UI/DreamHUD.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -57,8 +58,9 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 	GrabArmPivot->SetupAttachment(BedRoot);
 	// La habitación mide 3,9 m y el pasillo 3 m: el brazo es corto y en reposo se inclina hacia fuera,
 	// para que ni él ni Kroker atraviesen el techo.
-	GrabArmPivot->SetRelativeLocation(FVector(0.f, -150.f, 150.f));
-	GrabArmPivot->SetRelativeRotation(FRotationMatrix::MakeFromZ(FVector(0.f, -0.87f, 0.5f)).Rotator());
+	// Hombro del lado de la puerta (+Y): lanza a Kroker hacia el pasillo sin pasar por encima del somier.
+	GrabArmPivot->SetRelativeLocation(FVector(0.f, 150.f, 150.f));
+	GrabArmPivot->SetRelativeRotation(FRotationMatrix::MakeFromZ(FVector(0.f, 0.87f, 0.5f)).Rotator());
 
 	GrabArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GrabArm"));
 	GrabArm->SetupAttachment(GrabArmPivot);
@@ -73,16 +75,17 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 
 	OtherArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OtherArm"));
 	OtherArm->SetupAttachment(BedRoot);
-	OtherArm->SetRelativeLocation(FVector(0.f, 190.f, 240.f));
-	OtherArm->SetRelativeRotation(FRotator(0.f, 0.f, -30.f));
+	OtherArm->SetRelativeLocation(FVector(0.f, -190.f, 240.f));
+	OtherArm->SetRelativeRotation(FRotator(0.f, 0.f, 30.f));
 	OtherArm->SetRelativeScale3D(FVector(0.35f, 0.35f, 2.2f));
 	OtherArm->SetStaticMesh(CylinderMesh.Object);
 	OtherArm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	SceneCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SceneCamera"));
 	SceneCamera->SetupAttachment(TriggerArea);
-	SceneCamera->SetRelativeLocation(FVector(-150.f, -700.f, 250.f));
-	SceneCamera->SetRelativeRotation(FRotator(-12.f, 45.f, 0.f));
+	// Por debajo del techo de la habitación (Z -10 con el actor en Z -200).
+	SceneCamera->SetRelativeLocation(FVector(-150.f, -700.f, 110.f));
+	SceneCamera->SetRelativeRotation(FRotator(-6.f, 45.f, 0.f));
 	SceneCamera->SetAutoActivate(false);
 }
 
@@ -174,7 +177,17 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (Phase == EIntroPhase::Idle || Phase == EIntroPhase::Done)
+	if (Phase == EIntroPhase::Idle)
+	{
+		// Por si Kroker aparece ya dentro (teletransporte, reaparición): el solapamiento inicial no avisa.
+		ADreamPlayerCharacter* Inside = Cast<ADreamPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+		if (Inside && !Inside->IsDead() && TriggerArea->IsOverlappingActor(Inside))
+		{
+			StartIntro(Inside);
+		}
+		return;
+	}
+	if (Phase == EIntroPhase::Done)
 	{
 		return;
 	}
@@ -217,6 +230,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 
 			// ¡Lanzamiento contra la puerta!
 			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			Player->MoveIgnoreActorAdd(this); // que el somier no lo frene
 			Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 			const FVector Dir = (ThrowTarget - Player->GetActorLocation()).GetSafeNormal2D();
 			const float Dist = FVector::Dist2D(ThrowTarget, Player->GetActorLocation());
@@ -250,6 +264,10 @@ void ADreamBedBossIntro::FinishIntro()
 {
 	Phase = EIntroPhase::Done;
 	GrabArmPivot->SetRelativeRotation(ArmRestRotation);
+	if (ADreamPlayerCharacter* Thrown = Victim.Get())
+	{
+		Thrown->MoveIgnoreActorRemove(this);
+	}
 
 	// La puerta se cierra de golpe: ahora toca explorar la casa.
 	if (DoorBlocker)
