@@ -64,14 +64,8 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 	Cat->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	Cat->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
 	Cat->RegisterComponent();
-	// Flota respirando y moviendo la cola.
-	if (UAnimSequence* Idle = LoadAnim(TEXT("SinisterCat"), TEXT("Idle")))
-	{
-		if (Idle->GetSkeleton() == CatMesh->GetSkeleton())
-		{
-			Cat->PlayAnimation(Idle, true);
-		}
-	}
+	// Las animaciones (Idle, Talk, Appear, Vanish) las lleva UDreamAnimInstance; no usar PlayAnimation,
+	// que la sustituiría por un nodo simple y el gato no podría hablar ni salir de la nube.
 	return Cat;
 }
 

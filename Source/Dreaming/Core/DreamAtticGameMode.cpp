@@ -340,7 +340,8 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		const FTransform T(FVector(R + 3300.f, 0.f, Z + 200.f));
 		if (ADreamBedBossIntro* Intro = World->SpawnActorDeferred<ADreamBedBossIntro>(ADreamBedBossIntro::StaticClass(), T))
 		{
-			Intro->ThrowTarget = FVector(R + 3600.f, 1600.f, Z + 100.f);
+			Intro->ThrowTarget = FVector(R + 3600.f, 1650.f, Z + 100.f);
+			Intro->ThrowThrough = FVector(R + 3600.f, 1250.f, Z + 130.f); // centro del hueco de la puerta
 			Intro->LandingLookAt = FVector(R + 3600.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
 			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Sit by it with {Interact}: you can rest to recover, or call me to grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");

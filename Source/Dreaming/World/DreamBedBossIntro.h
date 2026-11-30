@@ -60,6 +60,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
 	FVector ThrowTarget = FVector::ZeroVector;
 
+	/** Punto por el que pasa Kroker volando (el centro del hueco de la puerta). Cero = a medio camino. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
+	FVector ThrowThrough = FVector::ZeroVector;
+
 	/** Al terminar, Kroker y la cámara quedan mirando a este punto (la primera lucecita). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss")
 	FVector LandingLookAt = FVector::ZeroVector;
@@ -94,6 +98,7 @@ private:
 
 	EIntroPhase Phase = EIntroPhase::Idle;
 	float PhaseTime = 0.f;
+	FVector ThrowStart = FVector::ZeroVector;
 	TWeakObjectPtr<ADreamPlayerCharacter> Victim;
 	FRotator ArmRestRotation = FRotator::ZeroRotator;
 	FRotator ArmReachRotation = FRotator::ZeroRotator;

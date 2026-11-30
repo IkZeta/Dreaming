@@ -32,7 +32,7 @@ ADreamTutorialDirector::ADreamTutorialDirector()
 	// El gato se sienta encima de la nube.
 	CatPivot = CreateDefaultSubobject<USceneComponent>(TEXT("CatPivot"));
 	CatPivot->SetupAttachment(CatSpot);
-	CatPivot->SetRelativeLocation(FVector(0.f, 0.f, 16.f)); // panza del gato sobre la parte de arriba de la nube (+20)
+	CatPivot->SetRelativeLocation(FVector(0.f, 0.f, 8.f)); // panza del gato sobre la parte de arriba de la nube (+20)
 
 	SceneCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SceneCamera"));
 	SceneCamera->SetupAttachment(CatSpot);

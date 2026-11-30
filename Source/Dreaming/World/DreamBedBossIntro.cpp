@@ -21,7 +21,7 @@ namespace BedIntro
 {
 	constexpr float ReachTime = 0.9f;
 	constexpr float LiftTime = 0.8f;
-	constexpr float ThrowTime = 0.35f;
+	constexpr float ThrowTime = 0.55f;
 	constexpr float LandingTime = 1.4f;
 }
 
@@ -228,22 +228,34 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 			Phase = EIntroPhase::Throw;
 			PhaseTime = 0.f;
 
-			// ¡Lanzamiento contra la puerta!
-			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-			Player->MoveIgnoreActorAdd(this); // que el somier no lo frene
-			Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-			const FVector Dir = (ThrowTarget - Player->GetActorLocation()).GetSafeNormal2D();
-			const float Dist = FVector::Dist2D(ThrowTarget, Player->GetActorLocation());
-			Player->LaunchCharacter(Dir * FMath::Clamp(Dist * 1.6f, 900.f, 2600.f) + FVector(0.f, 0.f, 200.f), true, true);
+			// ¡Lanzamiento! Vuelo guiado por el centro de la puerta (sin chocar con las jambas).
+			ThrowStart = Player->GetActorLocation();
 		}
 		break;
 	}
 	case EIntroPhase::Throw:
 	{
 		const float Alpha = FMath::Clamp(PhaseTime / BedIntro::ThrowTime, 0.f, 1.f);
-		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmRestRotation * 0.85f, ArmRestRotation, Alpha));
+		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmRestRotation * 0.85f, ArmRestRotation, FMath::Min(Alpha * 2.f, 1.f)));
+
+		const FVector Through = ThrowThrough.IsZero() ? (ThrowStart + ThrowTarget) * 0.5f : ThrowThrough;
+		// Bézier cuadrática que pasa por Through a mitad del vuelo.
+		const FVector Control = Through * 2.f - (ThrowStart + ThrowTarget) * 0.5f;
+		const float T = FMath::InterpEaseIn(0.f, 1.f, Alpha, 1.4f);
+		const FVector A = FMath::Lerp(ThrowStart, Control, T);
+		const FVector B = FMath::Lerp(Control, ThrowTarget, T);
+		const FVector Fly = FMath::Lerp(A, B, T);
+		const FVector Heading = (B - A).GetSafeNormal2D();
+		Player->SetActorLocation(Fly);
+		if (!Heading.IsNearlyZero())
+		{
+			Player->SetActorRotation(FRotator(0.f, Heading.Rotation().Yaw, 0.f));
+		}
 		if (Alpha >= 1.f)
 		{
+			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+			Player->GetCharacterMovement()->Velocity = Heading * 300.f;
 			Phase = EIntroPhase::Landing;
 			PhaseTime = 0.f;
 		}
