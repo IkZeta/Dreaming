@@ -32,7 +32,7 @@ PALETTE = {
     "skin": "#f1cfbb",
     "skin_shade": "#d8aaa6",
     "blush": "#f0a4ae",
-    "hair": "#16141f",
+    "hair": "#232542",
     "hair_dark": "#0c0b14",
     "hair_shine": "#3b4475",
     "frame": "#2b2945",
