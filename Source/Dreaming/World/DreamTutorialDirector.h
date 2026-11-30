@@ -168,6 +168,14 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CloudParts;
 
+	/** Recorrido de la cámara en curva (por un lado de Kroker, sin atravesarle la cabeza). */
+	void UpdateTravelCamera(float Alpha, bool bReturning);
+	FVector TravelFrom = FVector::ZeroVector;
+	FRotator TravelFromRot = FRotator::ZeroRotator;
+	FVector TravelControl = FVector::ZeroVector;
+	FVector SceneCamLoc = FVector::ZeroVector;
+	FRotator SceneCamRot = FRotator::ZeroRotator;
+
 	EDreamCatScene Scene = EDreamCatScene::None;
 	float SceneTime = 0.f;
 	bool bLineShown = false;

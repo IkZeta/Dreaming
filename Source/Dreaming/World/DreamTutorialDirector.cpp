@@ -129,7 +129,7 @@ void ADreamTutorialDirector::BuildCloud()
 		Part->RegisterComponent();
 		if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.82f, 0.8f, 0.95f));
+			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.68f, 0.58f, 0.95f));
 		}
 		CloudParts.Add(Part);
 	}
@@ -181,7 +181,21 @@ void ADreamTutorialDirector::PlaceScene(const ADreamPlayerCharacter* Player)
 	{
 		CamLoc = Hit.Location + (LookAt - CamLoc).GetSafeNormal() * 30.f;
 	}
-	SceneCamera->SetWorldLocationAndRotation(CamLoc, (LookAt - CamLoc).Rotation());
+	SceneCamLoc = CamLoc;
+	SceneCamRot = (LookAt - CamLoc).Rotation();
+	SceneCamera->SetWorldLocationAndRotation(SceneCamLoc, SceneCamRot);
+}
+
+void ADreamTutorialDirector::UpdateTravelCamera(float Alpha, bool bReturning)
+{
+	// Curva de Bézier cuadrática entre la cámara de juego y la de la escena, con suavizado.
+	const float T = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Alpha, 0.f, 1.f), 2.f);
+	const float U = bReturning ? 1.f - T : T;
+	const FVector A = FMath::Lerp(TravelFrom, TravelControl, U);
+	const FVector B = FMath::Lerp(TravelControl, SceneCamLoc, U);
+	const FVector Loc = FMath::Lerp(A, B, U);
+	const FRotator Rot = FQuat::Slerp(TravelFromRot.Quaternion(), SceneCamRot.Quaternion(), U).Rotator();
+	SceneCamera->SetWorldLocationAndRotation(Loc, Rot);
 }
 
 void ADreamTutorialDirector::SetSceneLock(ADreamPlayerCharacter* Player, bool bLock)
@@ -229,9 +243,34 @@ void ADreamTutorialDirector::BeginCatScene(ADreamPlayerCharacter* Player)
 	const FVector ToCloud = GetActorLocation() - Player->GetActorLocation();
 	Player->SetActorRotation(FRotator(0.f, ToCloud.Rotation().Yaw, 0.f));
 
+	// La cámara arranca donde está la de juego y viaja en curva por el lado con más sitio.
 	if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
 	{
-		PC->SetViewTargetWithBlend(this, TravelTime, VTBlend_Cubic);
+		if (PC->PlayerCameraManager)
+		{
+			TravelFrom = PC->PlayerCameraManager->GetCameraLocation();
+			TravelFromRot = PC->PlayerCameraManager->GetCameraRotation();
+		}
+		const FVector Head = Player->GetActorLocation() + FVector(0.f, 0.f, 50.f);
+		const FVector Mid = (TravelFrom + SceneCamLoc) * 0.5f;
+		const FVector Path = (SceneCamLoc - TravelFrom).GetSafeNormal2D();
+		const FVector Side = FVector::CrossProduct(FVector::UpVector, Path);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamTutorialTravel), false, Player);
+		Params.AddIgnoredActor(this);
+		float BestRoom = -1.f;
+		for (const float Sign : { 1.f, -1.f })
+		{
+			const FVector Wanted = Head + Side * Sign * 170.f;
+			FHitResult Hit;
+			const float Room = GetWorld()->LineTraceSingleByChannel(Hit, Head, Wanted, ECC_WorldStatic, Params) ? Hit.Distance : 170.f;
+			if (Room > BestRoom)
+			{
+				BestRoom = Room;
+				TravelControl = FVector(Head.X, Head.Y, Mid.Z + 30.f) + Side * Sign * FMath::Max(Room - 30.f, 60.f);
+			}
+		}
+		UpdateTravelCamera(0.f, false);
+		PC->SetViewTargetWithBlend(this, 0.f);
 	}
 	if (ADreamHUD* HUD = GetHUD())
 	{
@@ -256,6 +295,7 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 		const float CloudAlpha = FMath::Clamp((SceneTime - 0.2f) / FMath::Max(TravelTime - 0.2f, 0.1f), 0.f, 1.f);
 		const float Puff = FMath::InterpEaseOut(0.01f, 1.f, CloudAlpha, 2.f) * (1.f + 0.06f * FMath::Sin(SceneTime * 9.f) * (1.f - CloudAlpha));
 		CloudRoot->SetRelativeScale3D(FVector(Puff));
+		UpdateTravelCamera(SceneTime / FMath::Max(TravelTime, 0.05f), false);
 		if (SceneTime >= TravelTime)
 		{
 			Scene = EDreamCatScene::Talking;
@@ -299,9 +339,11 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 			{
 				Anim->PlayAction(EDreamAnim::Vanish, -1.f, false, true, false, 0.1f);
 			}
-			if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
+			// Vuelta: hacia donde quedará la cámara de juego (detrás de Kroker, mirando a la nube).
+			if (const UCameraComponent* GameCamera = Player->FindComponentByClass<UCameraComponent>())
 			{
-				PC->SetViewTargetWithBlend(Player, ReturnTime, VTBlend_Cubic);
+				TravelFrom = GameCamera->GetComponentLocation();
+				TravelFromRot = GameCamera->GetComponentRotation();
 			}
 		}
 		break;
@@ -313,6 +355,7 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 		CatPivot->SetRelativeScale3D(FVector(FMath::Max(1.f - CatAlpha * CatAlpha, 0.01f)));
 		const float CloudAlpha = FMath::Clamp((SceneTime - 0.15f) / 0.45f, 0.f, 1.f);
 		CloudRoot->SetRelativeScale3D(FVector(FMath::Max(1.f - CloudAlpha, 0.01f) * (1.f + 0.25f * CloudAlpha)));
+		UpdateTravelCamera(SceneTime / FMath::Max(ReturnTime, 0.05f), true);
 		if (SceneTime >= FMath::Max(ReturnTime, 0.6f))
 		{
 			EndCatScene(Player);
