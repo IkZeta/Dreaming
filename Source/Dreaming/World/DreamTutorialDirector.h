@@ -179,6 +179,8 @@ private:
 	EDreamCatScene Scene = EDreamCatScene::None;
 	float SceneTime = 0.f;
 	bool bLineShown = false;
+	bool bCatHasAppearAnim = false;
+	bool bCatHasVanishAnim = false;
 	bool bWasInvulnerable = false;
 
 	int32 CurrentStep = -1;

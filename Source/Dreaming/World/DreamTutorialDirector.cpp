@@ -32,7 +32,7 @@ ADreamTutorialDirector::ADreamTutorialDirector()
 	// El gato se sienta encima de la nube.
 	CatPivot = CreateDefaultSubobject<USceneComponent>(TEXT("CatPivot"));
 	CatPivot->SetupAttachment(CatSpot);
-	CatPivot->SetRelativeLocation(FVector(0.f, 0.f, 22.f));
+	CatPivot->SetRelativeLocation(FVector(0.f, 0.f, 16.f)); // panza del gato sobre la parte de arriba de la nube (+20)
 
 	SceneCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SceneCamera"));
 	SceneCamera->SetupAttachment(CatSpot);
@@ -231,6 +231,8 @@ void ADreamTutorialDirector::BeginCatScene(ADreamPlayerCharacter* Player)
 {
 	Scene = EDreamCatScene::TravelIn;
 	SceneTime = 0.f;
+	bCatHasAppearAnim = false;
+	bCatHasVanishAnim = false;
 	bLineShown = false;
 	SetSceneLock(Player, true);
 
@@ -302,7 +304,8 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 			SceneTime = 0.f;
 			if (UDreamAnimInstance* Anim = CatModel ? Cast<UDreamAnimInstance>(CatModel->GetAnimInstance()) : nullptr)
 			{
-				if (!Anim->PlayAction(EDreamAnim::Appear, -1.f, false, false, false, 0.05f, 0.15f, EDreamAnim::Talk))
+				bCatHasAppearAnim = Anim->PlayAction(EDreamAnim::Appear, -1.f, false, false, false, 0.f, 0.15f, EDreamAnim::Talk);
+				if (!bCatHasAppearAnim)
 				{
 					Anim->PlayAction(EDreamAnim::Talk, -1.f, true);
 				}
@@ -316,7 +319,8 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 		// Sale de la nube con un pequeño rebote.
 		const float PopAlpha = FMath::Clamp(SceneTime / 0.35f, 0.f, 1.f);
 		const float X = PopAlpha - 1.f;
-		const float Pop = FMath::Max(1.f + 2.7f * X * X * X + 1.7f * X * X, 0.01f);
+		// Si hay animación de salir (ya sale encogida y rebota), no escalamos encima.
+		const float Pop = bCatHasAppearAnim ? 1.f : FMath::Max(1.f + 2.7f * X * X * X + 1.7f * X * X, 0.01f);
 		CatPivot->SetRelativeScale3D(FVector(Pop));
 		CloudRoot->SetRelativeScale3D(FVector(1.f + 0.03f * FMath::Sin(SceneTime * 2.5f)));
 
@@ -337,7 +341,7 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 			UpdateCatAnimation(false);
 			if (UDreamAnimInstance* Anim = CatModel ? Cast<UDreamAnimInstance>(CatModel->GetAnimInstance()) : nullptr)
 			{
-				Anim->PlayAction(EDreamAnim::Vanish, -1.f, false, true, false, 0.1f);
+				bCatHasVanishAnim = Anim->PlayAction(EDreamAnim::Vanish, -1.f, false, true, false, 0.05f);
 			}
 			// Vuelta: hacia donde quedará la cámara de juego (detrás de Kroker, mirando a la nube).
 			if (const UCameraComponent* GameCamera = Player->FindComponentByClass<UCameraComponent>())
@@ -352,7 +356,7 @@ void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const F
 	{
 		// El gato vuelve a la nube y la nube se deshace mientras la cámara regresa.
 		const float CatAlpha = FMath::Clamp(SceneTime / 0.3f, 0.f, 1.f);
-		CatPivot->SetRelativeScale3D(FVector(FMath::Max(1.f - CatAlpha * CatAlpha, 0.01f)));
+		CatPivot->SetRelativeScale3D(FVector(bCatHasVanishAnim ? (CatAlpha >= 1.f ? 0.01f : 1.f) : FMath::Max(1.f - CatAlpha * CatAlpha, 0.01f)));
 		const float CloudAlpha = FMath::Clamp((SceneTime - 0.15f) / 0.45f, 0.f, 1.f);
 		CloudRoot->SetRelativeScale3D(FVector(FMath::Max(1.f - CloudAlpha, 0.01f) * (1.f + 0.25f * CloudAlpha)));
 		UpdateTravelCamera(SceneTime / FMath::Max(ReturnTime, 0.05f), true);

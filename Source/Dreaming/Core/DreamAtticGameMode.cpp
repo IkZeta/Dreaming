@@ -57,7 +57,19 @@ void ADreamAtticGameMode::BuildGeometry()
 
 	// Puerta que se cierra de golpe tras la escena (empieza oculta). Hace falta también con un mapa hecho a mano.
 	DoorBlockerActor = SpawnGeometryRoot(TEXT("DreamBedroomDoor"));
-	AddMesh(DoorBlockerActor, CubeMesh, FVector(R + 3600.f, 1250.f, Z + 200.f), FVector(4.f, 0.8f, 4.f), Attic::WoodDark, true);
+	if (UStaticMesh* DoorModel = DreamAssets::LoadStatic(DreamAssets::BedroomDoor))
+	{
+		// Puerta doble de verdad (pivote abajo en el centro), en el hueco X R+3400..R+3800 de la pared Y 1250.
+		UStaticMeshComponent* Door = AddMesh(DoorBlockerActor, DoorModel, FVector(R + 3600.f, 1250.f, Z), FVector::OneVector, Attic::WoodDark, true);
+		if (Door)
+		{
+			Door->EmptyOverrideMaterials();
+		}
+	}
+	else
+	{
+		AddMesh(DoorBlockerActor, CubeMesh, FVector(R + 3600.f, 1250.f, Z + 200.f), FVector(4.f, 0.8f, 4.f), Attic::WoodDark, true);
+	}
 
 	// Los mapas hechos a mano (L_Desvan...) ya traen su geometría y sus luces. El mapa vacío por defecto no.
 	const bool bHandMadeMap = GetWorld()->GetMapName().Contains(TEXT("L_"));
