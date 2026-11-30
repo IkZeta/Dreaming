@@ -592,11 +592,11 @@ def attic_layout():
 
     # ---- Pasillo de la casa (la primera lucecita la pone el código en X 10800, Y 2050) ----
     _floor(L, 9350, 13450, 1300, 2100, z)
-    _wall(L, "x", 1300, 9350, 13450, z, 1, gaps=[(10600, 11000)])
-    _wall(L, "x", 2100, 9350, 13450, z, -1)
-    _wall(L, "y", 9350, 1300, 2100, z, 1)
-    _wall(L, "y", 13450, 1300, 2100, z, -1)
-    _ceiling(L, 9350, 13450, 1300, 2100, z + 300)
+    _wall(L, "x", 1300, 9350, 13450, z, 1, gaps=[(10600, 11000)], zscale=BEDROOM_H / 300)
+    _wall(L, "x", 2100, 9350, 13450, z, -1, zscale=BEDROOM_H / 300)
+    _wall(L, "y", 9350, 1300, 2100, z, 1, zscale=BEDROOM_H / 300)
+    _wall(L, "y", 13450, 1300, 2100, z, -1, zscale=BEDROOM_H / 300)
+    _ceiling(L, 9350, 13450, 1300, 2100, z + BEDROOM_H)
     return L
 
 
