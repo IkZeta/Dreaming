@@ -340,7 +340,7 @@ void ADreamHUD::DrawEnemyBars()
 		const float HealthPct = A->GetMaxHealth() > 0.f ? A->GetHealth() / A->GetMaxHealth() : 0.f;
 
 		// Seguimiento del daño (aunque no se vea la barra, para que el tramo amarillo esté al día).
-		FEnemyBarState& State = EnemyBars.FindOrAdd(Enemy);
+		FDreamEnemyBarState& State = EnemyBars.FindOrAdd(Enemy);
 		if (State.LastHealth < 0.f)
 		{
 			State.LastHealth = A->GetHealth();
