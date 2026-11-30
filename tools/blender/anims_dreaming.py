@@ -99,6 +99,7 @@ class Anim:
         self.length = length  # en fotogramas a 30 fps (el último fotograma = length)
         self.loop = loop
         self.keys = sorted(keys or [], key=lambda k: k[0])
+        self.lag_scale = 1.0  # 0 para animaciones que tienen que ser secas (parry, impactos muy cortos)
 
     def bones(self):
         names = set()
@@ -155,6 +156,28 @@ def sample(anim, name, frame):
 # Escribir la animación en el esqueleto
 # --------------------------------------------------------------------------------------------
 
+# Arrastre: los huesos de la punta de la cadena van unos fotogramas por detrás de su padre, así los
+# brazos, la cabeza y las colas "siguen" el movimiento en vez de moverse en bloque (overlapping action).
+# No se aplica a piernas ni pelvis para no despegar los pies del suelo.
+LAG = {
+    "spine_03": 0.5, "neck_01": 1.0, "head": 2.0,
+    "lowerarm_l": 1.0, "lowerarm_r": 1.0, "hand_l": 2.0, "hand_r": 2.0,
+    "tail_01": 1.5, "tail_02": 3.0, "tail_03": 4.5,
+    "arm_l_lower": 1.5, "arm_r_lower": 1.5, "arm_l_claw": 3.0, "arm_r_claw": 3.0,
+    "door_l": 2.0, "door_r": 2.0,
+}
+
+
+def _lagged(anim, frame, name):
+    lag = LAG.get(name, 0.0) * getattr(anim, "lag_scale", 1.0)
+    if lag <= 0.0:
+        return frame
+    f = frame - lag
+    if anim.loop:
+        return f % anim.length
+    return max(f, 0.0)
+
+
 def bake(arm_obj, anim, prefix):
     """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
     action = bpy.data.actions.new("A_%s_%s" % (prefix, anim.name))
@@ -170,7 +193,7 @@ def bake(arm_obj, anim, prefix):
             n = pb.name
             r = rest[n]
             rinv = r.inverted()
-            rot = sample(anim, n, f) if n in used else (0.0, 0.0, 0.0)
+            rot = sample(anim, n, _lagged(anim, f, n)) if n in used else (0.0, 0.0, 0.0)
             e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
             q = (rinv @ e @ r).to_quaternion()
             if n in prev_q and prev_q[n].dot(q) < 0:
@@ -277,8 +300,8 @@ def humanoid_anims(arm_down, heavy=False):
         "thigh_l": (2, 0, 0), "calf_l": (4, 0, 0), "foot_l": (-4, 0, 0),
         "thigh_r": (-14 * k, 0, 0), "calf_r": (42, 0, 0), "foot_r": (-16, 0, 0),
         "upperarm_l": (0, 0, 0), "upperarm_r": (0, 0, 0),
-        "spine_01": (3, 4 if heavy else 2, 0), "neck_01": (-3, 0, 0),
-        "@pelvis": (0, 0, 1.5 if heavy else 1.2),
+        "spine_01": (3, -(4 if heavy else 2), 0), "neck_01": (-3, 0, 0), "pelvis": (0, 3 if heavy else 2, 0),
+        "@pelvis": (2.5 if heavy else 1.5, 0, 1.5 if heavy else 1.2),
     })
     walk_len = 32 if heavy else 26
     q = walk_len // 4
@@ -436,7 +459,81 @@ def kroker_anims():
     sit_idle = Anim("SitIdle", 90, loop=True, keys=[(0, seated), (45, sit_breath), (90, seated)])
     stand_up = Anim("StandUp", 24, keys=[(0, seated), (10, crouch), (24, guard)])
 
-    return anims + [drink, sit_down, sit_idle, stand_up]
+    # --- Voltereta ágil (0,42 s): la misma, más rápida y con la salida antes --------------
+    by = {a.name: a for a in anims}
+    old_roll = by["Roll"]
+    fast_frames = {0: 0, 3: 1.5, 6: 3.5, 9: 5.5, 12: 7.5, 15: 10, 18: 13}
+    old_roll.keys = [(fast_frames[f], p) for f, p in old_roll.keys]
+    old_roll.length = 13
+
+    stance = merge(both("calf", (14, 0, 0)), {"thigh_l": (-18, -6, 0), "thigh_r": (12, 6, 0), "foot_l": (4, 0, 0),
+                                               "foot_r": (-24, 0, 0), "@pelvis": (0, 0, -4)})
+    # Dos manos en el bate: la izquierda se acerca a la derecha.
+    two_hands = lambda z: {"upperarm_l": (-40, 40, z - 60), "lowerarm_l": (-60, 0, 0)}
+
+    # --- Especial del bate: gran barrido horizontal girando sobre sí mismo (0,8 s) -------
+    sw_wind = merge(stance, {"upperarm_r": (0, 55, -70), "lowerarm_r": (-50, 0, 0), "hand_r": (0, 0, -20),
+                             "upperarm_l": (-30, 35, -40), "lowerarm_l": (-90, 0, 0),
+                             "pelvis": (0, 0, -35), "spine_01": (6, 0, -25), "spine_02": (0, 0, -15),
+                             "neck_01": (0, 0, 30), "@pelvis": (0, 4, -6)})
+    sw_hit = lambda yaw: merge(stance, {"upperarm_r": (-5, 60, 70), "lowerarm_r": (-5, 0, 0), "hand_r": (0, 0, 10),
+                                        "upperarm_l": (-50, 20, 40), "lowerarm_l": (-30, 0, 0),
+                                        "pelvis": (0, 0, yaw), "spine_01": (10, 0, 20), "spine_02": (0, 0, 15),
+                                        "neck_01": (0, 0, -20), "@pelvis": (0, 0, -8)})
+    sweep = Anim("SpecialSweep", 24, keys=[
+        (0, guard), (6, sw_wind), (9, sw_hit(60)), (12, sw_hit(180)), (15, sw_hit(300)),
+        (18, merge(sw_hit(360), {"upperarm_r": (10, -10, 40)})), (24, merge(guard, {"pelvis": (0, 0, 360)})),
+    ])
+
+    # --- Especial de golpe al suelo: salta con el arma arriba y machaca (1 s) ------------
+    sl_up = merge(both("thigh", (-30, 0, 0)), both("calf", (40, 0, 0)),
+                  {"upperarm_r": (-175, 10, 15), "lowerarm_r": (-40, 0, 0), "upperarm_l": (-175, -10, -15),
+                   "lowerarm_l": (-40, 0, 0), "spine_01": (-16, 0, 0), "neck_01": (14, 0, 0), "@pelvis": (0, 0, 26)})
+    sl_down = merge(both("thigh", (-55, 0, 0)), both("calf", (95, 0, 0)), both("foot", (-30, 0, 0)),
+                    {"upperarm_r": (-40, 10, 25), "lowerarm_r": (-5, 0, 0), "upperarm_l": (-40, -10, -25),
+                     "lowerarm_l": (-5, 0, 0), "spine_01": (35, 0, 0), "spine_02": (12, 0, 0), "neck_01": (-25, 0, 0),
+                     "@pelvis": (0, -6, -24)})
+    crouch_s = merge(guard, both("thigh", (-25, 0, 0)), both("calf", (50, 0, 0)), {"@pelvis": (0, 0, -10)})
+    slam = Anim("SpecialSlam", 30, keys=[
+        (0, guard), (5, crouch_s), (10, sl_up), (13, sl_up), (16, sl_down), (22, sl_down), (30, guard),
+    ])
+
+    # --- Especial mágico: junta las manos en el pecho y lanza con las dos (0,8 s) -------
+    sc_gather = merge(stance, {"upperarm_r": (-40, 35, -40), "lowerarm_r": (-110, 0, 0),
+                               "upperarm_l": (-40, -5, 40), "lowerarm_l": (-110, 0, 0),
+                               "spine_01": (-10, 0, 0), "neck_01": (-10, 0, 0), "@pelvis": (0, 3, -2)})
+    sc_up = merge(sc_gather, {"upperarm_r": (-90, 0, 0), "upperarm_l": (-90, 0, 0), "neck_01": (-6, 0, 0)})
+    sc_throw = merge(stance, {"upperarm_r": (-90, 15, 40), "lowerarm_r": (-2, 0, 0),
+                              "upperarm_l": (-90, 10, -10), "lowerarm_l": (-2, 0, 0),
+                              "spine_01": (14, 0, 0), "neck_01": (-10, 0, 0), "@pelvis": (0, -6, -5)})
+    special_cast = Anim("SpecialCast", 24, keys=[
+        (0, guard), (6, sc_gather), (10, sc_up), (13, sc_throw), (18, sc_throw), (24, guard),
+    ])
+
+    # --- Guardia: el arma cruzada delante, agachadito (bucle) ---------------------------
+    block = merge(stance, {"upperarm_r": (-55, 40, 55), "lowerarm_r": (-75, 0, 0), "hand_r": (0, 0, 30),
+                           "upperarm_l": (-55, -25, -30), "lowerarm_l": (-85, 0, 0),
+                           "spine_01": (12, 0, 0), "neck_01": (-8, 0, 0), "@pelvis": (0, 0, -6)})
+    block_b = merge(block, {"spine_02": (-2, 0, 0), "@pelvis": (0, 0, 0.8)})
+    block_idle = Anim("BlockIdle", 40, loop=True, keys=[(0, block), (20, block_b), (40, block)])
+
+    # --- Parry: desvía de un golpe seco hacia fuera y vuelve a la guardia (0,4 s) -------
+    deflect = merge(stance, {"upperarm_r": (-80, 70, -30), "lowerarm_r": (-30, 0, 0), "hand_r": (0, 0, -30),
+                             "upperarm_l": (-30, -20, -10), "lowerarm_l": (-70, 0, 0),
+                             "spine_01": (4, 0, -25), "neck_01": (0, 0, 15), "@pelvis": (0, 4, -6)})
+    parry = Anim("Parry", 12, keys=[(0, block), (3, deflect), (6, deflect), (12, block)])
+    parry.lag_scale = 0.4
+
+    # --- Subir la escalera de mano (bucle): manos y pies alternos -----------------------
+    climb_a = merge(relax, {"upperarm_l": (-165, -30, 0), "lowerarm_l": (-30, 0, 0),
+                            "upperarm_r": (-115, 30, 0), "lowerarm_r": (-70, 0, 0),
+                            "thigh_l": (-15, 0, 0), "calf_l": (20, 0, 0),
+                            "thigh_r": (-65, 0, 0), "calf_r": (95, 0, 0), "foot_r": (-20, 0, 0),
+                            "spine_01": (6, 0, 0), "neck_01": (-14, 0, 0), "@pelvis": (0, -4, 0)})
+    climb = Anim("ClimbLadder", 30, loop=True, keys=[
+        (0, climb_a), (15, merge(mirror(climb_a), {"@pelvis": (0, 0, 0)})), (30, climb_a)])
+
+    return anims + [drink, sit_down, sit_idle, stand_up, sweep, slam, special_cast, block_idle, parry, climb]
 
 
 def maton_anims():
