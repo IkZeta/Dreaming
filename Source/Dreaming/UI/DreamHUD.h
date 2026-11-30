@@ -52,6 +52,17 @@ public:
 
 	bool IsCatSpeaking() const { return CatLineTimeLeft > 0.f; }
 
+	/** Sustituye {Move}, {Attack}... por la tecla del dispositivo en uso. */
+	FText FormatWithKeys(const FText& InText) const;
+
+	/** Objetivo del tutorial que se queda en pantalla hasta que se cumple (p. ej. "Coge el bate [F]"). */
+	void SetTutorialObjective(const FText& InObjective);
+	void CompleteTutorialObjective();
+	void ClearTutorialObjective();
+	FText GetTutorialObjectiveText() const;
+	bool HasTutorialObjective() const { return !TutorialObjective.IsEmpty(); }
+	bool IsTutorialObjectiveDone() const { return bTutorialObjectiveDone; }
+
 	void RequestLevelUp(EDreamStat Stat);
 
 	/** Confirma el reparto de puntos del menú del gato (cobra todos los niveles de golpe). */
@@ -92,5 +103,7 @@ private:
 	TSharedPtr<FDreamInputDeviceTracker> InputTracker;
 
 	FText CatLine;
+	FText TutorialObjective;
+	bool bTutorialObjectiveDone = false;
 	float CatLineTimeLeft = 0.f;
 };

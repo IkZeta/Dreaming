@@ -108,10 +108,14 @@ public:
 	// --- Energía (cuerpo a cuerpo) --------------------------------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
-	float MeleeRange = 180.f;
+	float MeleeRange = 130.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
 	float MeleeRadius = 60.f;
+
+	/** Ángulo del golpe delante del personaje (grados). El pesado barre un poco más. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
+	float MeleeArcDegrees = 110.f;
 
 	// --- Mágica (proyectil) ---------------------------------------------
 
@@ -178,6 +182,9 @@ public:
 	/** Daño final según los stats del portador. */
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float CalculateDamage(const FDreamStatBlock& Stats, bool bHeavy) const;
+
+	UFUNCTION(BlueprintPure, Category = "Weapon")
+	float GetMeleeArc(bool bHeavy) const { return FMath::Min(MeleeArcDegrees * (bHeavy ? 1.3f : 1.f), 360.f); }
 
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float GetKnockback(bool bHeavy) const { return KnockbackForce * (bHeavy ? HeavyKnockbackMultiplier : 1.f); }

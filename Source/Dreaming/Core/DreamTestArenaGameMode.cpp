@@ -367,7 +367,7 @@ void ADreamTestArenaGameMode::SpawnGameplayActors()
 		Armored->bOnlyDefeatedByHoles = true;
 		Armored->RealityReward = 2000;
 		Armored->UnarmedDamage = 90.f;
-		Armored->AttackRange = 210.f;
+		Armored->AttackRange = 95.f;
 		Armored->AggroRange = 1100.f;
 		Armored->AttackCooldown = 2.2f;
 		Armored->PoiseBrokenKnockbackMultiplier = 2.5f;
@@ -421,7 +421,8 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 	Bat->StaminaCost = 22.f;
 	Bat->HitDelay = 0.3f;
 	Bat->Recovery = 0.75f;
-	Bat->MeleeRange = 190.f;
+	Bat->MeleeRange = 140.f;
+	Bat->MeleeArcDegrees = 120.f;
 
 	// Almohada: casi no hace daño, pero empuja muchísimo. El arma de "tirar a los agujeros".
 	UDreamWeaponData* Pillow = Make(TEXT("Weapon_Pillow"), LOCTEXT("Pillow", "Pillow"), EDreamWeaponCategory::Energy);

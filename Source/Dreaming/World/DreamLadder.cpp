@@ -1,5 +1,6 @@
 #include "World/DreamLadder.h"
 
+#include "Animation/DreamAnimInstance.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -150,6 +151,7 @@ void ADreamLadder::Interact_Implementation(ADreamPlayerCharacter* Player)
 		Player->DisableInput(PC);
 	}
 
+	Player->PlayDreamAnim(EDreamAnim::ClimbLadder, -1.f, true, false, false, 0.15f, 0.2f);
 	OnClimbStarted(bGoingUp);
 	SetActorTickEnabled(true);
 }
@@ -189,6 +191,10 @@ void ADreamLadder::FinishClimb()
 	{
 		Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 		Player->SetClimbing(false);
+		if (UDreamAnimInstance* Anim = Player->GetDreamAnim())
+		{
+			Anim->StopAction(0.2f);
+		}
 		if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
 		{
 			Player->EnableInput(PC);

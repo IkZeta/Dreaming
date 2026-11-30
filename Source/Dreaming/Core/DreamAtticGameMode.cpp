@@ -14,6 +14,7 @@
 #include "World/DreamItemPickup.h"
 #include "World/DreamLadder.h"
 #include "World/DreamNightLight.h"
+#include "World/DreamTutorialDirector.h"
 #include "World/DreamTutorialTrigger.h"
 
 #define LOCTEXT_NAMESPACE "DreamAttic"
@@ -145,7 +146,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 		Foox->UnarmedDamage = 25.f;
 		Foox->AttackCooldown = 1.8f;
 		Foox->AggroRange = 1100.f;
-		Foox->AttackRange = 140.f;
+		Foox->AttackRange = 70.f; // de borde a borde
 		Foox->PlaceholderColor = FLinearColor(0.9f, 0.5f, 0.15f);
 		Foox->Attributes->MaxHealthScale = 0.3f;
 		Foox->Attributes->MaxPoise = 20.f;
@@ -166,7 +167,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->UnarmedDamage = 70.f;
 		Bully->AttackCooldown = 2.f;
 		Bully->AggroRange = 1600.f;
-		Bully->AttackRange = 220.f;
+		Bully->AttackRange = 90.f;
 		Bully->KnockbackResistance = 0.6f;
 		Bully->PoiseBrokenKnockbackMultiplier = 2.2f;
 		Bully->bRespawnsOnReset = false;
@@ -222,16 +223,62 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		}
 	}
 
-	// El gato misterioso guía el tutorial, una lección por tramo del pasillo
-	const FVector CorridorExtent(150.f, Attic::CorridorHalfWidth, 250.f);
-	SpawnCatLine(FVector(500.f, 0.f, 200.f), LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Move with {Move} and look around with {Look}."), CorridorExtent);
-	SpawnCatLine(FVector(750.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), CorridorExtent);
-	SpawnCatLine(FVector(1500.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), CorridorExtent);
-	SpawnCatLine(FVector(2300.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to roll away. Mind your stamina."), CorridorExtent);
-	SpawnCatLine(FVector(3900.f, 0.f, 200.f), LOCTEXT("Cat6", "Careful: you have nothing to heal yourself with yet. Dodge with {Dodge} and don't get greedy."), CorridorExtent);
-	SpawnCatLine(FVector(4400.f, 0.f, 200.f), LOCTEXT("Cat5", "Hold {Block} to block with your bat. If you raise it just before the hit, you'll parry and leave them wide open."), CorridorExtent);
-	SpawnCatLine(FVector(R - 150.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Land two hits to charge your bat, then press {Special}: a wide swing that sends him flying. Push him into the hole, you don't need to empty his health. With {LockOn} you can lock on, and press it again to switch targets."), CorridorExtent);
-	SpawnCatLine(FVector(R + 2200.f, 0.f, 200.f), LOCTEXT("Cat8", "The hatch! Climb down the ladder with {Interact}... carefully, it's very dark down there."), CorridorExtent);
+	// El gato misterioso guía el tutorial paso a paso: habla, deja el objetivo en pantalla
+	// y espera a que Kroker lo haga antes de pasar al siguiente.
+	if (ADreamTutorialDirector* Tutorial = World->SpawnActor<ADreamTutorialDirector>(ADreamTutorialDirector::StaticClass(), FTransform::Identity, Params))
+	{
+		auto Step = [Tutorial](EDreamTutorialGoal Goal, const FText& Line, const FText& Objective, float StartX, float SkipX, int32 Count = 1)
+		{
+			FDreamTutorialStep& NewStep = Tutorial->Steps.AddDefaulted_GetRef();
+			NewStep.Goal = Goal;
+			NewStep.Line = Line;
+			NewStep.Objective = Objective;
+			NewStep.StartX = StartX;
+			NewStep.SkipX = SkipX;
+			NewStep.Count = Count;
+		};
+		const float Never = 1.e9f;
+
+		Step(EDreamTutorialGoal::Move,
+			LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Come on, stretch your legs."),
+			LOCTEXT("Obj1", "Move with {Move}"), -1.e9f, 700.f);
+		Step(EDreamTutorialGoal::Look,
+			LOCTEXT("Cat1b", "Look around with {Look}. The attic gets stranger every night..."),
+			LOCTEXT("Obj1b", "Look around with {Look}"), -1.e9f, 700.f);
+		Step(EDreamTutorialGoal::PickWeapon,
+			LOCTEXT("Cat2", "Something is shining over there. Your old bat! Grab it, you'll need it."),
+			LOCTEXT("Obj2", "Pick up the bat {Interact}"), 450.f, Never);
+		Step(EDreamTutorialGoal::PickPajama,
+			LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."),
+			LOCTEXT("Obj3", "Put on the pajamas {Interact}"), 1200.f, Never);
+		Step(EDreamTutorialGoal::LightAttack,
+			LOCTEXT("Cat4", "Try a swing. {Attack} is a quick hit; hold it ({Heavy}) for a strong one. Mind your stamina."),
+			LOCTEXT("Obj4", "Attack {Attack}"), 1700.f, 2500.f);
+		Step(EDreamTutorialGoal::DefeatEnemies,
+			LOCTEXT("Cat5", "Foox! They're weak, don't worry. Careful though: you have nothing to heal yourself with yet."),
+			LOCTEXT("Obj5", "Defeat the Foox"), 2300.f, 3900.f, 2);
+		Step(EDreamTutorialGoal::Dodge,
+			LOCTEXT("Cat6", "Now roll with {Dodge}. While you roll, nothing can hurt you. Roll towards a direction to dodge through attacks."),
+			LOCTEXT("Obj6", "Roll {Dodge}"), 2600.f, 4400.f);
+		Step(EDreamTutorialGoal::Block,
+			LOCTEXT("Cat7", "Hold {Block} to block with your bat. Raise it just before the hit and you'll parry: they'll be wide open."),
+			LOCTEXT("Obj7", "Block {Block}"), 3000.f, 4600.f);
+		Step(EDreamTutorialGoal::LockOn,
+			LOCTEXT("Cat8", "More of them ahead. Lock on to one with {LockOn}. Press it again to switch to another; hold it to let go."),
+			LOCTEXT("Obj8", "Lock on {LockOn}"), 4200.f, 5800.f);
+		Step(EDreamTutorialGoal::DefeatEnemies,
+			LOCTEXT("Cat9", "Clear the way, Kroker."),
+			LOCTEXT("Obj9", "Defeat the Foox"), 4300.f, R - 300.f, 3);
+		Step(EDreamTutorialGoal::Special,
+			LOCTEXT("Cat10", "That's a Bully. Too tough to beat just by hitting him... Every hit you land charges your bat. With two, press {Special}: a wide swing that sends him flying."),
+			LOCTEXT("Obj10", "Land 2 hits, then use your special {Special}"), R - 250.f, R + 2100.f);
+		Step(EDreamTutorialGoal::DefeatEnemies,
+			LOCTEXT("Cat11", "Now push him into the hole! You don't need to empty his health."),
+			LOCTEXT("Obj11", "Throw the Bully into the hole"), R - 250.f, R + 2100.f);
+		Step(EDreamTutorialGoal::UseLadder,
+			LOCTEXT("Cat12", "The hatch... The ladder goes down to the house. Carefully, it's very dark down there."),
+			LOCTEXT("Obj12", "Climb down the ladder {Interact}"), R + 2050.f, Never);
+	}
 
 	// Foox: dos tandas, la segunda de tres
 	SpawnFoox(FVector(2700.f, 100.f, 100.f), 180.f);

@@ -14,6 +14,23 @@ class ADreamRealityPickup;
 class UDreamPajamaData;
 struct FInputActionValue;
 
+/** Cuántas veces ha hecho cada cosa el jugador (lo usa el gato del tutorial para saber si ya lo ha aprendido). */
+struct FDreamActionCounters
+{
+	int32 LightAttacks = 0;
+	int32 HeavyAttacks = 0;
+	int32 Dodges = 0;
+	int32 Blocks = 0;
+	int32 Parries = 0;
+	int32 LockOns = 0;
+	int32 Specials = 0;
+	int32 Kills = 0;
+	int32 Climbs = 0;
+};
+
+/** Acciones que se pueden pulsar un poco antes de que acabe la anterior. */
+enum class EDreamBufferedAction : uint8 { None, Light, Heavy, Dodge, Special };
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDreamOnRealityChanged, int32, NewAmount);
 
 /**
@@ -164,26 +181,30 @@ public:
 
 	/** Distancia que recorre la voltereta (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeDistance = 520.f;
+	float DodgeDistance = 340.f;
 
 	/** Distancia del paso atrás (sin dirección). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float BackstepDistance = 280.f;
+	float BackstepDistance = 190.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
 	float DodgeStaminaCost = 20.f;
 
-	/** Lo que dura la voltereta entera (hasta poder actuar otra vez). */
+	/** Hasta cuándo no se puede atacar ni volver a rodar (las acciones pulsadas antes se encadenan al acabar). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeDuration = 0.6f;
+	float DodgeDuration = 0.42f;
 
-	/** Parte de la voltereta en la que se desplaza (el resto es levantarse). */
+	/** Tiempo de desplazamiento. Después ya se puede andar: la voltereta enlaza con la carrera sin pararse. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeMoveTime = 0.45f;
+	float DodgeMoveTime = 0.34f;
 
 	/** Frames de invulnerabilidad: empiezan al instante y duran esto (segundos). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeInvulnerability = 0.4f;
+	float DodgeInvulnerability = 0.3f;
+
+	/** Segundos que se recuerda una acción pulsada mientras se estaba ocupado. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Input")
+	float InputBufferTime = 0.3f;
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
 	bool IsDodgeInvulnerable() const { return bDodgeInvulnerable; }
@@ -245,6 +266,13 @@ public:
 
 	virtual void NotifyHitLanded(ADreamCharacterBase* Target) override;
 	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator) override;
+
+	// --- Contadores (los usa el gato del tutorial) ------------------------
+
+	const FDreamActionCounters& GetActionCounters() const { return Counters; }
+
+	/** Lo llama el enemigo al morir por nuestra culpa. */
+	void NotifyEnemyDefeated() { ++Counters.Kills; }
 
 	// --- Escaleras de mano ------------------------------------------------
 
@@ -389,6 +417,15 @@ private:
 	ADreamCharacterBase* FindLockOnCandidate() const;
 	ADreamCharacterBase* FindNextLockOnTarget() const;
 	void TickDodge(float DeltaSeconds);
+	void TickSpecial(float DeltaSeconds);
+	void PlaySpecialAnimation(const UDreamWeaponData* Weapon);
+	void EndDodgeMovement();
+
+	bool ExecuteAction(EDreamBufferedAction Action);
+	void RequestAction(EDreamBufferedAction Action);
+	void TickInputBuffer();
+	EDreamBufferedAction BufferedAction = EDreamBufferedAction::None;
+	float BufferedActionTime = -100.f;
 	void ExecuteSpecial();
 	void FinishSpecial();
 	void EndGuardBreak();
@@ -444,6 +481,7 @@ private:
 	float SavedGroundFriction = 8.f;
 	float SavedBrakingDeceleration = 2048.f;
 	bool bDodgeInvulnerable = false;
+	bool bDodgeMoving = false;
 
 	// Bloqueo
 	bool bIsBlocking = false;
@@ -454,6 +492,10 @@ private:
 	// Especial
 	int32 SpecialCharge = 0;
 	bool bPerformingSpecial = false;
+	float SpecialSpinLeft = 0.f;
+	float SpecialSpinDelay = 0.f;
+
+	FDreamActionCounters Counters;
 
 	bool bIsClimbing = false;
 	FTimerHandle RespawnTimer;

@@ -3,6 +3,7 @@
 #include "Core/DreamAssets.h"
 #include "Engine/SkeletalMesh.h"
 
+#include "Animation/DreamAnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Combat/DreamAttributeComponent.h"
 #include "Combat/DreamPajamaData.h"
@@ -250,9 +251,9 @@ void ADreamPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 void ADreamPlayerCharacter::Input_Move(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (Axis.IsNearlyZero() || !Controller || bFallingIntoHole || bIsDodging || bIsClimbing)
+	if (Axis.IsNearlyZero() || !Controller || bFallingIntoHole || bDodgeMoving || bIsClimbing)
 	{
-		return; // durante la voltereta manda la voltereta
+		return; // mientras rueda manda la voltereta; al acabar el desplazamiento ya se puede andar
 	}
 	if (bIsAtNightLight)
 	{
@@ -292,20 +293,66 @@ void ADreamPlayerCharacter::Input_LookGamepad(const FInputActionValue& Value)
 
 void ADreamPlayerCharacter::Input_LightAttack()
 {
-	if (bIsAtNightLight) { LeaveNightLight(); }
-	TryAttack(false);
+	RequestAction(EDreamBufferedAction::Light);
 }
 
 void ADreamPlayerCharacter::Input_HeavyAttack()
 {
-	if (bIsAtNightLight) { LeaveNightLight(); }
-	TryAttack(true);
+	RequestAction(EDreamBufferedAction::Heavy);
 }
 
 void ADreamPlayerCharacter::Input_Dodge()
 {
+	RequestAction(EDreamBufferedAction::Dodge);
+}
+
+bool ADreamPlayerCharacter::ExecuteAction(EDreamBufferedAction Action)
+{
+	switch (Action)
+	{
+	case EDreamBufferedAction::Light:
+		if (TryAttack(false)) { ++Counters.LightAttacks; return true; }
+		return false;
+	case EDreamBufferedAction::Heavy:
+		if (TryAttack(true)) { ++Counters.HeavyAttacks; return true; }
+		return false;
+	case EDreamBufferedAction::Dodge:
+		return TryDodge();
+	case EDreamBufferedAction::Special:
+		return TrySpecialAttack();
+	default:
+		return false;
+	}
+}
+
+void ADreamPlayerCharacter::RequestAction(EDreamBufferedAction Action)
+{
 	if (bIsAtNightLight) { LeaveNightLight(); }
-	TryDodge();
+	if (ExecuteAction(Action))
+	{
+		BufferedAction = EDreamBufferedAction::None;
+		return;
+	}
+	// Ocupado (atacando o rodando): se guarda y sale en cuanto se pueda, como en los soulslike.
+	if (IsBusy() && !IsDead())
+	{
+		BufferedAction = Action;
+		BufferedActionTime = GetWorld()->GetTimeSeconds();
+	}
+}
+
+void ADreamPlayerCharacter::TickInputBuffer()
+{
+	if (BufferedAction == EDreamBufferedAction::None || IsBusy())
+	{
+		return;
+	}
+	const EDreamBufferedAction Action = BufferedAction;
+	BufferedAction = EDreamBufferedAction::None;
+	if (GetWorld()->GetTimeSeconds() - BufferedActionTime <= InputBufferTime)
+	{
+		ExecuteAction(Action);
+	}
 }
 
 void ADreamPlayerCharacter::Input_Interact()
@@ -336,8 +383,7 @@ void ADreamPlayerCharacter::Input_BlockStop()
 
 void ADreamPlayerCharacter::Input_Special()
 {
-	if (bIsAtNightLight) { LeaveNightLight(); }
-	TrySpecialAttack();
+	RequestAction(EDreamBufferedAction::Special);
 }
 
 void ADreamPlayerCharacter::Input_Heal()
@@ -434,6 +480,8 @@ void ADreamPlayerCharacter::Tick(float DeltaSeconds)
 	}
 
 	TickDodge(DeltaSeconds);
+	TickSpecial(DeltaSeconds);
+	TickInputBuffer();
 	UpdateLockOn(DeltaSeconds);
 }
 
@@ -613,6 +661,8 @@ bool ADreamPlayerCharacter::TryDodge()
 	}
 
 	bIsDodging = true;
+	bDodgeMoving = true;
+	++Counters.Dodges;
 	DodgeDirection = Direction;
 	DodgeElapsed = 0.f;
 	DodgeTravel = bRoll ? DodgeDistance : BackstepDistance;
@@ -635,7 +685,8 @@ bool ADreamPlayerCharacter::TryDodge()
 	else
 	{
 		// Voltereta hacia donde va, o saltito atrás si no hay dirección.
-		PlayDreamAnim(bRoll ? EDreamAnim::Roll : EDreamAnim::Backstep, DodgeDuration, false, false, false, 0.05f, 0.12f);
+		// La animación dura lo que el desplazamiento más un pelín, y sale rápido para enlazar con la carrera.
+		PlayDreamAnim(bRoll ? EDreamAnim::Roll : EDreamAnim::Backstep, DodgeMoveTime + 0.08f, false, false, false, 0.04f, 0.1f);
 	}
 	OnDodged();
 
@@ -647,35 +698,56 @@ bool ADreamPlayerCharacter::TryDodge()
 
 void ADreamPlayerCharacter::TickDodge(float DeltaSeconds)
 {
-	if (!bIsDodging)
+	if (!bDodgeMoving)
 	{
 		return;
 	}
 	DodgeElapsed += DeltaSeconds;
 
-	UCharacterMovementComponent* Move = GetCharacterMovement();
 	const float MoveTime = FMath::Max(DodgeMoveTime, 0.05f);
 	if (DodgeElapsed >= MoveTime)
 	{
-		// Fase de levantarse: frena en seco.
-		Move->Velocity.X = 0.f;
-		Move->Velocity.Y = 0.f;
+		EndDodgeMovement();
 		return;
 	}
 
-	// Velocidad que cae linealmente de 2x a 0: recorre exactamente DodgeTravel en MoveTime.
+	// Sale rápido y va frenando hasta más o menos la velocidad de correr, para enlazar sin pararse:
+	// v(t) = v0 * (1 - 0.6 t/T)  ->  recorre v0 * T * 0.7 = DodgeTravel.
 	const float Alpha = DodgeElapsed / MoveTime;
-	const float Speed = 2.f * DodgeTravel / MoveTime * (1.f - Alpha);
+	const float StartSpeed = DodgeTravel / (0.7f * MoveTime);
+	const float Speed = StartSpeed * (1.f - 0.6f * Alpha);
+	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->Velocity.X = DodgeDirection.X * Speed;
 	Move->Velocity.Y = DodgeDirection.Y * Speed;
 }
 
-void ADreamPlayerCharacter::FinishDodge()
+void ADreamPlayerCharacter::EndDodgeMovement()
 {
-	bIsDodging = false;
+	if (!bDodgeMoving)
+	{
+		return;
+	}
+	bDodgeMoving = false;
+
+	// Vuelve la fricción normal. Si se está pulsando una dirección, sigue corriendo con la inercia;
+	// si no, frena con suavidad. En ningún caso se queda clavado.
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->GroundFriction = SavedGroundFriction;
 	Move->BrakingDecelerationWalking = SavedBrakingDeceleration;
+	const FVector Planar(Move->Velocity.X, Move->Velocity.Y, 0.f);
+	const float MaxSpeed = Move->GetMaxSpeed();
+	if (Planar.Size() > MaxSpeed)
+	{
+		const FVector Clamped = Planar.GetSafeNormal() * MaxSpeed;
+		Move->Velocity.X = Clamped.X;
+		Move->Velocity.Y = Clamped.Y;
+	}
+}
+
+void ADreamPlayerCharacter::FinishDodge()
+{
+	EndDodgeMovement();
+	bIsDodging = false;
 }
 
 void ADreamPlayerCharacter::EndInvulnerability()
@@ -693,7 +765,9 @@ void ADreamPlayerCharacter::StartBlocking()
 		return;
 	}
 	bIsBlocking = true;
+	++Counters.Blocks;
 	BlockStartTime = GetWorld()->GetTimeSeconds();
+	PlayDreamAnim(EDreamAnim::BlockIdle, -1.f, true, false, true, 0.08f, 0.12f);
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	SavedMaxWalkSpeed = Move->MaxWalkSpeed;
@@ -710,6 +784,13 @@ void ADreamPlayerCharacter::StopBlocking()
 		return;
 	}
 	bIsBlocking = false;
+	if (UDreamAnimInstance* Anim = GetDreamAnim())
+	{
+		if (Anim->IsPlayingAction(EDreamAnim::BlockIdle))
+		{
+			Anim->StopAction(0.12f);
+		}
+	}
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->MaxWalkSpeed = SavedMaxWalkSpeed;
 	Move->bOrientRotationToMovement = !LockOnTarget.IsValid();
@@ -746,6 +827,8 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 			Attacker->Attributes->ApplyPoiseDamage(Attacker->Attributes->MaxPoise + 1000.f);
 			Attacker->ApplyKnockback(-Direction, 350.f);
 		}
+		++Counters.Parries;
+		PlayDreamAnim(EDreamAnim::Parry, -1.f, false, false, true, 0.04f, 0.15f);
 		OnParried(Attacker);
 		return;
 	}
@@ -808,8 +891,8 @@ bool ADreamPlayerCharacter::TrySpecialAttack()
 		}
 	}
 
-	const bool bMagic = Weapon->WeaponCategory == EDreamWeaponCategory::Magic;
-	PlayDreamAnim(bMagic ? EDreamAnim::CastHeavy : EDreamAnim::AttackHeavy, Weapon->SpecialRecovery, false, false, false, 0.06f, 0.15f);
+	++Counters.Specials;
+	PlaySpecialAnimation(Weapon);
 	OnSpecialAttack(Weapon->SpecialAttack);
 
 	FTimerManager& Timers = GetWorldTimerManager();
@@ -896,8 +979,63 @@ void ADreamPlayerCharacter::ExecuteSpecial()
 	}
 }
 
+void ADreamPlayerCharacter::PlaySpecialAnimation(const UDreamWeaponData* Weapon)
+{
+	const float Duration = FMath::Max(Weapon->SpecialRecovery, Weapon->SpecialHitDelay + 0.05f);
+	switch (Weapon->SpecialAttack)
+	{
+	case EDreamSpecialAttack::Sweep:
+		// Barrido con el bate: si no hay animación propia, el golpe normal (que sí mueve el bate)
+		// más una vuelta entera del cuerpo justo cuando el golpe impacta.
+		if (!PlayDreamAnim(EDreamAnim::SpecialSweep, Duration, false, false, false, 0.05f, 0.15f))
+		{
+			PlayDreamAnim(EDreamAnim::AttackLight, Weapon->SpecialHitDelay + 0.25f, false, false, false, 0.05f, 0.15f);
+			SpecialSpinDelay = FMath::Max(Weapon->SpecialHitDelay - 0.18f, 0.f);
+			SpecialSpinLeft = 360.f;
+		}
+		break;
+	case EDreamSpecialAttack::Slam:
+		if (!PlayDreamAnim(EDreamAnim::SpecialSlam, Duration, false, false, false, 0.05f, 0.15f))
+		{
+			PlayDreamAnim(EDreamAnim::AttackHeavy, Duration, false, false, false, 0.05f, 0.15f);
+		}
+		break;
+	default:
+		if (!PlayDreamAnim(EDreamAnim::SpecialCast, Duration, false, false, false, 0.05f, 0.15f))
+		{
+			PlayDreamAnim(EDreamAnim::CastHeavy, Duration, false, false, false, 0.05f, 0.15f);
+		}
+		break;
+	}
+}
+
+void ADreamPlayerCharacter::TickSpecial(float DeltaSeconds)
+{
+	if (SpecialSpinLeft <= 0.f)
+	{
+		return;
+	}
+	if (SpecialSpinDelay > 0.f)
+	{
+		SpecialSpinDelay -= DeltaSeconds;
+		return;
+	}
+	// Durante la vuelta nada más gira al personaje.
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->bOrientRotationToMovement = false;
+	Move->bUseControllerDesiredRotation = false;
+
+	// Una vuelta completa en ~0,3 s.
+	const float Step = FMath::Min(SpecialSpinLeft, 1200.f * DeltaSeconds);
+	SpecialSpinLeft -= Step;
+	AddActorWorldRotation(FRotator(0.f, Step, 0.f));
+}
+
 void ADreamPlayerCharacter::FinishSpecial()
 {
+	SpecialSpinLeft = 0.f;
+	GetCharacterMovement()->bOrientRotationToMovement = !LockOnTarget.IsValid() && !bIsBlocking;
+	GetCharacterMovement()->bUseControllerDesiredRotation = LockOnTarget.IsValid() || bIsBlocking;
 	bPerformingSpecial = false;
 	bIsAttacking = false;
 }
@@ -909,6 +1047,7 @@ void ADreamPlayerCharacter::SetClimbing(bool bClimbing)
 	bIsClimbing = bClimbing;
 	if (bClimbing)
 	{
+		++Counters.Climbs;
 		StopBlocking();
 		SetLockOnTarget(nullptr);
 	}
@@ -966,6 +1105,10 @@ void ADreamPlayerCharacter::ToggleLockOn()
 	else
 	{
 		SetLockOnTarget(FindLockOnCandidate());
+	}
+	if (LockOnTarget.IsValid())
+	{
+		++Counters.LockOns;
 	}
 }
 

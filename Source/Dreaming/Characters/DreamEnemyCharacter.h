@@ -38,7 +38,7 @@ public:
 	float AggroRange = 1500.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
-	float AttackRange = 170.f;
+	float AttackRange = 80.f;
 
 	/** Pausa entre ataques. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")

@@ -28,6 +28,9 @@ private:
 	EVisibility GetDeathVisibility() const;
 	EVisibility GetCatVisibility() const;
 	FText GetCatText() const;
+	EVisibility GetObjectiveVisibility() const;
+	FText GetObjectiveText() const;
+	FSlateColor GetObjectiveColor() const;
 	EVisibility GetGameplayVisibility() const;
 
 	TWeakObjectPtr<ADreamHUD> OwnerHUD;

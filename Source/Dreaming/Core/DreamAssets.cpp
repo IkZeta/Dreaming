@@ -1,6 +1,7 @@
 #include "Core/DreamAssets.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/DreamAnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -54,6 +55,9 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 	Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Cat->SetupAttachment(Parent);
 	Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	// Animación nativa (reposo y hablar) si están importadas A_SinisterCat_*.
+	Cat->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+	Cat->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
 	Cat->RegisterComponent();
 	// Flota respirando y moviendo la cola.
 	if (UAnimSequence* Idle = LoadAnim(TEXT("SinisterCat"), TEXT("Idle")))

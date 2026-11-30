@@ -28,6 +28,15 @@ enum class EDreamAnim : uint8
 	StandUp,
 	FallHole,
 	Talk,
+	/** Especiales de arma: barrido (bate), golpe al suelo (almohada) y conjuro (libro, pistola de dedos). */
+	SpecialSweep,
+	SpecialSlam,
+	SpecialCast,
+	/** Guardia levantada (en bucle) y parry. */
+	BlockIdle,
+	Parry,
+	/** Subir o bajar una escalera de mano (en bucle). */
+	ClimbLadder,
 	/** Ninguna (valor por defecto de NextLoop). */
 	None,
 	MAX UMETA(Hidden)

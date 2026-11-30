@@ -76,7 +76,9 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		return;
 	}
 
-	if (Distance > AttackRange)
+	// Distancia de borde a borde de las cápsulas: la misma que usa el golpe.
+	const float Gap = Distance - GetCapsuleComponent()->GetScaledCapsuleRadius() - Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	if (Gap > AttackRange)
 	{
 		// No se tira solo a los agujeros: solo caen si los empujan.
 		const FVector Dir = ToPlayer.GetSafeNormal2D();
@@ -141,6 +143,7 @@ void ADreamEnemyCharacter::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
 	if (Player)
 	{
 		Player->AddReality(RealityReward);
+		Player->NotifyEnemyDefeated();
 	}
 
 	GetCharacterMovement()->StopMovementImmediately();

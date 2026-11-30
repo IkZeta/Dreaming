@@ -219,13 +219,8 @@ void ADreamHUD::ShowCatLine(const FText& InLine, float Duration)
 	CatLineTimeLeft = FMath::Max(Duration, 1.f);
 }
 
-FText ADreamHUD::GetCatLineText() const
+FText ADreamHUD::FormatWithKeys(const FText& InText) const
 {
-	if (CatLineTimeLeft <= 0.f)
-	{
-		return FText::GetEmpty();
-	}
-
 	FFormatNamedArguments Args;
 	for (const TCHAR* Id : { TEXT("Move"), TEXT("Look"), TEXT("Attack"), TEXT("Heavy"), TEXT("Dodge"), TEXT("Interact"),
 							 TEXT("Heal"), TEXT("LockOn"), TEXT("Switch"), TEXT("Block"), TEXT("Special") })
@@ -233,7 +228,39 @@ FText ADreamHUD::GetCatLineText() const
 		const FName ActionId = FCString::Strcmp(Id, TEXT("Switch")) == 0 ? FName(TEXT("SwitchWeapon")) : FName(Id);
 		Args.Add(Id, FText::Format(LOCTEXT("KeyBracketFmt", "[{0}]"), GetKeyLabel(ActionId)));
 	}
-	return FText::Format(CatLine, Args);
+	return FText::Format(InText, Args);
+}
+
+FText ADreamHUD::GetCatLineText() const
+{
+	return CatLineTimeLeft > 0.f ? FormatWithKeys(CatLine) : FText::GetEmpty();
+}
+
+void ADreamHUD::SetTutorialObjective(const FText& InObjective)
+{
+	TutorialObjective = InObjective;
+	bTutorialObjectiveDone = false;
+}
+
+void ADreamHUD::CompleteTutorialObjective()
+{
+	bTutorialObjectiveDone = true;
+}
+
+void ADreamHUD::ClearTutorialObjective()
+{
+	TutorialObjective = FText::GetEmpty();
+	bTutorialObjectiveDone = false;
+}
+
+FText ADreamHUD::GetTutorialObjectiveText() const
+{
+	if (TutorialObjective.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(LOCTEXT("ObjectiveFmt", "{0}  {1}"),
+		FText::FromString(bTutorialObjectiveDone ? TEXT("\u2714") : TEXT("\u25C6")), FormatWithKeys(TutorialObjective));
 }
 
 void ADreamHUD::RequestLevelUp(EDreamStat Stat)

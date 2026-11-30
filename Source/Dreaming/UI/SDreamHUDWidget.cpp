@@ -130,37 +130,55 @@ void SDreamHUDWidget::Construct(const FArguments& InArgs)
 			]
 		]
 
-		// El gato misterioso (tutorial), arriba en el centro
+		// El gato misterioso (tutorial) y el objetivo actual, arriba en el centro
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
 		.VAlign(VAlign_Top)
 		.Padding(0.f, 70.f, 0.f, 0.f)
 		[
-			SNew(SBorder)
-			.Visibility(this, &SDreamHUDWidget::GetCatVisibility)
-			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.BorderBackgroundColor(FLinearColor(0.05f, 0.03f, 0.1f, 0.8f))
-			.Padding(FMargin(22.f, 12.f))
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 			[
-				SNew(SBox)
-				.MaxDesiredWidth(760.f)
+					SNew(SBorder)
+					.Visibility(this, &SDreamHUDWidget::GetCatVisibility)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FLinearColor(0.05f, 0.03f, 0.1f, 0.8f))
+					.Padding(FMargin(22.f, 12.f))
+					[
+						SNew(SBox)
+						.MaxDesiredWidth(760.f)
+						[
+							SNew(SVerticalBox)
+							+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
+							[
+								SNew(STextBlock)
+								.Font(SmallFont)
+								.ColorAndOpacity(FLinearColor(0.75f, 0.6f, 1.f))
+								.Text(LOCTEXT("CatName", "Mysterious cat"))
+							]
+							+ SVerticalBox::Slot().AutoHeight()
+							[
+								SNew(STextBlock)
+								.Font(PromptFont)
+								.AutoWrapText(true)
+								.ColorAndOpacity(DreamHUDStyle::TextColor)
+								.Text(this, &SDreamHUDWidget::GetCatText)
+							]
+						]
+					]
+			]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(0.f, 10.f, 0.f, 0.f)
+			[
+				SNew(SBorder)
+				.Visibility(this, &SDreamHUDWidget::GetObjectiveVisibility)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(0.f, 0.f, 0.f, 0.5f))
+				.Padding(FMargin(16.f, 6.f))
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 4.f)
-					[
-						SNew(STextBlock)
-						.Font(SmallFont)
-						.ColorAndOpacity(FLinearColor(0.75f, 0.6f, 1.f))
-						.Text(LOCTEXT("CatName", "Mysterious cat"))
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock)
-						.Font(PromptFont)
-						.AutoWrapText(true)
-						.ColorAndOpacity(DreamHUDStyle::TextColor)
-						.Text(this, &SDreamHUDWidget::GetCatText)
-					]
+					SNew(STextBlock)
+					.Font(SmallFont)
+					.ColorAndOpacity(this, &SDreamHUDWidget::GetObjectiveColor)
+					.Text(this, &SDreamHUDWidget::GetObjectiveText)
 				]
 			]
 		]
@@ -293,6 +311,24 @@ EVisibility SDreamHUDWidget::GetCatVisibility() const
 {
 	const ADreamHUD* HUD = OwnerHUD.Get();
 	return (HUD && HUD->IsCatSpeaking()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+}
+
+EVisibility SDreamHUDWidget::GetObjectiveVisibility() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	return (HUD && HUD->HasTutorialObjective()) ? EVisibility::HitTestInvisible : EVisibility::Collapsed;
+}
+
+FText SDreamHUDWidget::GetObjectiveText() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	return HUD ? HUD->GetTutorialObjectiveText() : FText::GetEmpty();
+}
+
+FSlateColor SDreamHUDWidget::GetObjectiveColor() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	return (HUD && HUD->IsTutorialObjectiveDone()) ? FSlateColor(FLinearColor(0.55f, 1.f, 0.6f)) : FSlateColor(FLinearColor(1.f, 0.85f, 0.5f));
 }
 
 FText SDreamHUDWidget::GetCatText() const

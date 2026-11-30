@@ -11,6 +11,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -280,32 +281,67 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 	}
 
 	const UDreamWeaponData* Weapon = EquippedWeapon;
-	const float Range = Weapon ? Weapon->MeleeRange : 120.f;
-	const float Radius = Weapon ? Weapon->MeleeRadius : 45.f;
+	const float Reach = Weapon ? Weapon->MeleeRange : 110.f;
+	const float ArcDegrees = Weapon ? Weapon->GetMeleeArc(bHeavy) : (bHeavy ? 140.f : 110.f);
 	const float Damage = Weapon ? Weapon->CalculateDamage(Attributes->Stats, bHeavy) : UnarmedDamage * (bHeavy ? 1.5f : 1.f);
 	const float Knockback = Weapon ? Weapon->GetKnockback(bHeavy) : 300.f;
 	const float PoiseDmg = Weapon ? Weapon->GetPoiseDamage(bHeavy) : 8.f;
 
-	const FVector Forward = GetActorForwardVector();
-	const FVector Start = GetActorLocation() + Forward * GetCapsuleComponent()->GetScaledCapsuleRadius();
-	const FVector End = Start + Forward * Range;
+	// Golpe en arco delante del personaje. El alcance se mide de borde a borde de las cápsulas,
+	// así un enemigo grande se golpea desde la misma distancia "visual" que uno pequeño.
+	const UCapsuleComponent* MyCapsule = GetCapsuleComponent();
+	const float MyRadius = MyCapsule->GetScaledCapsuleRadius();
+	const float MyHalfHeight = MyCapsule->GetScaledCapsuleHalfHeight();
+	const FVector MyLocation = GetActorLocation();
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	const float HalfArcCos = FMath::Cos(FMath::DegreesToRadians(ArcDegrees * 0.5f));
 
+	TArray<FOverlapResult> Overlaps;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamMelee), false, this);
-	TArray<FHitResult> Hits;
-	World->SweepMultiByChannel(Hits, Start, End, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(Radius), Params);
+	World->OverlapMultiByChannel(Overlaps, MyLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(MyRadius + Reach + 150.f), Params);
 
 	TSet<ADreamCharacterBase*> AlreadyHit;
-	for (const FHitResult& Hit : Hits)
+	for (const FOverlapResult& Overlap : Overlaps)
 	{
-		ADreamCharacterBase* Target = Cast<ADreamCharacterBase>(Hit.GetActor());
-		if (!Target || AlreadyHit.Contains(Target) || !IsHostileTo(Target))
+		ADreamCharacterBase* Target = Cast<ADreamCharacterBase>(Overlap.GetActor());
+		if (!Target || AlreadyHit.Contains(Target) || !IsHostileTo(Target) || Target->IsDead())
 		{
 			continue;
 		}
-		AlreadyHit.Add(Target);
 
-		const FVector Direction = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-		Target->ReceiveDreamHit(Damage, PoiseDmg, Direction, Knockback, this);
+		const UCapsuleComponent* TargetCapsule = Target->GetCapsuleComponent();
+		const FVector ToTarget = Target->GetActorLocation() - MyLocation;
+		const float Gap = ToTarget.Size2D() - MyRadius - TargetCapsule->GetScaledCapsuleRadius();
+		if (Gap > Reach)
+		{
+			continue; // demasiado lejos
+		}
+
+		// En arco por delante. Si está pegado a nosotros, vale con que no esté detrás.
+		const float Facing = FVector::DotProduct(Forward, ToTarget.GetSafeNormal2D());
+		if (Facing < (Gap < 20.f ? 0.f : HalfArcCos))
+		{
+			continue;
+		}
+
+		// A una altura alcanzable (no golpea a quien está en otro piso).
+		const float VerticalGap = FMath::Abs(ToTarget.Z) - MyHalfHeight - TargetCapsule->GetScaledCapsuleHalfHeight();
+		if (VerticalGap > 40.f)
+		{
+			continue;
+		}
+
+		// Sin atravesar paredes.
+		FCollisionQueryParams WallParams(SCENE_QUERY_STAT(DreamMeleeWall), false, this);
+		WallParams.AddIgnoredActor(Target);
+		const FVector Chest = MyLocation + FVector(0.f, 0.f, MyHalfHeight * 0.3f);
+		if (World->LineTraceTestByChannel(Chest, Target->GetActorLocation(), ECC_WorldStatic, WallParams))
+		{
+			continue;
+		}
+
+		AlreadyHit.Add(Target);
+		Target->ReceiveDreamHit(Damage, PoiseDmg, ToTarget.GetSafeNormal2D(), Knockback, this);
 		NotifyHitLanded(Target);
 	}
 }

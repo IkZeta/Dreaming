@@ -19,6 +19,12 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 
 ### Tutorial en el desván (guiado por el gato misterioso, como en Dreamed)
 
+El gato va paso a paso (`ADreamTutorialDirector`): aparece junto a Kroker, le habla mirándole, deja el
+objetivo en pantalla ("Coge el bate [F]") y no pasa al siguiente hasta que lo hace. Si Kroker ya va más
+adelante (sabe jugar), los pasos se saltan solos. Orden: moverse, mirar, bate, pijama, atacar, Foox,
+voltereta, bloquear/parry, fijar objetivo, más Foox, especial contra el Matón, tirarlo al agujero y bajar
+por la escalera de mano.
+
 El desván es un **pasillo largo y estrecho** (unos 72 m de largo por 6 m de ancho, con vigas en el techo y trastos
 alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y lleva al siguiente. Al final se abre
 la sala del Matón (20 x 24 m, con el agujero en el centro) y, tras ella, las escaleras a la habitación.
@@ -83,8 +89,12 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
 - **Bloqueo** (clic derecho / LB, mantener): para parte del daño según el arma, a cambio de estamina.
   Sin estamina, la guardia se rompe. **Parry**: si se bloquea justo antes del golpe (0,2 s), no hay daño
   y el atacante se queda sin postura.
-- **Voltereta** (Shift / B): recorre unos 5 m (paso atrás de ~3 m si no hay dirección), con
-  invulnerabilidad durante los primeros 0,4 s. No hay salto.
+- **Voltereta** (Shift / B): recorre unos 3,4 m en 0,34 s (paso atrás de ~2 m si no hay dirección), con
+  invulnerabilidad los primeros 0,3 s. Al acabar el desplazamiento ya se puede andar y enlaza con la carrera.
+  No hay salto.
+- **Cola de acciones**: lo que se pulsa hasta 0,3 s antes de acabar un ataque o una voltereta sale en cuanto se puede.
+- **Golpes**: arco delante del personaje (bate: 120°, el pesado un 30 % más), con alcance medido de borde a borde
+  de las cápsulas y sin atravesar paredes.
 - **Fijar objetivo** (Q / R3): pulsar fija; con varios enemigos, volver a pulsar pasa al siguiente.
   Mantener lo suelta.
 

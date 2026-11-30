@@ -31,6 +31,12 @@ namespace
 		case EDreamAnim::StandUp: return TEXT("StandUp");
 		case EDreamAnim::FallHole: return TEXT("FallHole");
 		case EDreamAnim::Talk: return TEXT("Talk");
+		case EDreamAnim::SpecialSweep: return TEXT("SpecialSweep");
+		case EDreamAnim::SpecialSlam: return TEXT("SpecialSlam");
+		case EDreamAnim::SpecialCast: return TEXT("SpecialCast");
+		case EDreamAnim::BlockIdle: return TEXT("BlockIdle");
+		case EDreamAnim::Parry: return TEXT("Parry");
+		case EDreamAnim::ClimbLadder: return TEXT("ClimbLadder");
 		default: return TEXT("");
 		}
 	}
