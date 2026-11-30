@@ -690,7 +690,51 @@ def bed_anims():
         (0, merge(up_both, {"body": (0, 0, 0)})), (12, merge(slam_both, {"body": (0, 10, 0)})),
         (24, merge(up_both, {"body": (0, 0, 0)})),
     ])
-    return [idle, walk, attack_l, attack_h, hit, die, fall]
+    return [idle, walk, attack_l, attack_h, hit, die, fall, bed_grab()]
+
+
+def _aim(rest_dir, target_dir, parent=None):
+    """Giro (Euler XYZ en grados, ejes de la armadura) que lleva un hueso de rest_dir a target_dir,
+    sabiendo que su padre ya está girado 'parent' (Quaternion). Devuelve (euler, giro total del hueso)."""
+    parent = parent or Quaternion()
+    v = Vector(rest_dir).normalized()
+    want = (parent.inverted() @ Vector(target_dir).normalized())
+    q = v.rotation_difference(want)
+    e = q.to_euler("XYZ")
+    return tuple(math.degrees(a) for a in e), parent @ q
+
+
+def bed_grab():
+    """Escena del jefe: la Cama estira el brazo izquierdo (el de la puerta) hasta Kroker, lo levanta y lo
+    lanza hacia su izquierda. 2,25 s. El brazo crece (escala del hombro) para llegar lejos sin huecos."""
+    # direcciones de descanso de los huesos del brazo izquierdo (de assets_characters.bed_boss)
+    up_r, lo_r, cl_r = (0.75, -0.55, 0.45), (0.25, -0.95, -0.2), (0.11, -0.43, -0.09)
+
+    def arm(d_up, d_lo, d_cl, scale=1.0):
+        e_up, q_up = _aim(up_r, d_up)
+        e_lo, q_lo = _aim(lo_r, d_lo, q_up)
+        e_cl, _ = _aim(cl_r, d_cl, q_lo)
+        return {"arm_l_upper": e_up, "arm_l_lower": e_lo, "arm_l_claw": e_cl, "~arm_l_upper": scale}
+
+    rest = arm(up_r, lo_r, cl_r)
+    # 0-0,9 s: amaga hacia atrás y estira el brazo hacia delante, un poco hacia la puerta, bajando a Kroker
+    windup = merge(arm((0.5, 0.4, 0.8), (0.3, -0.3, 0.9), (0.2, -0.8, 0.3)), {"body": (-5, 0, 0), "@body": (0, 15, 5)})
+    reach_dir = (0.12, -1.0, -0.03)
+    reach = merge(arm(reach_dir, reach_dir, (0.1, -1.0, -0.3), scale=3.2),
+                  {"body": (7, 0, -4), "@body": (0, -60, -12), "arm_r_upper": (0, 10, 10)})
+    # 0,9-1,7 s: lo recoge y lo levanta delante, con la pinza a menos de 2,5 m del suelo
+    pull = merge(arm((0.35, -0.9, 0.1), (0.1, -0.9, -0.3), (0.0, -0.6, -0.8), scale=1.7), {"@body": (0, -25, -4)})
+    lift = merge(arm((0.45, -0.65, 0.35), (-0.05, -0.75, -0.55), (0.0, -0.3, -1.0), scale=1.0),
+                 {"body": (-4, 2, 0), "@body": (0, 0, 6)})
+    # 1,7-2,25 s: barre hacia su izquierda (la puerta) y suelta
+    cock = merge(arm((0.1, -0.9, 0.35), (-0.4, -0.8, -0.2), (-0.4, -0.6, -0.6), scale=1.0), {"body": (0, -4, -10)})
+    throw = merge(arm((0.8, -0.8, 0.1), (1.0, -0.5, 0.0), (1.0, -0.3, 0.15), scale=1.15), {"body": (0, 6, 14), "@body": (6, 0, 0)})
+    anim = Anim("Grab", 68, keys=[
+        (0, rest), (9, windup), (24, reach), (30, reach), (40, pull), (51, lift),
+        (55, cock), (59, throw), (62, throw), (68, rest),
+    ])
+    anim.lag_scale = 0.5
+    return anim
 
 
 # --------------------------------------------------------------------------------------------

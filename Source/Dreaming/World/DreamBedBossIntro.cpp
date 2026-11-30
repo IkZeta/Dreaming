@@ -292,10 +292,16 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 
 FVector ADreamBedBossIntro::GetHandHoldLocation() const
 {
+	// hand_grab si el modelo lo tiene; si no, la pinza del brazo izquierdo (el que agarra en A_BedBoss_Grab).
 	static const FName HandBone(TEXT("hand_grab"));
-	if (bBedGrabAnim && BedMesh && BedMesh->GetBoneIndex(HandBone) != INDEX_NONE)
+	static const FName ClawBone(TEXT("arm_l_claw"));
+	if (bBedGrabAnim && BedMesh)
 	{
-		return BedMesh->GetBoneLocation(HandBone) - FVector(0.f, 0.f, 70.f);
+		const FName Bone = BedMesh->GetBoneIndex(HandBone) != INDEX_NONE ? HandBone : ClawBone;
+		if (BedMesh->GetBoneIndex(Bone) != INDEX_NONE)
+		{
+			return BedMesh->GetBoneLocation(Bone) - FVector(0.f, 0.f, 70.f);
+		}
 	}
 	return GrabHand->GetComponentLocation() - FVector(0.f, 0.f, 60.f);
 }
