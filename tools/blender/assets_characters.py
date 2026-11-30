@@ -507,6 +507,7 @@ def sinister_cat(collection=None):
     tail = [Vector((0, 0.46, z + 0.02)), Vector((0, 0.56, z + 0.1)), Vector((0, 0.58, z + 0.28)),
             Vector((0, 0.5, z + 0.42)), Vector((0, 0.38, z + 0.44)), Vector((0, 0.32, z + 0.36))]
     A.tube(fur, tail, radii=[0.045, 0.042, 0.04, 0.036, 0.03, 0.02], segs=10, bone="tail_01", outline=True)
+    A.sphere(fur, 0.022, loc=tuple(tail[-1]), segs=10, rings=6, bone="tail_01")  # punta redonda, sin hueco
     A.torus(stripe, 0.043, 0.008, 12, 4, loc=tail[2], rot=(0, 90, 0), bone="tail_01", outline=False)
     A.add_outline("#0c0710", 0.01)
     obj = A.build()

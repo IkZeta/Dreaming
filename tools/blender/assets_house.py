@@ -119,11 +119,39 @@ def attic_roof(collection=None):
     for k in range(int(L / 0.25)):
         c = d * (0.125 + k * 0.25)
         A.box(a if k % 2 else b, (4.0, 0.24, 0.05), (0, c.y + 0.03, c.z + 0.03), rot=(ang, 0, 0), smooth=None, outline=False)
+    # tablero de fondo detrás de las tablas: sin rendijas por las que se vea el cielo, también en el alero
+    n = Vector((0, -math.sin(math.radians(ang)), math.cos(math.radians(ang))))
+    back = d * (L / 2 - 0.1) + n * 0.09
+    A.box(b, (4.02, 0.02, L + 0.2), (0, back.y, back.z), rot=(ang - 90, 0, 0), smooth=None, outline=False)
     for i in range(5):
         x = -2 + i * 1.0
         mid = d * (L / 2)
         A.box(beam, (0.16, L + 0.1, 0.2), (x, mid.y - 0.06, mid.z - 0.06), rot=(ang, 0, 0), bevel=0.01, smooth=None,
               outline=False)
+    return A.build()
+
+
+def ceiling_tile(collection=None, wood=False):
+    """Techo de 4 x 4 m que se ve desde abajo (cara a -Z), pivote en esa cara. De yeso con moldura de
+    cuadros (habitaciones) o de tablas con viguetas (SM_Ceiling_4m_Wood, para el desván)."""
+    name = "SM_Ceiling_4m_Wood" if wood else "SM_Ceiling_4m"
+    A = Asset(name, collection)
+    if wood:
+        a = M("M_Roof_A", "roof_a", roughness=0.85)
+        b = M("M_Roof_B", "roof_b", roughness=0.85)
+        beam = M("M_Beam", "beam", roughness=0.8)
+        A.box(b, (4.0, 4.0, 0.03), (0, 0, 0.065), smooth=None, outline=False)
+        for k in range(16):
+            A.box(a if k % 2 else b, (4.0, 0.24, 0.05), (0, -2.0 + 0.125 + k * 0.25, 0.025), smooth=None, outline=False)
+        for i in range(4):
+            A.box(beam, (0.16, 4.0, 0.18), (-1.5 + i * 1.0, 0, -0.09), bevel=0.01, smooth=None, outline=False)
+    else:
+        plaster = M("M_Ceiling_Plaster", "#cdc4ea", roughness=0.9)
+        trim = M("M_Wall_Trim", "trim", roughness=0.7)
+        A.box(plaster, (4.0, 4.0, 0.05), (0, 0, 0.025), smooth=None, outline=False)
+        for c in (-1.0, 1.0):
+            A.box(trim, (4.0, 0.06, 0.03), (0, c, -0.015), smooth=None, outline=False)
+            A.box(trim, (0.06, 4.0, 0.03), (c, 0, -0.015), smooth=None, outline=False)
     return A.build()
 
 

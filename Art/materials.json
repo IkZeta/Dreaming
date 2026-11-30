@@ -970,6 +970,19 @@
   "outline": false,
   "roughness": 0.75
  },
+ "M_Ceiling_Plaster": {
+  "coat": 0.0,
+  "color": [
+   0.6105,
+   0.55201,
+   0.82279
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.9
+ },
  "M_Clock": {
   "coat": 0.0,
   "color": [
