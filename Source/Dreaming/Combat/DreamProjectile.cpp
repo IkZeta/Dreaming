@@ -77,6 +77,10 @@ void ADreamProjectile::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor
 	}
 
 	Target->ReceiveDreamHit(Damage, PoiseDamage, Direction, Knockback, Attacker);
+	if (Attacker)
+	{
+		Attacker->NotifyHitLanded(Target);
+	}
 	OnImpact(GetActorLocation());
 	Destroy();
 }

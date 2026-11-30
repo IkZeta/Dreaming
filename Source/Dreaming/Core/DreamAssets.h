@@ -37,6 +37,7 @@ namespace DreamAssets
 	inline const TCHAR* NightLightFloor = TEXT("/Game/Dreaming/World/SM_NightLight_Floor.SM_NightLight_Floor");
 	inline const TCHAR* DreamHole = TEXT("/Game/Dreaming/World/SM_DreamHole.SM_DreamHole");
 	inline const TCHAR* RealityShard = TEXT("/Game/Dreaming/World/SM_RealityShard.SM_RealityShard");
+	inline const TCHAR* Ladder = TEXT("/Game/Dreaming/World/SM_Ladder.SM_Ladder");
 	inline const TCHAR* RealityStain = TEXT("/Game/Dreaming/World/SM_RealityStain.SM_RealityStain");
 
 	/** Carga un esqueleto/malla sin avisos si no existe. */

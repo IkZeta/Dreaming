@@ -117,6 +117,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator);
 
+	/** Avisa de que un golpe nuestro ha alcanzado a Target (el jugador lo usa para cargar el especial). */
+	virtual void NotifyHitLanded(ADreamCharacterBase* Target) {}
+
 	/** Empuja al personaje (sin daño). Útil para trampas, jefes o hechizos de viento. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	void ApplyKnockback(FVector Direction, float Force);

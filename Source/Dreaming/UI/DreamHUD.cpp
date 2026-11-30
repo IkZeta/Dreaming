@@ -40,16 +40,17 @@ FText ADreamHUD::GetKeyLabel(FName ActionId) const
 	const bool bPad = IsUsingGamepad();
 
 	// Los nombres de botones de mando son genéricos (Xbox / PlayStation).
-	if (ActionId == TEXT("Interact"))		{ return bPad ? LOCTEXT("PadA", "A / Cross") : FText::FromString(TEXT("E")); }
+	if (ActionId == TEXT("Interact"))		{ return bPad ? LOCTEXT("PadA", "A / Cross") : FText::FromString(TEXT("F")); }
 	if (ActionId == TEXT("Heal"))			{ return bPad ? LOCTEXT("PadX", "X / Square") : FText::FromString(TEXT("R")); }
 	if (ActionId == TEXT("SwitchWeapon"))	{ return bPad ? LOCTEXT("PadRight", "D-pad Right") : FText::FromString(TEXT("Tab")); }
 	if (ActionId == TEXT("Move"))			{ return bPad ? LOCTEXT("PadLeftStick", "Left stick") : FText::FromString(TEXT("WASD")); }
 	if (ActionId == TEXT("Look"))			{ return bPad ? LOCTEXT("PadRightStick", "Right stick") : LOCTEXT("KeyMouse", "Mouse"); }
 	if (ActionId == TEXT("Attack"))			{ return bPad ? LOCTEXT("PadRB", "RB / R1") : LOCTEXT("KeyLMB", "Left click"); }
-	if (ActionId == TEXT("Heavy"))			{ return bPad ? LOCTEXT("PadRT", "RT / R2") : LOCTEXT("KeyRMB", "Right click"); }
-	if (ActionId == TEXT("Dodge"))			{ return bPad ? LOCTEXT("PadBDodge", "B / Circle") : LOCTEXT("KeySpace", "Space"); }
-	if (ActionId == TEXT("Jump"))			{ return bPad ? LOCTEXT("PadY", "Y / Triangle") : FText::FromString(TEXT("F")); }
-	if (ActionId == TEXT("LockOn"))			{ return bPad ? LOCTEXT("PadR3", "R3") : LOCTEXT("KeyMMB", "Middle click / Q"); }
+	if (ActionId == TEXT("Heavy"))			{ return bPad ? LOCTEXT("PadRT", "RT / R2") : LOCTEXT("KeyHoldLMB", "Hold left click"); }
+	if (ActionId == TEXT("Block"))			{ return bPad ? LOCTEXT("PadLB", "LB / L1") : LOCTEXT("KeyRMB", "Right click"); }
+	if (ActionId == TEXT("Special"))		{ return bPad ? LOCTEXT("PadLT", "LT / L2") : LOCTEXT("KeySpace", "Space"); }
+	if (ActionId == TEXT("Dodge"))			{ return bPad ? LOCTEXT("PadBDodge", "B / Circle") : FText::FromString(TEXT("Shift")); }
+	if (ActionId == TEXT("LockOn"))			{ return bPad ? LOCTEXT("PadR3", "R3") : LOCTEXT("KeyLockOn", "Q / Middle click"); }
 	if (ActionId == TEXT("Back"))			{ return bPad ? LOCTEXT("PadB", "B / Circle") : LOCTEXT("KeyBack", "Esc / Backspace"); }
 	return FText::GetEmpty();
 }
@@ -227,7 +228,7 @@ FText ADreamHUD::GetCatLineText() const
 
 	FFormatNamedArguments Args;
 	for (const TCHAR* Id : { TEXT("Move"), TEXT("Look"), TEXT("Attack"), TEXT("Heavy"), TEXT("Dodge"), TEXT("Interact"),
-							 TEXT("Heal"), TEXT("LockOn"), TEXT("Switch"), TEXT("Jump") })
+							 TEXT("Heal"), TEXT("LockOn"), TEXT("Switch"), TEXT("Block"), TEXT("Special") })
 	{
 		const FName ActionId = FCString::Strcmp(Id, TEXT("Switch")) == 0 ? FName(TEXT("SwitchWeapon")) : FName(Id);
 		Args.Add(Id, FText::Format(LOCTEXT("KeyBracketFmt", "[{0}]"), GetKeyLabel(ActionId)));

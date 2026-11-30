@@ -24,7 +24,7 @@ alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y
 la sala del Matón (20 x 24 m, con el agujero en el centro) y, tras ella, las escaleras a la habitación.
 
 Disposición (X a lo largo del pasillo, en cm): despertar 200, bate 900, pijama 1650, primera tanda de Foox 2700-3100,
-segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), escaleras 9250-10150, habitación del jefe
+segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), trampilla con escalera de mano en X 9570 (baja 4 m), habitación del jefe
 10200-12400 (4 m más abajo) y pasillo de la casa al norte, con la primera lucecita en X 10800.
 
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
@@ -71,6 +71,22 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
 - **Gotas para los ojos** (el "estus" de Dreaming, sustituyen a la antigua leche caliente): tras la **primera
   subida de nivel** el gato se las regala a Kroker. Tienen 3 cargas, curan el 40 % de la vida y se recargan cada
   vez que descansas. Hasta entonces no hay forma de curarse.
+
+## Combate
+
+- **Ataque ligero y pesado** con el arma equipada (con ratón: pulsar o mantener el clic izquierdo).
+- **Ataque especial** (Espacio / LT): distinto con cada arma y se carga acertando golpes.
+  - Bate: 2 golpes. Barrido amplio (220°) con mucho empuje, ideal para tirar enemigos a los agujeros.
+  - Almohada: 3 golpes. Almohadazo al suelo que aparta a todos alrededor.
+  - Libro de cuentos: 3 golpes. Abanico de 5 páginas encantadas.
+  - Pistola de dedos: 4 golpes. Un "¡BANG!" enorme.
+- **Bloqueo** (clic derecho / LB, mantener): para parte del daño según el arma, a cambio de estamina.
+  Sin estamina, la guardia se rompe. **Parry**: si se bloquea justo antes del golpe (0,2 s), no hay daño
+  y el atacante se queda sin postura.
+- **Voltereta** (Shift / B): recorre unos 5 m (paso atrás de ~3 m si no hay dirección), con
+  invulnerabilidad durante los primeros 0,4 s. No hay salto.
+- **Fijar objetivo** (Q / R3): pulsar fija; con varios enemigos, volver a pulsar pasa al siguiente.
+  Mantener lo suelta.
 
 ## Stats
 

@@ -12,6 +12,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "World/DreamBedBossIntro.h"
 #include "World/DreamItemPickup.h"
+#include "World/DreamLadder.h"
 #include "World/DreamNightLight.h"
 #include "World/DreamTutorialTrigger.h"
 
@@ -94,14 +95,15 @@ void ADreamAtticGameMode::BuildGeometry()
 	AddMesh(G, CubeMesh, FVector(R + 2050.f, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
 	AddMesh(G, CubeMesh, FVector(R + 2050.f, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
 
-	// --- Escaleras: 10 peldaños de 40 de alto y 100 de fondo bajando hacia +X ---
-	for (int32 Step = 0; Step < 10; ++Step)
-	{
-		const float Top = -40.f * (Step + 1);
-		AddMesh(G, CubeMesh, FVector(R + 2050.f + 100.f * Step, 0.f, Top - 20.f), FVector(1.f, 6.f, 0.4f), Attic::WoodDark, true);
-	}
+	// --- Trampilla con escalera de mano (X R+2050..R+3000) -----------------------
+	// Tras la sala del Matón hay un rellano corto; al fondo, la trampilla abierta (X R+2350..R+2650)
+	// por la que baja la escalera de mano 4 m hasta la planta de abajo, que da a la habitación.
+	AddMesh(G, CubeMesh, FVector(R + 2200.f, 0.f, -25.f), FVector(3.f, 6.f, 0.5f), Attic::Wood, true);			// rellano
+	AddMesh(G, CubeMesh, FVector(R + 2675.f, 0.f, 200.f), FVector(0.5f, 7.f, 4.f), Attic::Wall, true);			// fin del desván
+	AddMesh(G, CubeMesh, FVector(R + 2500.f, 0.f, Z - 25.f), FVector(10.f, 7.f, 0.5f), Attic::BedroomFloor, true);	// suelo de abajo
 	AddMesh(G, CubeMesh, FVector(R + 2500.f, 350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
 	AddMesh(G, CubeMesh, FVector(R + 2500.f, -350.f, 0.f), FVector(10.f, 1.f, 8.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(R + 2025.f, 0.f, Z + 200.f), FVector(0.5f, 7.f, 3.5f), Attic::Wall, true);		// pared bajo el rellano
 
 	// --- Habitación del jefe de la cama (X R+3000..R+5200, Y -1200..1200, suelo en Z -400) ---
 	AddMesh(G, CubeMesh, FVector(R + 4100.f, 0.f, Z - 25.f), FVector(22.f, 24.f, 0.5f), Attic::BedroomFloor, true);
@@ -160,7 +162,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 	{
 		SetupEnemyModel(Bully, DreamAssets::Maton, 70.f, 120.f, T);
 		Bully->EnemyName = LOCTEXT("Bully", "Bully");
-		Bully->RealityReward = 800;
+		Bully->RealityReward = 400; // con los Foox, justo para 1 nivel en la primera lucecita
 		Bully->UnarmedDamage = 70.f;
 		Bully->AttackCooldown = 2.f;
 		Bully->AggroRange = 1600.f;
@@ -225,9 +227,11 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	SpawnCatLine(FVector(500.f, 0.f, 200.f), LOCTEXT("Cat1", "Oh... you're finally awake, Kroker. Sleeping in the middle of the attic again? Move with {Move} and look around with {Look}."), CorridorExtent);
 	SpawnCatLine(FVector(750.f, 0.f, 200.f), LOCTEXT("Cat2", "Something is shining over there. A bat! Grab it with {Interact}. You'll need it."), CorridorExtent);
 	SpawnCatLine(FVector(1500.f, 0.f, 200.f), LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."), CorridorExtent);
-	SpawnCatLine(FVector(2300.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to dodge. Mind your stamina."), CorridorExtent);
+	SpawnCatLine(FVector(2300.f, 0.f, 200.f), LOCTEXT("Cat4", "Foox! They're weak, don't worry. {Attack} light attack, {Heavy} heavy attack, {Dodge} to roll away. Mind your stamina."), CorridorExtent);
 	SpawnCatLine(FVector(3900.f, 0.f, 200.f), LOCTEXT("Cat6", "Careful: you have nothing to heal yourself with yet. Dodge with {Dodge} and don't get greedy."), CorridorExtent);
-	SpawnCatLine(FVector(R - 150.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Lock on with {LockOn}, break his poise (the golden bar) and push him into the hole. You don't need to empty his health."), CorridorExtent);
+	SpawnCatLine(FVector(4400.f, 0.f, 200.f), LOCTEXT("Cat5", "Hold {Block} to block with your bat. If you raise it just before the hit, you'll parry and leave them wide open."), CorridorExtent);
+	SpawnCatLine(FVector(R - 150.f, 0.f, 200.f), LOCTEXT("Cat7", "That's a Bully. Too tough to beat just by hitting him... Land two hits to charge your bat, then press {Special}: a wide swing that sends him flying. Push him into the hole, you don't need to empty his health. With {LockOn} you can lock on, and press it again to switch targets."), CorridorExtent);
+	SpawnCatLine(FVector(R + 2200.f, 0.f, 200.f), LOCTEXT("Cat8", "The hatch! Climb down the ladder with {Interact}... carefully, it's very dark down there."), CorridorExtent);
 
 	// Foox: dos tandas, la segunda de tres
 	SpawnFoox(FVector(2700.f, 100.f, 100.f), 180.f);
@@ -250,6 +254,16 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 
 	// Red de seguridad bajo todo el nivel
 	SpawnHole(FVector(6500.f, 0.f, -1800.f), FVector2D(10000.f, 10000.f), -400.f);
+
+	// Escalera de mano de la trampilla: se sube mirando a -X y arriba se sale al rellano.
+	{
+		const FTransform T(FRotator(0.f, 180.f, 0.f), FVector(R + 2370.f, 0.f, Z));
+		if (ADreamLadder* Ladder = World->SpawnActorDeferred<ADreamLadder>(ADreamLadder::StaticClass(), T))
+		{
+			Ladder->Height = -Z;
+			Ladder->FinishSpawning(T);
+		}
+	}
 
 	// Escena del jefe de la cama al llegar a la habitación
 	{

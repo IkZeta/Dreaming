@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Characters/DreamCharacterBase.h"
+#include "Combat/DreamWeaponData.h"
 #include "DreamPlayerCharacter.generated.h"
 
 class USpringArmComponent;
@@ -21,16 +22,19 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FDreamOnRealityChanged, int32, NewAm
  * Controles por defecto (teclado y ratón / mando). Si no se asignan assets de
  * Enhanced Input en el Blueprint, se crean en código con estas teclas:
  *
- *   Moverse          WASD                 / Stick izquierdo
- *   Cámara           Ratón                / Stick derecho
- *   Ataque ligero    Clic izquierdo       / RB (R1)
- *   Ataque pesado    Clic derecho         / RT (R2)
- *   Esquivar         Espacio              / B (Círculo)
- *   Interactuar      E                    / A (Cruz)
- *   Saltar           F                    / Y (Triángulo)
- *   Fijar objetivo   Rueda (clic) o Q     / R3
- *   Gotas ojos       R                    / X (Cuadrado)
- *   Cambiar arma     Tab                  / Cruceta derecha
+ *   Moverse          WASD                         / Stick izquierdo
+ *   Cámara           Ratón                        / Stick derecho
+ *   Ataque ligero    Clic izquierdo (pulsar)      / RB (R1)
+ *   Ataque pesado    Clic izquierdo (mantener)    / RT (R2)
+ *   Bloquear/parry   Clic derecho (mantener)      / LB (L1)  (parry = bloquear justo antes del golpe)
+ *   Ataque especial  Espacio                      / LT (L2)  (se carga acertando golpes)
+ *   Voltereta        Shift                        / B (Círculo)
+ *   Interactuar      F                            / A (Cruz)
+ *   Fijar objetivo   Q o rueda (pulsar: fijar o cambiar de enemigo, mantener: soltar) / R3
+ *   Gotas ojos       R                            / X (Cuadrado)
+ *   Cambiar arma     Tab                          / Cruceta derecha
+ *
+ *   No hay salto: como en los soulslike, se esquiva rodando.
  */
 UCLASS(Blueprintable)
 class DREAMING_API ADreamPlayerCharacter : public ADreamCharacterBase
@@ -158,26 +162,106 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	bool TryDodge();
 
+	/** Distancia que recorre la voltereta (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeSpeed = 950.f;
+	float DodgeDistance = 520.f;
+
+	/** Distancia del paso atrás (sin dirección). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float BackstepDistance = 280.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
 	float DodgeStaminaCost = 20.f;
 
+	/** Lo que dura la voltereta entera (hasta poder actuar otra vez). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
 	float DodgeDuration = 0.6f;
 
-	/** Frames de invulnerabilidad al esquivar. */
+	/** Parte de la voltereta en la que se desplaza (el resto es levantarse). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
-	float DodgeInvulnerability = 0.35f;
+	float DodgeMoveTime = 0.45f;
+
+	/** Frames de invulnerabilidad: empiezan al instante y duran esto (segundos). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float DodgeInvulnerability = 0.4f;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsDodgeInvulnerable() const { return bDodgeInvulnerable; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dreaming|Combat")
 	TObjectPtr<UAnimMontage> DodgeMontage;
 
-	// --- Fijar objetivo --------------------------------------------------
+	// --- Bloqueo y parry --------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void StartBlocking();
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void StopBlocking();
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsBlocking() const { return bIsBlocking; }
+
+	/** Si el golpe llega en estos segundos tras empezar a bloquear, es un parry: no hace daño y rompe la postura del atacante. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float ParryWindow = 0.2f;
+
+	/** Estamina que cuesta parar cada punto de daño al bloquear. Sin estamina, la guardia se rompe. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float BlockStaminaPerDamage = 0.5f;
+
+	/** Velocidad al andar bloqueando, respecto a la normal. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float BlockMoveSpeedMultiplier = 0.45f;
+
+	/** Segundos sin poder bloquear tras romperse la guardia. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	float GuardBreakDuration = 1.2f;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnParried(ADreamCharacterBase* Attacker);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnBlockedHit(float DamageBlocked, bool bGuardBroken);
+
+	// --- Ataque especial (Espacio / LT) -----------------------------------
+
+	/** Lanza el especial del arma si está cargado. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	bool TrySpecialAttack();
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	int32 GetSpecialCharge() const { return SpecialCharge; }
+
+	/** Golpes necesarios para el especial del arma equipada. */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	int32 GetSpecialChargeMax() const;
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsSpecialReady() const { return GetSpecialChargeMax() > 0 && SpecialCharge >= GetSpecialChargeMax(); }
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnSpecialAttack(EDreamSpecialAttack Special);
+
+	virtual void NotifyHitLanded(ADreamCharacterBase* Target) override;
+	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator) override;
+
+	// --- Escaleras de mano ------------------------------------------------
+
+	/** Lo usa ADreamLadder: mientras sube o baja no se controla al personaje. */
+	void SetClimbing(bool bClimbing);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Movement")
+	bool IsClimbing() const { return bIsClimbing; }
+
+	// --- Fijar objetivo --------------------------------------------------
+
+	/** Sin objetivo: fija el mejor. Con objetivo: pasa al siguiente enemigo (o suelta si no hay otro). */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	void ToggleLockOn();
+
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void ReleaseLockOn();
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
 	ADreamCharacterBase* GetLockOnTarget() const { return LockOnTarget.Get(); }
@@ -231,7 +315,13 @@ public:
 	TObjectPtr<UInputAction> LookGamepadAction;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
-	TObjectPtr<UInputAction> JumpAction;
+	TObjectPtr<UInputAction> BlockAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> SpecialAttackAction;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> LockOnReleaseAction;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> LightAttackAction;
@@ -283,8 +373,10 @@ private:
 	void Input_Dodge();
 	void Input_Interact();
 	void Input_LockOn();
-	void Input_Jump();
-	void Input_StopJump();
+	void Input_LockOnRelease();
+	void Input_BlockStart();
+	void Input_BlockStop();
+	void Input_Special();
 	void Input_Heal();
 	void Input_SwitchWeapon();
 	void FinishDrinking();
@@ -295,6 +387,11 @@ private:
 	void UpdateLockOn(float DeltaSeconds);
 	void SetLockOnTarget(ADreamCharacterBase* NewTarget);
 	ADreamCharacterBase* FindLockOnCandidate() const;
+	ADreamCharacterBase* FindNextLockOnTarget() const;
+	void TickDodge(float DeltaSeconds);
+	void ExecuteSpecial();
+	void FinishSpecial();
+	void EndGuardBreak();
 
 	UPROPERTY(SaveGame)
 	int32 FragmentedReality = 0;
@@ -336,5 +433,28 @@ private:
 
 	FTimerHandle DodgeTimer;
 	FTimerHandle InvulnerabilityTimer;
+	FTimerHandle SpecialHitTimer;
+	FTimerHandle SpecialRecoveryTimer;
+	FTimerHandle GuardBreakTimer;
+
+	// Voltereta
+	FVector DodgeDirection = FVector::ZeroVector;
+	float DodgeElapsed = 0.f;
+	float DodgeTravel = 0.f;
+	float SavedGroundFriction = 8.f;
+	float SavedBrakingDeceleration = 2048.f;
+	bool bDodgeInvulnerable = false;
+
+	// Bloqueo
+	bool bIsBlocking = false;
+	bool bGuardBroken = false;
+	float BlockStartTime = -100.f;
+	float SavedMaxWalkSpeed = 600.f;
+
+	// Especial
+	int32 SpecialCharge = 0;
+	bool bPerformingSpecial = false;
+
+	bool bIsClimbing = false;
 	FTimerHandle RespawnTimer;
 };

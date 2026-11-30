@@ -396,6 +396,15 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 
 	// Bate: lento, contundente, escala con Fuerza.
 	UDreamWeaponData* Bat = Make(TEXT("Weapon_Bat"), LOCTEXT("Bat", "Bat"), EDreamWeaponCategory::Energy);
+	// Especial: barrido amplio con mucho empuje. Se carga con 2 golpes.
+	Bat->SpecialAttack = EDreamSpecialAttack::Sweep;
+	Bat->SpecialName = LOCTEXT("BatSpecial", "Home run sweep");
+	Bat->SpecialChargeHits = 2;
+	Bat->SpecialRadius = 340.f;
+	Bat->SpecialArcDegrees = 220.f;
+	Bat->SpecialKnockback = 1800.f;
+	Bat->SpecialPoiseDamage = 55.f;
+	Bat->BlockDamageReduction = 0.7f;
 	Bat->Mesh = CylinderMesh;
 	Bat->MeshScale = FVector(0.12f, 0.12f, 0.9f);
 	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::Bat))
@@ -416,6 +425,15 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 
 	// Almohada: casi no hace daño, pero empuja muchísimo. El arma de "tirar a los agujeros".
 	UDreamWeaponData* Pillow = Make(TEXT("Weapon_Pillow"), LOCTEXT("Pillow", "Pillow"), EDreamWeaponCategory::Energy);
+	// Especial: almohadazo contra el suelo que lo aparta todo alrededor.
+	Pillow->SpecialAttack = EDreamSpecialAttack::Slam;
+	Pillow->SpecialName = LOCTEXT("PillowSpecial", "Pillow quake");
+	Pillow->SpecialChargeHits = 3;
+	Pillow->SpecialRadius = 380.f;
+	Pillow->SpecialArcDegrees = 360.f;
+	Pillow->SpecialKnockback = 1600.f;
+	Pillow->SpecialPoiseDamage = 45.f;
+	Pillow->BlockDamageReduction = 0.85f;
 	Pillow->Mesh = CubeMesh;
 	Pillow->MeshScale = FVector(0.5f, 0.35f, 0.15f);
 	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::Pillow))
@@ -435,6 +453,15 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 
 	// Libro: lanza páginas. Escala con Imaginación.
 	UDreamWeaponData* Book = Make(TEXT("Weapon_Book"), LOCTEXT("Book", "Storybook"), EDreamWeaponCategory::Magic);
+	// Especial: un abanico de páginas encantadas.
+	Book->SpecialAttack = EDreamSpecialAttack::Volley;
+	Book->SpecialName = LOCTEXT("BookSpecial", "Fluttering pages");
+	Book->SpecialChargeHits = 3;
+	Book->SpecialProjectiles = 5;
+	Book->SpecialArcDegrees = 50.f;
+	Book->SpecialDamageMultiplier = 0.8f;
+	Book->SpecialKnockback = 700.f;
+	Book->BlockDamageReduction = 0.4f;
 	Book->Mesh = CubeMesh;
 	Book->MeshScale = FVector(0.3f, 0.22f, 0.08f);
 	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::StoryBook))
@@ -455,6 +482,14 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 
 	// Pistola de dedos: rápida y barata, poco daño.
 	UDreamWeaponData* FingerGun = Make(TEXT("Weapon_FingerGun"), LOCTEXT("FingerGun", "Finger gun"), EDreamWeaponCategory::Magic);
+	// Especial: un "¡BANG!" enorme.
+	FingerGun->SpecialAttack = EDreamSpecialAttack::BigShot;
+	FingerGun->SpecialName = LOCTEXT("FingerGunSpecial", "Big bang");
+	FingerGun->SpecialChargeHits = 4;
+	FingerGun->SpecialDamageMultiplier = 2.5f;
+	FingerGun->SpecialKnockback = 1400.f;
+	FingerGun->SpecialPoiseDamage = 60.f;
+	FingerGun->BlockDamageReduction = 0.35f;
 	FingerGun->Mesh = ConeMesh;
 	FingerGun->MeshScale = FVector(0.1f, 0.1f, 0.2f);
 	if (UStaticMesh* Model = DreamAssets::LoadStatic(DreamAssets::FingerGun))

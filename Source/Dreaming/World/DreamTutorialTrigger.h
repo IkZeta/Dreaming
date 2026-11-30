@@ -14,7 +14,7 @@ class USceneComponent;
  *
  * El texto admite marcadores que se sustituyen por la tecla del dispositivo en uso
  * (teclado/ratón o mando): {Move} {Look} {Attack} {Heavy} {Dodge} {Interact}
- * {Heal} {LockOn} {Switch} {Jump}.
+ * {Heal} {LockOn} {Switch} {Block} {Special}.
  */
 UCLASS(Blueprintable)
 class DREAMING_API ADreamTutorialTrigger : public AActor

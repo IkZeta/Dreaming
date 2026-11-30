@@ -20,6 +20,8 @@ private:
 
 	FText GetRealityText() const;
 	FText GetEyeDropsText() const;
+	FText GetSpecialText() const;
+	FSlateColor GetSpecialColor() const;
 	FText GetWeaponText() const;
 	FText GetPromptText() const;
 	EVisibility GetPromptVisibility() const;

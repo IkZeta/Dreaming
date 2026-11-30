@@ -87,6 +87,14 @@ void SDreamHUDWidget::Construct(const FArguments& InArgs)
 				.ShadowOffset(FVector2D(1.f, 1.f))
 				.Text(this, &SDreamHUDWidget::GetEyeDropsText)
 			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+				.Font(SmallFont)
+				.ColorAndOpacity(this, &SDreamHUDWidget::GetSpecialColor)
+				.ShadowOffset(FVector2D(1.f, 1.f))
+				.Text(this, &SDreamHUDWidget::GetSpecialText)
+			]
 		]
 
 		// Realidad fragmentada abajo a la derecha
@@ -206,6 +214,32 @@ FText SDreamHUDWidget::GetEyeDropsText() const
 	}
 	return FText::Format(LOCTEXT("EyeDropsFmt", "[{0}] Eye drops: {1}/{2}"),
 		HUD->GetKeyLabel(TEXT("Heal")), FText::AsNumber(Player->GetEyeDropCharges()), FText::AsNumber(Player->MaxEyeDropCharges));
+}
+
+FText SDreamHUDWidget::GetSpecialText() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	const ADreamPlayerCharacter* Player = HUD ? HUD->GetDreamPlayer() : nullptr;
+	const UDreamWeaponData* Weapon = Player ? Player->GetEquippedWeapon() : nullptr;
+	if (!Weapon)
+	{
+		return FText::GetEmpty();
+	}
+
+	// Una bolita por golpe necesario: llena = cargada.
+	FString Pips;
+	for (int32 Index = 0; Index < Player->GetSpecialChargeMax(); ++Index)
+	{
+		Pips += Index < Player->GetSpecialCharge() ? TEXT("\u25CF") : TEXT("\u25CB");
+	}
+	return FText::Format(LOCTEXT("SpecialFmt", "[{0}] {1} {2}"), HUD->GetKeyLabel(TEXT("Special")), Weapon->SpecialName, FText::FromString(Pips));
+}
+
+FSlateColor SDreamHUDWidget::GetSpecialColor() const
+{
+	const ADreamHUD* HUD = OwnerHUD.Get();
+	const ADreamPlayerCharacter* Player = HUD ? HUD->GetDreamPlayer() : nullptr;
+	return (Player && Player->IsSpecialReady()) ? FSlateColor(FLinearColor(1.f, 0.82f, 0.4f)) : FSlateColor(DreamHUDStyle::TextColor);
 }
 
 FText SDreamHUDWidget::GetWeaponText() const

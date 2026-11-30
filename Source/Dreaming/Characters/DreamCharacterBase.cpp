@@ -105,7 +105,17 @@ bool ADreamCharacterBase::ApplyModel()
 		return false;
 	}
 
-	GetCapsuleComponent()->SetCapsuleSize(ModelCapsuleRadius, ModelCapsuleHalfHeight);
+	// Al encoger la cápsula, bajamos al personaje lo mismo para que los pies sigan en el suelo,
+	// y lo dejamos "cayendo" para que vuelva a buscar el suelo aunque esté quieto (si no, flota).
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const float OldHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	Capsule->SetCapsuleSize(ModelCapsuleRadius, ModelCapsuleHalfHeight);
+	const float HeightDelta = OldHalfHeight - Capsule->GetScaledCapsuleHalfHeight();
+	if (HeightDelta > KINDA_SMALL_NUMBER)
+	{
+		AddActorWorldOffset(FVector(0.f, 0.f, -HeightDelta));
+	}
+	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 	GetMesh()->SetSkeletalMesh(Model);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -ModelCapsuleHalfHeight), FRotator(0.f, -90.f, 0.f));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -296,6 +306,7 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 
 		const FVector Direction = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		Target->ReceiveDreamHit(Damage, PoiseDmg, Direction, Knockback, this);
+		NotifyHitLanded(Target);
 	}
 }
 

@@ -9,6 +9,20 @@ class ADreamProjectile;
 class UAnimMontage;
 class UStaticMesh;
 
+/** Cómo es el ataque especial de cada arma (Espacio / LT). */
+UENUM(BlueprintType)
+enum class EDreamSpecialAttack : uint8
+{
+	/** Barrido amplio delante, con mucho empuje (bate). */
+	Sweep,
+	/** Golpe en el suelo alrededor, empuja a todos hacia fuera (almohada). */
+	Slam,
+	/** Abanico de proyectiles (libro de cuentos). */
+	Volley,
+	/** Un disparo enorme y potente (pistola de dedos). */
+	BigShot
+};
+
 /**
  * Definición de un arma. Se crea un DataAsset por arma en el editor
  * (Bate, Almohada, Libro, Pistola de dedos...).
@@ -109,6 +123,52 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
 	float HeavyLucidityMultiplier = 2.f;
+
+	// --- Ataque especial (se carga golpeando) ------------------------------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
+	EDreamSpecialAttack SpecialAttack = EDreamSpecialAttack::Sweep;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
+	FText SpecialName;
+
+	/** Golpes que hay que acertar para tener cargado el especial. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 1))
+	int32 SpecialChargeHits = 2;
+
+	/** Daño del especial respecto al ataque pesado. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialDamageMultiplier = 1.3f;
+
+	/** Alcance (barrido / golpe en el suelo) en cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialRadius = 320.f;
+
+	/** Ángulo total del barrido en grados (360 = alrededor). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0, ClampMax = 360))
+	float SpecialArcDegrees = 200.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialKnockback = 1500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialPoiseDamage = 45.f;
+
+	/** Proyectiles del abanico (Volley). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 1))
+	int32 SpecialProjectiles = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialHitDelay = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialRecovery = 0.9f;
+
+	// --- Bloqueo ----------------------------------------------------------
+
+	/** Daño que para al bloquear (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = 0, ClampMax = 1))
+	float BlockDamageReduction = 0.75f;
 
 	// --- Cálculos -------------------------------------------------------
 

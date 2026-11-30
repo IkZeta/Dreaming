@@ -16,7 +16,8 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Realidad fragmentada (las "almas") | `ADreamPlayerCharacter` + `ADreamRealityPickup` | Se pierde al morir y queda una mancha; si mueres otra vez antes de recogerla, desaparece |
 | Lucecitas de enchufe (las "hogueras") | `ADreamNightLight` | Al interactuar sale un menú: Descansar (recupera todo, punto de reaparición, reinicia a los enemigos), Subir de nivel (aparece el gato) y Levantarse |
 | Armas mágicas y de energía | `UDreamWeaponData` + `ADreamProjectile` | Daño base, escalado por letras (E–S), requisitos, empuje, postura, coste |
-| Combate | `ADreamCharacterBase` | Ataque ligero/pesado, esquiva con invulnerabilidad y fijar objetivo |
+| Combate | `ADreamCharacterBase`, `ADreamPlayerCharacter` | Ataque ligero/pesado, especial por arma con carga (bate: 2 golpes, barrido con empuje), bloqueo y parry, voltereta con invulnerabilidad, fijar objetivo y cambiar entre enemigos. Sin salto |
+| Escalera de mano | `ADreamLadder` | Se interactúa abajo o arriba y Kroker sube o baja solo (la trampilla del desván) |
 | Empujes | `ADreamCharacterBase::ReceiveDreamHit` | Resistencia al empuje; con la postura rota salen volando |
 | Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
 | Gotas para los ojos (el "estus") | `ADreamPlayerCharacter::TryUseEyeDrops` | Las regala el gato tras la primera subida de nivel. 3 cargas que se rellenan al descansar |
@@ -72,12 +73,13 @@ Se pueden sustituir por assets propios desde el Blueprint del jugador.
 |---|---|---|
 | Moverse | WASD | Stick izquierdo |
 | Cámara | Ratón | Stick derecho |
-| Ataque ligero | Clic izquierdo | RB / R1 |
-| Ataque pesado | Clic derecho | RT / R2 |
-| Esquivar | Espacio | B / Círculo |
-| Interactuar | E | A / Cruz |
-| Saltar | F | Y / Triángulo |
-| Fijar objetivo | Clic de rueda o Q | R3 |
+| Ataque ligero | Clic izquierdo (pulsar) | RB / R1 |
+| Ataque pesado | Clic izquierdo (mantener) | RT / R2 |
+| Bloquear / parry | Clic derecho (mantener; parry si bloqueas justo antes del golpe) | LB / L1 |
+| Ataque especial (se carga golpeando) | Espacio | LT / L2 |
+| Voltereta | Shift | B / Círculo |
+| Interactuar | F | A / Cruz |
+| Fijar objetivo | Q o rueda: pulsar fija o cambia de enemigo, mantener suelta | R3 (igual) |
 | Gotas para los ojos | R | X / Cuadrado |
 | Cambiar arma | Tab | Cruceta derecha |
 | Menús | Ratón o flechas + Enter; Retroceso para salir | Cruceta o stick + A; B para salir |
