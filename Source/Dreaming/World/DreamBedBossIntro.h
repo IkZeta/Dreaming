@@ -99,6 +99,7 @@ private:
 	EIntroPhase Phase = EIntroPhase::Idle;
 	float PhaseTime = 0.f;
 	FVector ThrowStart = FVector::ZeroVector;
+	FVector GrabStart = FVector::ZeroVector;
 	TWeakObjectPtr<ADreamPlayerCharacter> Victim;
 	FRotator ArmRestRotation = FRotator::ZeroRotator;
 	FRotator ArmReachRotation = FRotator::ZeroRotator;

@@ -214,6 +214,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 			Phase = EIntroPhase::Lift;
 			PhaseTime = 0.f;
+			GrabStart = Player->GetActorLocation();
 		}
 		break;
 	}
@@ -222,7 +223,9 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		const float Alpha = FMath::Clamp(PhaseTime / BedIntro::LiftTime, 0.f, 1.f);
 		// Levanta el brazo con Kroker en la mano.
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
-		Player->SetActorLocation(GrabHand->GetComponentLocation() - FVector(0.f, 0.f, 60.f));
+		// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
+		const FVector HandHold = GrabHand->GetComponentLocation() - FVector(0.f, 0.f, 60.f);
+		Player->SetActorLocation(FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
 		if (Alpha >= 1.f)
 		{
 			Phase = EIntroPhase::Throw;
@@ -239,13 +242,15 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmRestRotation * 0.85f, ArmRestRotation, FMath::Min(Alpha * 2.f, 1.f)));
 
 		const FVector Through = ThrowThrough.IsZero() ? (ThrowStart + ThrowTarget) * 0.5f : ThrowThrough;
-		// Bézier cuadrática que pasa por Through a mitad del vuelo.
-		const FVector Control = Through * 2.f - (ThrowStart + ThrowTarget) * 0.5f;
+		// Dos tramos rectos (hasta el centro de la puerta y de ahí al pasillo) con un pequeño arco en altura.
 		const float T = FMath::InterpEaseIn(0.f, 1.f, Alpha, 1.4f);
-		const FVector A = FMath::Lerp(ThrowStart, Control, T);
-		const FVector B = FMath::Lerp(Control, ThrowTarget, T);
-		const FVector Fly = FMath::Lerp(A, B, T);
-		const FVector Heading = (B - A).GetSafeNormal2D();
+		const bool bFirstLeg = T < 0.5f;
+		const float LegT = bFirstLeg ? T * 2.f : (T - 0.5f) * 2.f;
+		const FVector LegFrom = bFirstLeg ? ThrowStart : Through;
+		const FVector LegTo = bFirstLeg ? Through : ThrowTarget;
+		FVector Fly = FMath::Lerp(LegFrom, LegTo, LegT);
+		Fly.Z += FMath::Sin(T * PI) * 40.f;
+		const FVector Heading = (LegTo - LegFrom).GetSafeNormal2D();
 		Player->SetActorLocation(Fly);
 		if (!Heading.IsNearlyZero())
 		{
@@ -255,7 +260,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		{
 			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 			Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
-			Player->GetCharacterMovement()->Velocity = Heading * 300.f;
+			Player->GetCharacterMovement()->Velocity = Heading * 150.f;
 			Phase = EIntroPhase::Landing;
 			PhaseTime = 0.f;
 		}
