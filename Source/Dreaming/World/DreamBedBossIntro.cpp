@@ -121,6 +121,9 @@ void ADreamBedBossIntro::BeginPlay()
 		}
 		BedFrame->SetVisibility(false);
 		Headboard->SetVisibility(false);
+		// El modelo trae sus brazos: los cilindros provisionales se ocultan y GrabArmPivot/GrabHand quedan como puntos.
+		GrabArm->SetVisibility(false);
+		OtherArm->SetVisibility(false);
 	}
 	else
 	{
