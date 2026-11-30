@@ -78,6 +78,7 @@ void ADreamCharacterBase::BeginPlay()
 
 	Attributes->OnDeath.AddDynamic(this, &ADreamCharacterBase::HandleDeath);
 	ApplyModel();
+	SnapToFloor();
 	SetupAnimation();
 	EquipWeapon(EquippedWeapon);
 
@@ -118,9 +119,32 @@ bool ADreamCharacterBase::ApplyModel()
 	}
 	GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 	GetMesh()->SetSkeletalMesh(Model);
-	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -ModelCapsuleHalfHeight), FRotator(0.f, -90.f, 0.f));
+	// Si la malla tiene hueco bajo los pies (p. ej. Foox empieza 12 cm sobre su pivote), lo compensamos.
+	const float LowestZ = FMath::Max(Model->GetImportedBounds().GetBox().Min.Z, 0.f);
+	GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -ModelCapsuleHalfHeight - LowestZ), FRotator(0.f, -90.f, 0.f));
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	return true;
+}
+
+void ADreamCharacterBase::SnapToFloor()
+{
+	// Pone los pies en el suelo de debajo nada más aparecer (los spawns llevan algo de margen en Z).
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Start = GetActorLocation();
+	const FVector End = Start - FVector(0.f, 0.f, HalfHeight + 300.f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamSnapToFloor), false, this);
+	FHitResult Hit;
+	if (World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_WorldStatic,
+		FCollisionShape::MakeSphere(GetCapsuleComponent()->GetScaledCapsuleRadius() * 0.5f), Params) && !Hit.bStartPenetrating)
+	{
+		const float FloorZ = Hit.ImpactPoint.Z;
+		SetActorLocation(FVector(Start.X, Start.Y, FloorZ + HalfHeight + 1.f), false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void ADreamCharacterBase::SetupAnimation()

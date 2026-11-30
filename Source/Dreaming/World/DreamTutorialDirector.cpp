@@ -96,7 +96,12 @@ void ADreamTutorialDirector::PlaceCatNear(const ADreamPlayerCharacter* Player)
 	}
 	else
 	{
+		// Sin suelo delante (agujero, o Kroker en el aire): a su lado, sobre el suelo que haya debajo.
 		Target = FVector(PlayerLoc.X, PlayerLoc.Y, FeetZ) + Right * 110.f;
+		if (World->LineTraceSingleByChannel(FloorHit, Target + FVector(0.f, 0.f, 40.f), Target - FVector(0.f, 0.f, 3000.f), ECC_WorldStatic, Params))
+		{
+			Target = FloorHit.Location;
+		}
 	}
 	SetActorLocation(Target);
 	SetActorRotation(FRotator(0.f, (PlayerLoc - Target).Rotation().Yaw, 0.f));

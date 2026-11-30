@@ -226,6 +226,9 @@ protected:
 	/** Restaura colisión y movimiento tras una caída o muerte (lo usa el jugador al reaparecer). */
 	void ResetFallState();
 
+	/** Baja (o sube) al personaje hasta que sus pies tocan el suelo que tiene debajo. */
+	void SnapToFloor();
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dreaming|Weapon")
 	TObjectPtr<UDreamWeaponData> EquippedWeapon;
 
