@@ -9,6 +9,16 @@ class ADreamHUD;
 class USceneComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UCameraComponent;
+
+/** Fases de la aparición del gato en cada paso del tutorial. */
+enum class EDreamCatScene : uint8
+{
+	None,
+	TravelIn,	// la cámara viaja a la nube mientras se forma
+	Talking,	// el gato sale de la nube y habla
+	Leaving,	// el gato vuelve a la nube, se deshace y la cámara vuelve a Kroker
+};
 
 /** Lo que tiene que hacer el jugador para pasar un paso del tutorial. */
 UENUM(BlueprintType)
@@ -67,9 +77,10 @@ struct FDreamTutorialStep
 };
 
 /**
- * El gato misterioso como tutorial, paso a paso (como en Dreamed): aparece junto a Kroker,
- * le habla mirándole, deja el objetivo en pantalla y no pasa al siguiente hasta que lo ha hecho.
- * Si Kroker se aleja, el gato vuelve a aparecer a su lado.
+ * El gato misterioso como tutorial, paso a paso (como en Dreamed). En cada paso Kroker se detiene,
+ * la cámara viaja hasta una nube que se forma en el aire, de ella sale el gato y explica lo que toca.
+ * Al terminar, el gato vuelve a la nube, la cámara regresa y el jugador recupera el control con el
+ * objetivo en pantalla. El siguiente paso no llega hasta cumplirlo.
  */
 UCLASS(Blueprintable)
 class DREAMING_API ADreamTutorialDirector : public AActor
@@ -89,6 +100,32 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	TObjectPtr<USceneComponent> CatSpot;
 
+	/** Se escala para que el gato "salga" de la nube. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	TObjectPtr<USceneComponent> CatPivot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	TObjectPtr<USceneComponent> CloudRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	TObjectPtr<UCameraComponent> SceneCamera;
+
+	/** Altura de la nube sobre los pies de Kroker. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial|Scene")
+	float CloudHeight = 140.f;
+
+	/** Distancia de la nube delante de Kroker. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial|Scene")
+	float CloudDistance = 260.f;
+
+	/** Segundos del travelling de ida (y lo que tarda en formarse la nube). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial|Scene")
+	float TravelTime = 1.f;
+
+	/** Segundos que tarda la cámara en volver a Kroker. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial|Scene")
+	float ReturnTime = 0.7f;
+
 	UFUNCTION(BlueprintPure, Category = "Tutorial")
 	bool IsFinished() const { return CurrentStep >= Steps.Num(); }
 
@@ -106,15 +143,30 @@ private:
 	int32 GetCounter(EDreamTutorialGoal Goal, const ADreamPlayerCharacter* Player) const;
 
 	void BuildCat();
+	void BuildCloud();
 	void ShowCat(bool bShow);
-	void PlaceCatNear(const ADreamPlayerCharacter* Player);
 	void UpdateCatAnimation(bool bTalking);
+
+	/** Coloca la nube delante de donde mira Kroker (sin meterla en paredes ni techo) y la cámara. */
+	void PlaceScene(const ADreamPlayerCharacter* Player);
+	void BeginCatScene(ADreamPlayerCharacter* Player);
+	void TickCatScene(ADreamPlayerCharacter* Player, const FDreamTutorialStep& Step, float DeltaSeconds);
+	void EndCatScene(ADreamPlayerCharacter* Player);
+	void SetSceneLock(ADreamPlayerCharacter* Player, bool bLock);
 
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> CatModel;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> CatPlaceholder;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> CloudParts;
+
+	EDreamCatScene Scene = EDreamCatScene::None;
+	float SceneTime = 0.f;
+	bool bLineShown = false;
+	bool bWasInvulnerable = false;
 
 	int32 CurrentStep = -1;
 	bool bStepActive = false;

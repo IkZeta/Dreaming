@@ -1,6 +1,12 @@
 #include "World/DreamTutorialDirector.h"
 
 #include "Animation/DreamAnimInstance.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Characters/DreamEnemyCharacter.h"
+#include "Combat/DreamAttributeComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -18,12 +24,25 @@ ADreamTutorialDirector::ADreamTutorialDirector()
 
 	CatSpot = CreateDefaultSubobject<USceneComponent>(TEXT("CatSpot"));
 	RootComponent = CatSpot;
+
+	CloudRoot = CreateDefaultSubobject<USceneComponent>(TEXT("CloudRoot"));
+	CloudRoot->SetupAttachment(CatSpot);
+
+	// El gato se sienta encima de la nube.
+	CatPivot = CreateDefaultSubobject<USceneComponent>(TEXT("CatPivot"));
+	CatPivot->SetupAttachment(CatSpot);
+	CatPivot->SetRelativeLocation(FVector(0.f, 0.f, 22.f));
+
+	SceneCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SceneCamera"));
+	SceneCamera->SetupAttachment(CatSpot);
+	SceneCamera->SetFieldOfView(62.f);
 }
 
 void ADreamTutorialDirector::BeginPlay()
 {
 	Super::BeginPlay();
 	BuildCat();
+	BuildCloud();
 	ShowCat(false);
 }
 
@@ -31,7 +50,7 @@ void ADreamTutorialDirector::BeginPlay()
 
 void ADreamTutorialDirector::BuildCat()
 {
-	CatModel = DreamAssets::SpawnCatModel(CatSpot);
+	CatModel = DreamAssets::SpawnCatModel(CatPivot);
 	if (CatModel)
 	{
 		return;
@@ -49,7 +68,7 @@ void ADreamTutorialDirector::BuildCat()
 		}
 		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 		Part->SetStaticMesh(PartMesh);
-		Part->SetupAttachment(CatSpot);
+		Part->SetupAttachment(CatPivot);
 		Part->SetRelativeLocation(PartLocation);
 		Part->SetRelativeScale3D(PartScale);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -66,45 +85,274 @@ void ADreamTutorialDirector::BuildCat()
 	AddPart(Cone, FVector(30.f, 9.f, 70.f), FVector(0.08f, 0.08f, 0.12f));
 }
 
+void ADreamTutorialDirector::BuildCloud()
+{
+	// Nube del sueño: el modelo si existe; si no, un racimo de esferas blanquecinas.
+	if (UStaticMesh* CloudModel = DreamAssets::LoadStatic(DreamAssets::DreamCloud))
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
+		Part->SetStaticMesh(CloudModel);
+		Part->SetupAttachment(CloudRoot);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->RegisterComponent();
+		CloudParts.Add(Part);
+		return;
+	}
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!Sphere)
+	{
+		return;
+	}
+	const FVector Puffs[] = {
+		{0.f, 0.f, 0.f}, {32.f, 18.f, -4.f}, {-30.f, 20.f, -6.f}, {28.f, -22.f, -5.f},
+		{-26.f, -20.f, -3.f}, {0.f, 36.f, -8.f}, {0.f, -34.f, -8.f}, {8.f, 4.f, 12.f} };
+	const float Sizes[] = { 0.75f, 0.55f, 0.55f, 0.5f, 0.5f, 0.45f, 0.45f, 0.5f };
+	for (int32 Index = 0; Index < 8; ++Index)
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
+		Part->SetStaticMesh(Sphere);
+		Part->SetupAttachment(CloudRoot);
+		Part->SetRelativeLocation(Puffs[Index]);
+		Part->SetRelativeScale3D(FVector(Sizes[Index], Sizes[Index], Sizes[Index] * 0.7f));
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->RegisterComponent();
+		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.82f, 0.8f, 0.95f));
+		}
+		CloudParts.Add(Part);
+	}
+}
+
 void ADreamTutorialDirector::ShowCat(bool bShow)
 {
 	CatSpot->SetVisibility(bShow, true);
 }
 
-void ADreamTutorialDirector::PlaceCatNear(const ADreamPlayerCharacter* Player)
+void ADreamTutorialDirector::PlaceScene(const ADreamPlayerCharacter* Player)
 {
 	UWorld* World = GetWorld();
 	const FVector PlayerLoc = Player->GetActorLocation();
 	const float FeetZ = PlayerLoc.Z - Player->GetSimpleCollisionHalfHeight();
-	const FVector Forward = FRotator(0.f, Player->GetActorRotation().Yaw, 0.f).Vector();
+	const FVector Head = PlayerLoc + FVector(0.f, 0.f, 50.f);
+
+	// Delante de donde mira la cámara (es lo que el jugador está viendo).
+	const AController* PC = Player->GetController();
+	const float Yaw = PC ? PC->GetControlRotation().Yaw : Player->GetActorRotation().Yaw;
+	const FVector Forward = FRotator(0.f, Yaw, 0.f).Vector();
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
 
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamTutorialCat), false, Player);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamTutorialCloud), false, Player);
 	Params.AddIgnoredActor(this);
 
-	// Delante y un poco a la derecha; si hay pared, más cerca; si no hay suelo, a su lado.
-	FVector Target = PlayerLoc + Forward * 200.f + Right * 80.f;
-	FHitResult WallHit;
-	if (World->LineTraceSingleByChannel(WallHit, PlayerLoc, Target, ECC_Visibility, Params))
+	FVector Cloud = FVector(PlayerLoc.X, PlayerLoc.Y, FeetZ + CloudHeight) + Forward * CloudDistance + Right * 60.f;
+	FHitResult Hit;
+	if (World->LineTraceSingleByChannel(Hit, Head, Cloud, ECC_WorldStatic, Params))
 	{
-		Target = WallHit.Location - (Target - PlayerLoc).GetSafeNormal() * 50.f;
+		Cloud = Hit.Location - (Cloud - Head).GetSafeNormal() * 70.f;
 	}
-	FHitResult FloorHit;
-	if (World->LineTraceSingleByChannel(FloorHit, FVector(Target.X, Target.Y, FeetZ + 40.f), FVector(Target.X, Target.Y, FeetZ - 120.f), ECC_WorldStatic, Params))
+	// Por debajo del techo.
+	if (World->LineTraceSingleByChannel(Hit, Cloud, Cloud + FVector(0.f, 0.f, 200.f), ECC_WorldStatic, Params))
 	{
-		Target = FloorHit.Location;
+		Cloud.Z = FMath::Min(Cloud.Z, Hit.Location.Z - 90.f);
+	}
+	Cloud.Z = FMath::Max(Cloud.Z, FeetZ + 60.f);
+	SetActorLocation(Cloud);
+	SetActorRotation(FRotator(0.f, (PlayerLoc - Cloud).Rotation().Yaw, 0.f));
+
+	// Cámara: a medio camino entre Kroker y la nube, algo de lado, mirando al gato.
+	const FVector LookAt = Cloud + FVector(0.f, 0.f, 35.f);
+	const FVector FromCloud = (Head - Cloud).GetSafeNormal2D();
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, FromCloud);
+	FVector CamLoc = Cloud + FromCloud * 190.f + Side * 60.f + FVector(0.f, 0.f, 10.f);
+	if (World->LineTraceSingleByChannel(Hit, LookAt, CamLoc, ECC_WorldStatic, Params))
+	{
+		CamLoc = Hit.Location + (LookAt - CamLoc).GetSafeNormal() * 30.f;
+	}
+	SceneCamera->SetWorldLocationAndRotation(CamLoc, (LookAt - CamLoc).Rotation());
+}
+
+void ADreamTutorialDirector::SetSceneLock(ADreamPlayerCharacter* Player, bool bLock)
+{
+	// Kroker se queda quieto e intocable y los enemigos se congelan mientras habla el gato.
+	APlayerController* PC = Cast<APlayerController>(Player->GetController());
+	if (bLock)
+	{
+		if (PC)
+		{
+			Player->DisableInput(PC);
+		}
+		Player->StopBlocking();
+		Player->GetCharacterMovement()->StopMovementImmediately();
+		bWasInvulnerable = Player->Attributes->bInvulnerable;
+		Player->Attributes->bInvulnerable = true;
 	}
 	else
 	{
-		// Sin suelo delante (agujero, o Kroker en el aire): a su lado, sobre el suelo que haya debajo.
-		Target = FVector(PlayerLoc.X, PlayerLoc.Y, FeetZ) + Right * 110.f;
-		if (World->LineTraceSingleByChannel(FloorHit, Target + FVector(0.f, 0.f, 40.f), Target - FVector(0.f, 0.f, 3000.f), ECC_WorldStatic, Params))
+		if (PC)
 		{
-			Target = FloorHit.Location;
+			Player->EnableInput(PC);
+		}
+		Player->Attributes->bInvulnerable = bWasInvulnerable;
+	}
+	for (TActorIterator<ADreamEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		It->SetAIPaused(bLock);
+	}
+}
+
+void ADreamTutorialDirector::BeginCatScene(ADreamPlayerCharacter* Player)
+{
+	Scene = EDreamCatScene::TravelIn;
+	SceneTime = 0.f;
+	bLineShown = false;
+	SetSceneLock(Player, true);
+
+	PlaceScene(Player);
+	ShowCat(true);
+	CloudRoot->SetRelativeScale3D(FVector(0.01f));
+	CatPivot->SetRelativeScale3D(FVector(0.01f));
+
+	// Kroker mira hacia la nube.
+	const FVector ToCloud = GetActorLocation() - Player->GetActorLocation();
+	Player->SetActorRotation(FRotator(0.f, ToCloud.Rotation().Yaw, 0.f));
+
+	if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
+	{
+		PC->SetViewTargetWithBlend(this, TravelTime, VTBlend_Cubic);
+	}
+	if (ADreamHUD* HUD = GetHUD())
+	{
+		HUD->ClearTutorialObjective();
+	}
+}
+
+void ADreamTutorialDirector::TickCatScene(ADreamPlayerCharacter* Player, const FDreamTutorialStep& Step, float DeltaSeconds)
+{
+	SceneTime += DeltaSeconds;
+	if (Player->IsDead())
+	{
+		EndCatScene(Player);
+		return;
+	}
+
+	switch (Scene)
+	{
+	case EDreamCatScene::TravelIn:
+	{
+		// La nube se va formando mientras la cámara llega.
+		const float CloudAlpha = FMath::Clamp((SceneTime - 0.2f) / FMath::Max(TravelTime - 0.2f, 0.1f), 0.f, 1.f);
+		const float Puff = FMath::InterpEaseOut(0.01f, 1.f, CloudAlpha, 2.f) * (1.f + 0.06f * FMath::Sin(SceneTime * 9.f) * (1.f - CloudAlpha));
+		CloudRoot->SetRelativeScale3D(FVector(Puff));
+		if (SceneTime >= TravelTime)
+		{
+			Scene = EDreamCatScene::Talking;
+			SceneTime = 0.f;
+			if (UDreamAnimInstance* Anim = CatModel ? Cast<UDreamAnimInstance>(CatModel->GetAnimInstance()) : nullptr)
+			{
+				if (!Anim->PlayAction(EDreamAnim::Appear, -1.f, false, false, false, 0.05f, 0.15f, EDreamAnim::Talk))
+				{
+					Anim->PlayAction(EDreamAnim::Talk, -1.f, true);
+				}
+				bCatTalking = true;
+			}
+		}
+		break;
+	}
+	case EDreamCatScene::Talking:
+	{
+		// Sale de la nube con un pequeño rebote.
+		const float PopAlpha = FMath::Clamp(SceneTime / 0.35f, 0.f, 1.f);
+		const float X = PopAlpha - 1.f;
+		const float Pop = FMath::Max(1.f + 2.7f * X * X * X + 1.7f * X * X, 0.01f);
+		CatPivot->SetRelativeScale3D(FVector(Pop));
+		CloudRoot->SetRelativeScale3D(FVector(1.f + 0.03f * FMath::Sin(SceneTime * 2.5f)));
+
+		if (!bLineShown && SceneTime >= 0.25f)
+		{
+			bLineShown = true;
+			const float ReadTime = FMath::Max(3.5f, Step.Line.ToString().Len() / 15.f);
+			LineTime = ReadTime;
+			if (ADreamHUD* HUD = GetHUD())
+			{
+				HUD->ShowCatLine(Step.Line, ReadTime);
+			}
+		}
+		if (bLineShown && LineTime <= 0.f)
+		{
+			Scene = EDreamCatScene::Leaving;
+			SceneTime = 0.f;
+			UpdateCatAnimation(false);
+			if (UDreamAnimInstance* Anim = CatModel ? Cast<UDreamAnimInstance>(CatModel->GetAnimInstance()) : nullptr)
+			{
+				Anim->PlayAction(EDreamAnim::Vanish, -1.f, false, true, false, 0.1f);
+			}
+			if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
+			{
+				PC->SetViewTargetWithBlend(Player, ReturnTime, VTBlend_Cubic);
+			}
+		}
+		break;
+	}
+	case EDreamCatScene::Leaving:
+	{
+		// El gato vuelve a la nube y la nube se deshace mientras la cámara regresa.
+		const float CatAlpha = FMath::Clamp(SceneTime / 0.3f, 0.f, 1.f);
+		CatPivot->SetRelativeScale3D(FVector(FMath::Max(1.f - CatAlpha * CatAlpha, 0.01f)));
+		const float CloudAlpha = FMath::Clamp((SceneTime - 0.15f) / 0.45f, 0.f, 1.f);
+		CloudRoot->SetRelativeScale3D(FVector(FMath::Max(1.f - CloudAlpha, 0.01f) * (1.f + 0.25f * CloudAlpha)));
+		if (SceneTime >= FMath::Max(ReturnTime, 0.6f))
+		{
+			EndCatScene(Player);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+void ADreamTutorialDirector::EndCatScene(ADreamPlayerCharacter* Player)
+{
+	const bool bWasInScene = Scene != EDreamCatScene::None;
+	Scene = EDreamCatScene::None;
+	ShowCat(false);
+	UpdateCatAnimation(false);
+	if (!bWasInScene)
+	{
+		return;
+	}
+	if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
+	{
+		if (PC->GetViewTarget() != Player)
+		{
+			PC->SetViewTargetWithBlend(Player, 0.f);
 		}
 	}
-	SetActorLocation(Target);
-	SetActorRotation(FRotator(0.f, (PlayerLoc - Target).Rotation().Yaw, 0.f));
+	SetSceneLock(Player, false);
+
+	// Desde aquí se mide lo que hace el jugador.
+	StateTime = 0.f;
+	MovedAccumulated = 0.f;
+	LookAccumulated = 0.f;
+	LastLocation = Player->GetActorLocation();
+	if (const AController* PC = Player->GetController())
+	{
+		LastYaw = PC->GetControlRotation().Yaw;
+	}
+	if (Steps.IsValidIndex(CurrentStep))
+	{
+		const FDreamTutorialStep& Step = Steps[CurrentStep];
+		CounterAtStart = GetCounter(Step.Goal, Player);
+		if (ADreamHUD* HUD = GetHUD())
+		{
+			if (!Step.Objective.IsEmpty())
+			{
+				HUD->SetTutorialObjective(Step.Objective);
+			}
+		}
+	}
 }
 
 void ADreamTutorialDirector::UpdateCatAnimation(bool bTalking)
@@ -274,35 +522,29 @@ void ADreamTutorialDirector::Tick(float DeltaSeconds)
 		MovedAccumulated = 0.f;
 		LookAccumulated = 0.f;
 
-		PlaceCatNear(Player);
-		ShowCat(true);
-
-		// Tiempo para leer: unos 14 caracteres por segundo, mínimo 4 s.
-		const float ReadTime = FMath::Max(4.f, Step.Line.ToString().Len() / 14.f);
-		LineTime = Step.Line.IsEmpty() ? 0.f : ReadTime;
-		if (ADreamHUD* HUD = GetHUD())
+		if (Step.Line.IsEmpty())
 		{
-			if (!Step.Line.IsEmpty())
+			EndCatScene(Player); // sin frase: solo el objetivo
+			if (ADreamHUD* HUD = GetHUD())
 			{
-				HUD->ShowCatLine(Step.Line, ReadTime);
+				if (!Step.Objective.IsEmpty())
+				{
+					HUD->SetTutorialObjective(Step.Objective);
+				}
 			}
-			if (!Step.Objective.IsEmpty())
-			{
-				HUD->SetTutorialObjective(Step.Objective);
-			}
+		}
+		else
+		{
+			BeginCatScene(Player);
 		}
 		return;
 	}
 
-	// El gato mira siempre a Kroker; si este se aleja mucho, vuelve a aparecer a su lado.
-	const FVector ToPlayer = Location - GetActorLocation();
-	SetActorRotation(FRotator(0.f, ToPlayer.Rotation().Yaw, 0.f));
-	if (ToPlayer.Size() > 900.f && StateTime > 2.f && !Player->IsClimbing())
+	if (Scene != EDreamCatScene::None)
 	{
-		PlaceCatNear(Player);
-		StateTime = 0.f;
+		TickCatScene(Player, Step, DeltaSeconds);
+		return;
 	}
-	UpdateCatAnimation(LineTime > 0.f);
 
 	// Los pasos de solo escuchar esperan a que termine la frase; el resto, a que lo haga
 	// (y como mínimo un segundo, para que dé tiempo a leer el objetivo).

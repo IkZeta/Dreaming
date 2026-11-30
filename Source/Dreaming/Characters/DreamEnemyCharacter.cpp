@@ -57,7 +57,7 @@ void ADreamEnemyCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (bUseSimpleAI && !bDefeated && !IsDead() && !bFallingIntoHole)
+	if (bUseSimpleAI && !bAIPaused && !bDefeated && !IsDead() && !bFallingIntoHole)
 	{
 		TickSimpleAI(DeltaSeconds);
 	}
@@ -242,6 +242,16 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 	if (!Move.IsNearlyZero())
 	{
 		AddMovementInput(Move.GetSafeNormal2D(), FMath::Min(Move.Size(), 1.f));
+	}
+}
+
+void ADreamEnemyCharacter::SetAIPaused(bool bPaused)
+{
+	bAIPaused = bPaused;
+	if (bPaused && !IsDead())
+	{
+		InterruptAttack();
+		GetCharacterMovement()->StopMovementImmediately();
 	}
 }
 

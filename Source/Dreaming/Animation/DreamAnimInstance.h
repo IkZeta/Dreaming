@@ -37,6 +37,9 @@ enum class EDreamAnim : uint8
 	Parry,
 	/** Subir o bajar una escalera de mano (en bucle). */
 	ClimbLadder,
+	/** El gato sale de su nube / se mete en ella. */
+	Appear,
+	Vanish,
 	/** Ninguna (valor por defecto de NextLoop). */
 	None,
 	MAX UMETA(Hidden)

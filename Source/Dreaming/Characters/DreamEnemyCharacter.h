@@ -79,6 +79,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Enemy")
 	void ResetEnemy();
 
+	/** Congela su IA (escenas del gato, cinemáticas). Corta el ataque que estuviera haciendo. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|AI")
+	void SetAIPaused(bool bPaused);
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
 	void OnEnemyReset();
 
@@ -105,6 +109,7 @@ private:
 	float StrafeSign = 1.f;
 	float AggroDelayLeft = -1.f;
 	bool bEngaged = false;
+	bool bAIPaused = false;
 	bool bDefeated = false;
 	FTimerHandle CorpseTimer;
 };

@@ -37,6 +37,8 @@ namespace
 		case EDreamAnim::BlockIdle: return TEXT("BlockIdle");
 		case EDreamAnim::Parry: return TEXT("Parry");
 		case EDreamAnim::ClimbLadder: return TEXT("ClimbLadder");
+		case EDreamAnim::Appear: return TEXT("Appear");
+		case EDreamAnim::Vanish: return TEXT("Vanish");
 		default: return TEXT("");
 		}
 	}
