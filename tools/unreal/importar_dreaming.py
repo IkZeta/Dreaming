@@ -99,11 +99,29 @@ def _new_material(path):
     return TOOLS.create_asset(name, folder, unreal.Material, unreal.MaterialFactoryNew())
 
 
+def make_placeholder_color():
+    """M_PlaceholderColor: material opaco iluminado con un parámetro vectorial "Color" (rugosidad 0,8).
+    El código del juego lo usa para las esferas y cubos provisionales en vez de la cuadrícula marrón."""
+    path = MAT_DIR + "/M_PlaceholderColor"
+    mat = _new_material(path)
+    if mat is None:
+        return EAL.load_asset(path)
+    color = _node(mat, unreal.MaterialExpressionVectorParameter, -500, -100)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(r=0.6, g=0.6, b=0.7, a=1.0))
+    rough = _scalar(mat, "Roughness", 0.8, -500, 150)
+    MEL.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.recompile_material(mat)
+    return mat
+
+
 def make_master():
     """Color plano (como en Dreamed) multiplicado por la textura de detalle, con su relieve y brillo opcional."""
-    mat = _new_material(MAT_DIR + "/M_DreamMaster")
+    # v2: la textura de detalle también varía la rugosidad (acabado más real). Nombre nuevo para no reutilizar el viejo.
+    mat = _new_material(MAT_DIR + "/M_DreamMaster_v2")
     if mat is None:
-        return EAL.load_asset(MAT_DIR + "/M_DreamMaster")
+        return EAL.load_asset(MAT_DIR + "/M_DreamMaster_v2")
     link = MEL.connect_material_expressions
 
     color = _node(mat, unreal.MaterialExpressionVectorParameter, -1400, -200)
@@ -161,7 +179,21 @@ def make_master():
     link(relief, "", lerp, "Alpha")
     MEL.connect_material_property(lerp, "", unreal.MaterialProperty.MP_NORMAL)
 
-    MEL.connect_material_property(_scalar(mat, "Roughness", 0.75, -300, 250), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    # rugosidad * (0.8 + 0.4 * h * Detail/0.15): las vetas y fibras brillan distinto según el relieve
+    rough = _scalar(mat, "Roughness", 0.75, -300, 250)
+    rv = _node(mat, unreal.MaterialExpressionMultiply, -650, 250)
+    link(h, "R", rv, "A")
+    link(detail, "", rv, "B")
+    rv2 = _node(mat, unreal.MaterialExpressionMultiply, -500, 250)
+    rv2.set_editor_property("const_b", 2.6)
+    link(rv, "", rv2, "A")
+    rv3 = _node(mat, unreal.MaterialExpressionAdd, -400, 250)
+    rv3.set_editor_property("const_b", 0.8)
+    link(rv2, "", rv3, "A")
+    rmul = _node(mat, unreal.MaterialExpressionMultiply, -250, 250)
+    link(rough, "", rmul, "A")
+    link(rv3, "", rmul, "B")
+    MEL.connect_material_property(rmul, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(_scalar(mat, "Metallic", 0.0, -300, 330), "", unreal.MaterialProperty.MP_METALLIC)
 
     glow = _scalar(mat, "Glow", 0.0, -500, -350)
@@ -548,6 +580,9 @@ def attic_layout():
         ("Props/SM_HangingBulb", 7700, 650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, -650, 300, 0, 1),
         ("Props/SM_HangingBulb", 7700, -650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, 650, 300, 0, 1),
         ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
+        # muebles viejos tapados con sábanas y el caballito: la sala del Matón como un trastero
+        ("Props/SM_SheetFurniture", 7550, 900, 0, 15, 1), ("Props/SM_SheetFurniture", 8950, -820, 0, -20, 0.9),
+        ("Props/SM_RockingHorse", 9000, 450, 0, -120, 1.1), ("Props/SM_BookStack", 7450, -900, 0, 30, 1),
     ]
 
     # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
@@ -604,6 +639,7 @@ def attic_layout():
         ("Props/SM_KidDrawing", 10700, -1198, z + 190, 0, 1),
         ("Props/SM_KidDrawing", 11900, -1198, z + 210, 0, 1),
         ("Props/SM_KidDrawing", 12398, -300, z + 200, 90, 1),
+        ("Props/SM_ToyChest", 12280, -350, z, 90, 1),
     ]
 
     # ---- Pasillo de la casa (la primera lucecita la pone el código en X 10800, Y 2050) ----
@@ -615,10 +651,16 @@ def attic_layout():
     _ceiling(L, 9350, 13450, 1300, 2100, z + BEDROOM_H)
     for x in (9900, 11600, 13000):
         L.append(("Props/SM_HangingBulb", x, 1700, z + BEDROOM_H, 0, 1))
+    L += [
+        ("Props/SM_Rug_Runner", 11300, 1700, z, 0, 1), ("Props/SM_Rug_Runner", 12900, 1700, z, 0, 1),
+        ("Props/SM_PictureFrame", 9900, 2098, z + 170, 180, 1), ("Props/SM_PictureFrame", 12100, 2098, z + 175, 180, 1.2),
+        ("Props/SM_HallConsole", 12500, 1915, z, 180, 1),
+        ("Props/SM_KidDrawing", 11700, 1302, z + 150, 0, 1),
+    ]
     return L
 
 
-NO_COLLISION = ("SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_KidDrawing", "SM_Ceiling_4m", "SM_Ceiling_4m_Wood")
+NO_COLLISION = ("SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_KidDrawing", "SM_Rug_Runner", "SM_PictureFrame", "SM_Ceiling_4m", "SM_Ceiling_4m_Wood")
 TAG = "DreamingAuto"
 
 
@@ -643,11 +685,12 @@ def _post_process(actors):
         "bloom_intensity": 0.55,
         "bloom_threshold": 1.2,
         "vignette_intensity": 0.35,
-        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
+        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.9),
         "color_gain": unreal.Vector4(1.04, 1.0, 0.95, 1.0),
         "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.05),
         "film_toe": 0.6,
-        "ambient_occlusion_intensity": 0.6,
+        "ambient_occlusion_intensity": 0.8,
+        "ambient_occlusion_radius": 120.0,
     }
     for k, v in values.items():
         try:
@@ -765,6 +808,7 @@ def main():
         import_textures()
         task.enter_progress_frame(1, "Materiales")
         master = make_master()
+        make_placeholder_color()
         outline = make_outline()
         made = make_instances(table, master, outline)
         task.enter_progress_frame(1, "Mallas (puede tardar un par de minutos)")

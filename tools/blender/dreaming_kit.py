@@ -205,6 +205,7 @@ def _add_detail(mat, kind, lin):
 
 # Multiplicador de resolución: todas las piezas curvas salen con QUALITY veces más segmentos.
 QUALITY = 2
+OUTLINE_SCALE = 0.65  # contornos más finos: estilo de cuento pero más creíble
 
 
 def material(name, color, emission=0.0, roughness=0.75, metallic=0.0, alpha=1.0):
@@ -580,7 +581,7 @@ class Asset:
             new_faces = [g for g in ret["geom"] if isinstance(g, bmesh.types.BMFace)]
             for old, new in vmap.items():
                 if isinstance(old, bmesh.types.BMVert):
-                    new.co = old.co + old.normal * thickness
+                    new.co = old.co + old.normal * thickness * OUTLINE_SCALE
             for f in new_faces:
                 f.material_index = oi
                 f.smooth = True

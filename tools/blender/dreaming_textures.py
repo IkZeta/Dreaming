@@ -14,16 +14,16 @@ import bpy
 SIZE = 512
 
 # tipo: (repeticiones por metro, fuerza del detalle en el color, fuerza del relieve)
-KINDS = {
-    "wood": (1.0, 0.14, 0.3),
-    "fabric": (8.0, 0.18, 0.5),
-    "knit": (5.0, 0.2, 0.6),
-    "paper": (3.0, 0.12, 0.25),
-    "cardboard": (2.5, 0.22, 0.45),
-    "wallpaper": (1.0, 0.16, 0.25),
-    "plaster": (1.5, 0.1, 0.25),
-    "metal": (3.0, 0.15, 0.2),
-    "fur": (6.0, 0.25, 0.7),
+KINDS = {  # (repeticiones, fuerza del color, fuerza del relieve): algo más marcado para un acabado más real
+    "wood": (1.0, 0.2, 0.45),
+    "fabric": (8.0, 0.22, 0.6),
+    "knit": (5.0, 0.24, 0.7),
+    "paper": (3.0, 0.14, 0.3),
+    "cardboard": (2.5, 0.26, 0.55),
+    "wallpaper": (1.0, 0.18, 0.3),
+    "plaster": (1.5, 0.14, 0.35),
+    "metal": (3.0, 0.18, 0.25),
+    "fur": (6.0, 0.28, 0.8),
     "skin": (3.0, 0.03, 0.03),
     "ghost": (2.0, 0.25, 0.1),
 }

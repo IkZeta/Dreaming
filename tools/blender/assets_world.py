@@ -233,3 +233,23 @@ def reality_stain(collection=None):
     _shard(A, c, (-0.05, -0.2, 0.02), 0.12, 0.04, (25, 0, 60))
     A.add_outline("#1b2a5a", 0.006)
     return A.build()
+
+
+def dream_cloud(collection=None):
+    """Nube de sueño de la que sale el Gato Siniestro. Unos 90 cm de ancho y 45 de fondo, pivote en el
+    centro; la parte de arriba queda a +20 cm, donde se apoya el gato. Bolas de algodón lila con un
+    brillo suave por dentro y la panza un poco más oscura."""
+    A = Asset("SM_DreamCloud", collection)
+    top = M("M_DreamCloud", "#d9d2fb", roughness=0.95, emission=0.25)
+    mid = M("M_DreamCloud_Mid", "#b7aceb", roughness=0.95, emission=0.15)
+    low = M("M_DreamCloud_Belly", "#8e83cf", roughness=0.95, emission=0.08)
+    # (x, y, z, radio): una fila central alta y bolas más pequeñas alrededor y debajo
+    puffs = [(0.0, 0.0, 0.02, 0.18), (-0.2, 0.03, -0.01, 0.15), (0.21, -0.02, -0.02, 0.14),
+             (-0.08, -0.1, 0.04, 0.12), (0.1, 0.1, 0.05, 0.12), (-0.34, 0.0, -0.05, 0.1),
+             (0.35, 0.02, -0.06, 0.09), (0.06, -0.14, -0.03, 0.1), (-0.14, 0.13, -0.04, 0.1)]
+    for i, (x, y, z, r) in enumerate(puffs):
+        A.sphere(top if i < 5 else mid, r, (x, y, z), scale=(1.0, 1.0, 0.82), segs=16, rings=10)
+    for x in (-0.24, -0.04, 0.16, 0.3):
+        A.sphere(low, 0.1, (x, 0.0, -0.1), scale=(1.3, 1.1, 0.55), segs=14, rings=8, outline=False)
+    A.add_outline("#2a2058", 0.008)
+    return A.build()

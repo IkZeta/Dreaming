@@ -293,7 +293,8 @@ def maton(collection=None):
 
 def foox(collection=None):
     """Foox: zorro fantasma que flota, con orejas de punta, hocico largo, pechera de pelo y la parte de
-    abajo deshilachada en jirones de niebla (sin patas). Cola de humo en tres trozos."""
+    abajo deshilachada en jirones de niebla y cuatro patitas de humo que apoyan en el suelo (Z = 0),
+    con su hueso cada una para andar sin flotar. Cola de humo en tres trozos."""
     G3, G2, G1, G0 = "#f6f7ff", "#d9ddf6", "#aeb5e4", "#858dcc"
     A = Asset("SK_Foox", collection)
     g3 = M("M_Foox_Light", G3, emission=0.08)
@@ -308,11 +309,18 @@ def foox(collection=None):
     A.sphere(g2, 0.25, (0, 0.02, z), scale=(0.85, 1.45, 0.85), segs=18, rings=10, bone="body")
     A.sphere(g3, 0.17, (0, -0.02, z + 0.12), scale=(0.8, 1.6, 0.5), segs=14, rings=8, bone="body", outline=False)
     A.sphere(g3, 0.16, (0, -0.25, z - 0.03), scale=(0.95, 0.8, 1.05), segs=14, rings=8, bone="body")
-    # jirones de niebla por debajo
-    for i, (x, y, l) in enumerate(((-0.12, -0.12, 0.32), (0.12, -0.1, 0.28), (-0.1, 0.12, 0.3), (0.11, 0.16, 0.34),
-                                   (0.0, 0.0, 0.4), (0.0, 0.3, 0.26))):
-        A.cyl(g1 if i % 2 else g0, 0.09, 0.006, l, 10, loc=(x, y, z - 0.08), rot=(180 + (8 if x > 0 else -8), 0, 0),
+    # jirones de niebla cortos bajo la panza (ya no llegan al suelo: apoyan las patas)
+    for i, (x, y, l) in enumerate(((0.0, 0.0, 0.2), (0.0, 0.26, 0.16), (-0.06, -0.08, 0.14), (0.06, 0.1, 0.15))):
+        A.cyl(g1 if i % 2 else g0, 0.08, 0.006, l, 10, loc=(x, y, z - 0.1), rot=(180 + (8 if x > 0 else -8), 0, 0),
               bone="body")
+    # cuatro patitas: muslo de humo que sale del cuerpo y pata redondeada apoyada en Z = 0
+    legs = {}
+    for name, sx, y in (("leg_fl", 1, -0.17), ("leg_fr", -1, -0.17), ("leg_bl", 1, 0.2), ("leg_br", -1, 0.2)):
+        top = Vector((sx * 0.12, y, z - 0.1))
+        foot = Vector((sx * 0.115, y - 0.01, 0.045))
+        legs[name] = (top + Vector((0, 0, 0.08)), foot)
+        A.limb(g1 if sx < 0 else g2, top, foot, 0.075, 0.05, 10, name)
+        A.sphere(g3, 0.06, foot + Vector((0, -0.025, 0.003)), scale=(1.0, 1.3, 0.7), segs=12, rings=6, bone=name)
     # cabeza
     hc = Vector((0, -0.42, z + 0.2))
     A.sphere(g2, 0.17, hc, scale=(1.0, 1.0, 0.92), segs=16, rings=10, bone="head")
@@ -341,6 +349,7 @@ def foox(collection=None):
              ("tail_01", tuple(pts[0]), tuple(pts[1]), "body"),
              ("tail_02", tuple(pts[1]), tuple(pts[2]), "tail_01"),
              ("tail_03", tuple(pts[2]), tuple(pts[3]), "tail_02")]
+    bones += [(n, tuple(t), tuple(f), "body") for n, (t, f) in legs.items()]
     arm = K.make_armature("ARM_Foox", bones, collection)
     K.bind(obj, arm)
     return arm, obj

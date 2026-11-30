@@ -569,6 +569,119 @@ def drawing(collection=None):
     return A.build()
 
 
+def runner_rug(collection=None, length=3.6, width=1.1):
+    """Alfombra larga del pasillo de la casa, morada con cenefa y lunitas. Pivote en el centro, a lo largo de X."""
+    A = Asset("SM_Rug_Runner", collection)
+    base = M("M_Rug", "rug", roughness=1.0)
+    ring = M("M_RugRing", "rug_ring", roughness=1.0)
+    gold = M("M_RugMoon", "star_gold", roughness=1.0)
+    A.box(base, (length, width, 0.02), (0, 0, 0.01), bevel=0.008, smooth=None, outline=False)
+    for sy in (1, -1):
+        A.box(ring, (length - 0.12, 0.05, 0.004), (0, sy * (width / 2 - 0.09), 0.021), smooth=None, outline=False)
+    for sx in (1, -1):
+        A.box(ring, (0.05, width - 0.12, 0.004), (sx * (length / 2 - 0.09), 0, 0.021), smooth=None, outline=False)
+        for k in range(7):  # flecos
+            A.box(ring, (0.06, 0.02, 0.006), (sx * (length / 2 + 0.03), -width / 2 + 0.1 + k * (width - 0.2) / 6, 0.003),
+                  smooth=None, outline=False)
+    n = int(length / 0.6)
+    for i in range(n):
+        x = -length / 2 + 0.3 + i * (length - 0.6) / max(1, n - 1)
+        A.prism(gold, K.crescent_points(0.11), 0.004, loc=(x, 0, 0.02), rot=(0, 0, 90 + (i % 2) * 180))
+    return A.build()
+
+
+def picture_frame(collection=None, seed=1):
+    """Cuadro con marco dorado: la luna sobre un mar de nubes. Pivote detrás, en el centro; mira a -Y. 60 x 45 cm."""
+    A = Asset("SM_PictureFrame", collection)
+    frame = M("M_Frame_Gold", "brass", roughness=0.4, metallic=0.7)
+    sky = M("M_Picture_Sky", "night_violet", roughness=0.9)
+    cloud = M("M_Picture_Cloud", "#b8b0e6", roughness=0.9)
+    moon = M("M_Picture_Moon", "moon", emission=0.4)
+    w, h = 0.6, 0.45
+    A.box(sky, (w, 0.01, h), (0, -0.01, 0), smooth=None, outline=False)
+    for sz in (1, -1):
+        A.box(frame, (w + 0.08, 0.035, 0.05), (0, -0.018, sz * (h / 2 + 0.02)), bevel=0.008, smooth=None)
+    for sx in (1, -1):
+        A.box(frame, (0.05, 0.035, h + 0.08), (sx * (w / 2 + 0.02), -0.018, 0), bevel=0.008, smooth=None)
+    A.prism(moon, K.crescent_points(0.07), 0.003, loc=(0.14, -0.016, 0.09), rot=(90, 0, 0))
+    r = K.rng(seed)
+    for i in range(6):
+        A.sphere(cloud, r.uniform(0.05, 0.08), (-0.25 + i * 0.1, -0.012, -0.13 + r.uniform(-0.02, 0.02)),
+                 scale=(1.3, 0.12, 0.7), segs=10, rings=6, outline=False)
+    return A.build()
+
+
+def sheet_furniture(collection=None):
+    """Mueble viejo tapado con una sábana (como un fantasma del desván). 1,3 x 0,7 x 1,15 m, pivote en el suelo."""
+    A = Asset("SM_SheetFurniture", collection)
+    sheet = M("M_Sheet_Cover", "#e8e2f2", roughness=0.95)
+    shade = M("M_Sheet_CoverShade", "#c9c0de", roughness=0.95)
+    leg = M("M_Shelf_Dark", "wood_dark", roughness=0.7)
+    A.box(sheet, (1.3, 0.7, 0.9), (0, 0, 0.62), bevel=0.12, segments=4)
+    A.sphere(sheet, 0.34, (-0.3, 0, 1.08), scale=(1.2, 1.0, 0.45), segs=16, rings=8)
+    A.sphere(sheet, 0.26, (0.35, 0.05, 1.07), scale=(1.1, 1.1, 0.4), segs=14, rings=8)
+    # bajo de la sábana hasta el suelo, algo más ancho, con pliegues verticales suaves
+    A.box(sheet, (1.42, 0.82, 0.5), (0, 0, 0.25), bevel=0.05, segments=3)
+    for i in range(16):
+        a = (i + 0.5) / 16 * math.tau
+        x, y = 0.71 * math.cos(a), 0.41 * math.sin(a)
+        x, y = max(-0.71, min(0.71, x * 1.15)), max(-0.41, min(0.41, y * 1.15))
+        A.cyl(shade if i % 2 else sheet, 0.055, 0.035, 0.62, 8, loc=(x, y, 0.0), outline=False)
+    for sx in (1, -1):
+        A.cyl(leg, 0.03, depth=0.07, segs=8, loc=(sx * 0.55, 0.25, 0.0), outline=False)
+    return A.build()
+
+
+def toy_chest(collection=None):
+    """Baúl de juguetes con la tapa entreabierta y un osito asomando. 1 x 0,55 x 0,6 m, pivote en el suelo, mira a -Y."""
+    A = Asset("SM_ToyChest", collection)
+    wood = M("M_ToyChest", "#d98a6a", roughness=0.6)
+    trim = M("M_ToyChest_Trim", "#f2d27a", roughness=0.5)
+    inside = M("M_BoxInside", "#2a1f3d")
+    bear = M("M_Teddy", "#b98a5e", roughness=0.9)
+    bear_d = M("M_Teddy_Dark", "#7a5536", roughness=0.9)
+    eye = M("M_Horse_Eye", "eye")
+    A.box(wood, (1.0, 0.55, 0.5), (0, 0, 0.25), bevel=0.03)
+    A.box(inside, (0.9, 0.45, 0.02), (0, 0, 0.49), smooth=None, outline=False)
+    for z in (0.08, 0.42):
+        A.box(trim, (1.02, 0.57, 0.05), (0, 0, z), bevel=0.01, smooth=None, outline=False)
+    A.box(wood, (1.0, 0.55, 0.06), (0, 0.32, 0.72), rot=(-62, 0, 0), bevel=0.02)  # tapa abierta hacia atrás
+    A.prism(trim, K.star_points(0.09, 0.5), 0.01, loc=(0, -0.28, 0.27), rot=(90, 0, 0))
+    # osito asomando por el borde
+    A.sphere(bear, 0.13, (0.18, -0.05, 0.6), segs=14, rings=8)
+    A.sphere(bear, 0.15, (0.18, 0.02, 0.45), scale=(1, 0.9, 1.1), segs=14, rings=8)
+    for sx in (1, -1):
+        A.sphere(bear, 0.045, (0.18 + sx * 0.1, -0.03, 0.72), segs=8, rings=5)
+        A.sphere(eye, 0.016, (0.18 + sx * 0.045, -0.17, 0.63), segs=8, rings=5, outline=False)
+    A.sphere(bear_d, 0.04, (0.18, -0.17, 0.57), scale=(1.2, 0.8, 0.9), segs=8, rings=5)
+    A.limb(bear, (0.32, -0.1, 0.5), (0.4, -0.22, 0.52), 0.045, 0.04, 8)
+    return A.build()
+
+
+def hall_console(collection=None):
+    """Mueble estrecho de pasillo con una lamparita encendida y un jarrón. 1,1 x 0,35 x 0,85 m, mira a -Y."""
+    A = Asset("SM_HallConsole", collection)
+    wood = M("M_Nightstand", "wood", roughness=0.6)
+    dark = M("M_NightstandDark", "wood_dark", roughness=0.6)
+    shade = M("M_DeskLamp", "#f2c9a0", roughness=0.8)
+    glow = M("M_DeskLamp_Glow", "glow_warm", emission=6.0)
+    vase = M("M_Vase", "#7a6fd0", roughness=0.3)
+    trim_k = M("M_Door_Knob", "brass", roughness=0.4, metallic=0.7)
+    A.box(wood, (1.1, 0.35, 0.05), (0, 0, 0.82), bevel=0.01)
+    A.box(dark, (1.02, 0.3, 0.16), (0, 0, 0.71), bevel=0.01)
+    for sx in (1, -1):
+        A.box(trim_k, (0.12, 0.025, 0.035), (sx * 0.25, -0.16, 0.71), bevel=0.008, smooth=None, outline=False)
+        for sy in (1, -1):
+            A.limb(dark, (sx * 0.5, sy * 0.13, 0.64), (sx * 0.47, sy * 0.12, 0.0), 0.022, 0.016, 8)
+    A.cyl(dark, 0.06, 0.07, 0.04, 14, loc=(-0.3, 0, 0.85))
+    A.cyl(dark, 0.012, depth=0.22, segs=8, loc=(-0.3, 0, 0.88), outline=False)
+    A.sphere(glow, 0.04, (-0.3, 0, 1.08), segs=10, rings=6, outline=False)
+    A.cyl(shade, 0.15, 0.08, 0.17, 18, loc=(-0.3, 0, 1.02), smooth=None)
+    A.lathe(vase, [(0.0, 0.0), (0.06, 0.0), (0.08, 0.06), (0.05, 0.16), (0.035, 0.2), (0.045, 0.24), (0.0, 0.24)], 14,
+            loc=(0.32, 0, 0.845))
+    return A.build()
+
+
 # --------------------------------------------------------------------------------------------
 # Muebles de la habitación
 # --------------------------------------------------------------------------------------------
@@ -677,4 +790,42 @@ def stairs_down(collection=None, run=10.0, drop=4.0, width=6.0, steps=10):
         a = Vector((0.0, sy * width / 2 - sy * 0.05, 0.9))
         b = Vector((run, sy * width / 2 - sy * 0.05, 0.9 - drop))
         A.limb(trim, a, b, 0.04, 0.04, 8, None)
+    return A.build()
+
+
+def bedroom_door(collection=None, width=4.0, height=3.9, frame=0.14, thick=0.12):
+    """Puerta doble cerrada que tapa el hueco de 4 m entre la habitación y el pasillo (la Cama la cierra
+    de golpe). Pivote abajo en el centro, de grosor centrado; mira a -Y (+Y en Unreal). Marco, dos hojas
+    con cuarterones, pomos dorados y el cartel de KROKER en la hoja derecha."""
+    A = Asset("SM_Door_Bedroom", collection)
+    wood = M("M_Door", "#dcd6ee", roughness=0.6)
+    wood_d = M("M_DoorPanel", "#bfb6dc", roughness=0.6)
+    trim = M("M_Wall_Trim", "trim", roughness=0.7)
+    brass = M("M_Door_Knob", "brass", roughness=0.3, metallic=0.85)
+    sign = M("M_Door_Sign", "#f2c94c", roughness=0.7)
+    ink = M("M_Door_SignInk", "#2b3d8f")
+    W2, H = width / 2, height
+    # marco: jambas y dintel (un poco más gruesos que las hojas)
+    for sx in (1, -1):
+        A.box(trim, (frame, thick + 0.06, H), (sx * (W2 - frame / 2), 0, H / 2), bevel=0.01, smooth=None)
+    A.box(trim, (width, thick + 0.06, frame), (0, 0, H - frame / 2), bevel=0.01, smooth=None)
+    leaf_w = W2 - frame - 0.01
+    leaf_h = H - frame - 0.01
+    for sx in (1, -1):
+        cx = sx * (0.005 + leaf_w / 2)
+        A.box(wood, (leaf_w, thick, leaf_h), (cx, 0, leaf_h / 2), bevel=0.012, smooth=None)
+        for face in (-1, 1):
+            y = face * (thick / 2 + 0.004)
+            for z0, z1 in ((0.2, 1.3), (1.5, 2.5), (2.7, leaf_h - 0.18)):
+                A.box(wood_d, (leaf_w - 0.36, 0.012, z1 - z0), (cx, y, (z0 + z1) / 2), bevel=0.02, outline=False)
+            A.sphere(brass, 0.06, (sx * 0.14, face * (thick / 2 + 0.05), 1.15), segs=10, rings=6)
+            # zócalo de la hoja, más oscuro y gastado de patadas
+            A.box(trim, (leaf_w - 0.04, 0.014, 0.14), (cx, face * (thick / 2 + 0.006), 0.08), bevel=0.004,
+                  outline=False)
+    # cartel de la habitación en las dos caras
+    for face in (-1, 1):
+        y = face * (thick / 2 + 0.014)
+        A.box(sign, (0.55, 0.02, 0.2), (0.55, y, 2.62), rot=(0, 4, 0), bevel=0.01, outline=False)
+        for dx in (-0.17, 0.17):
+            A.prism(ink, K.star_points(0.05, 0.5), 0.01, loc=(0.55 + dx, y + face * 0.012, 2.63), rot=(90, 0, 0))
     return A.build()
