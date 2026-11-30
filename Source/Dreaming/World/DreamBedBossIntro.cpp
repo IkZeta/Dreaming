@@ -220,6 +220,21 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 	{
 		const float Alpha = FMath::Clamp(PhaseTime / BedIntro::ReachTime, 0.f, 1.f);
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmRestRotation, ArmReachRotation, FMath::InterpEaseIn(0.f, 1.f, Alpha, 2.f)));
+		if (bBedGrabAnim)
+		{
+			// La pinza no llega hasta Kroker: una fuerza del sueño lo arrastra hacia ella mientras se estira.
+			if (PhaseTime < 0.3f)
+			{
+				GrabStart = Player->GetActorLocation();
+			}
+			else
+			{
+				Player->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+				Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+				const float Pull = FMath::InterpEaseIn(0.f, 1.f, FMath::Clamp((PhaseTime - 0.3f) / (BedIntro::ReachTime - 0.3f), 0.f, 1.f), 2.f);
+				Player->SetActorLocation(FMath::Lerp(GrabStart, GetHandHoldLocation(), Pull));
+			}
+		}
 		if (Alpha >= 1.f)
 		{
 			// Lo agarra: deja de caer y queda pegado a la mano.
@@ -238,7 +253,8 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
 		// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
 		const FVector HandHold = GetHandHoldLocation();
-		Player->SetActorLocation(FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
+		// Con la animación ya está en la pinza: la sigue tal cual. Sin ella, se desliza hasta el punto de agarre.
+		Player->SetActorLocation(bBedGrabAnim ? HandHold : FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
 		if (Alpha >= 1.f)
 		{
 			Phase = EIntroPhase::Throw;
