@@ -100,7 +100,7 @@ void ADreamBedBossIntro::BeginPlay()
 	const FLinearColor Metal(0.4f, 0.42f, 0.48f);
 	auto Paint = [](UStaticMeshComponent* Part, const FLinearColor& Color)
 	{
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), Color);
 		}

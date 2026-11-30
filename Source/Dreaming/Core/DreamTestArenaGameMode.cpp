@@ -158,7 +158,7 @@ UStaticMeshComponent* ADreamTestArenaGameMode::AddMesh(AActor* TargetActor, USta
 	}
 	Comp->RegisterComponent();
 
-	if (UMaterialInstanceDynamic* MID = Comp->CreateAndSetMaterialInstanceDynamic(0))
+	if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Comp))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
 	}

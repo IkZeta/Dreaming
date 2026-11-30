@@ -1,4 +1,6 @@
 #include "Core/DreamAssets.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/PrimitiveComponent.h"
 
 #include "Animation/AnimSequence.h"
 #include "Animation/DreamAnimInstance.h"
@@ -71,4 +73,22 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 		}
 	}
 	return Cat;
+}
+
+UMaterialInstanceDynamic* DreamAssets::CreatePlaceholderMID(UPrimitiveComponent* Component)
+{
+	if (!Component)
+	{
+		return nullptr;
+	}
+	UMaterialInterface* Base = LoadIfExists<UMaterialInterface>(PlaceholderMaterial);
+	if (!Base)
+	{
+		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	}
+	if (Base)
+	{
+		Component->SetMaterial(0, Base);
+	}
+	return Component->CreateAndSetMaterialInstanceDynamic(0);
 }

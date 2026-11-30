@@ -10,6 +10,7 @@ class USceneComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UCameraComponent;
+class UPointLightComponent;
 
 /** Fases de la aparición del gato en cada paso del tutorial. */
 enum class EDreamCatScene : uint8
@@ -109,6 +110,10 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
 	TObjectPtr<UCameraComponent> SceneCamera;
+
+	/** Luz de relleno junto a la cámara para que la cara del gato no quede a contraluz. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tutorial")
+	TObjectPtr<UPointLightComponent> CatFillLight;
 
 	/** Altura de la nube sobre los pies de Kroker. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tutorial|Scene")

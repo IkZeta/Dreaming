@@ -79,7 +79,7 @@ void ADreamLadder::BuildPlaceholderVisual()
 		Part->SetRelativeScale3D(Scale);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->RegisterComponent();
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.45f, 0.3f, 0.18f));
 		}

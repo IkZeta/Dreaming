@@ -16,6 +16,9 @@ class USkeletalMeshComponent;
  * Convenciones de los modelos: pivote en los pies, miran a +Y (Yaw -90 para mirar a +X),
  * sin socket de arma (se usa el hueso "hand_r"); las armas tienen el pivote en la empuñadura y apuntan a +Z.
  */
+class UMaterialInstanceDynamic;
+class UPrimitiveComponent;
+
 namespace DreamAssets
 {
 	// Personajes
@@ -44,6 +47,15 @@ namespace DreamAssets
 	/** Carga un esqueleto/malla sin avisos si no existe. */
 	DREAMING_API USkeletalMesh* LoadSkeletal(const TCHAR* Path);
 	DREAMING_API UStaticMesh* LoadStatic(const TCHAR* Path);
+
+	/** Material de color liso para las piezas provisionales (parámetro vectorial "Color"). */
+	inline const TCHAR* PlaceholderMaterial = TEXT("/Game/Dreaming/Materials/M_PlaceholderColor.M_PlaceholderColor");
+
+	/**
+	 * Material dinámico de color para una pieza provisional: usa M_PlaceholderColor si existe y si no
+	 * BasicShapeMaterial, siempre con el parámetro "Color".
+	 */
+	DREAMING_API UMaterialInstanceDynamic* CreatePlaceholderMID(UPrimitiveComponent* Component);
 
 	/**
 	 * Animaciones (tools/blender/anims_dreaming.py + tools/unreal/importar_animaciones.py):

@@ -2,6 +2,7 @@
 
 #include "Animation/DreamAnimInstance.h"
 #include "Camera/CameraComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Characters/DreamEnemyCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
@@ -36,6 +37,15 @@ ADreamTutorialDirector::ADreamTutorialDirector()
 	SceneCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("SceneCamera"));
 	SceneCamera->SetupAttachment(CatSpot);
 	SceneCamera->SetFieldOfView(62.f);
+
+	CatFillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CatFillLight"));
+	CatFillLight->SetupAttachment(SceneCamera);
+	CatFillLight->SetRelativeLocation(FVector(20.f, -40.f, 40.f));
+	CatFillLight->SetIntensity(2500.f);
+	CatFillLight->SetAttenuationRadius(450.f);
+	CatFillLight->SetLightColor(FLinearColor(1.f, 0.9f, 0.8f));
+	CatFillLight->SetCastShadows(false);
+	CatFillLight->SetVisibility(false);
 }
 
 void ADreamTutorialDirector::BeginPlay()
@@ -73,7 +83,7 @@ void ADreamTutorialDirector::BuildCat()
 		Part->SetRelativeScale3D(PartScale);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->RegisterComponent();
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
 		}
@@ -117,7 +127,7 @@ void ADreamTutorialDirector::BuildCloud()
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCastShadow(false);
 		Part->RegisterComponent();
-		if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+		if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.82f, 0.8f, 0.95f));
 		}
@@ -128,6 +138,7 @@ void ADreamTutorialDirector::BuildCloud()
 void ADreamTutorialDirector::ShowCat(bool bShow)
 {
 	CatSpot->SetVisibility(bShow, true);
+	CatFillLight->SetVisibility(bShow);
 }
 
 void ADreamTutorialDirector::PlaceScene(const ADreamPlayerCharacter* Player)

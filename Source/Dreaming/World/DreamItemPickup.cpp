@@ -1,5 +1,6 @@
 #include "World/DreamItemPickup.h"
 
+#include "Core/DreamAssets.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamPajamaData.h"
 #include "Combat/DreamWeaponData.h"
@@ -48,7 +49,8 @@ void ADreamItemPickup::BeginPlay()
 		Visual->SetRelativeScale3D(FVector(0.45f, 0.35f, 0.12f));
 	}
 
-	if (UMaterialInstanceDynamic* MID = Visual->CreateAndSetMaterialInstanceDynamic(0))
+	UMaterialInstanceDynamic* MID = (Weapon && Weapon->Mesh) ? nullptr : DreamAssets::CreatePlaceholderMID(Visual);
+	if (MID)
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Pajama && !Weapon ? Pajama->PlaceholderTint : FLinearColor(1.f, 0.85f, 0.45f));
 	}

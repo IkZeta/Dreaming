@@ -63,7 +63,7 @@ void ADreamCharacterBase::RefreshPlaceholderColor()
 	{
 		if (Part && Part->GetStaticMesh())
 		{
-			if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+			if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 			{
 				// "Color" es el parámetro de /Engine/BasicShapes/BasicShapeMaterial.
 				MID->SetVectorParameterValue(TEXT("Color"), PlaceholderColor);

@@ -42,7 +42,7 @@ void ADreamRealityPickup::BeginPlay()
 		Visual->SetRelativeLocation(FVector(0.f, 0.f, 2.f));
 		Visual->SetRelativeScale3D(FVector::OneVector);
 	}
-	else if (UMaterialInstanceDynamic* MID = Visual->CreateAndSetMaterialInstanceDynamic(0))
+	else if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Visual))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.7f, 0.4f, 1.f));
 	}

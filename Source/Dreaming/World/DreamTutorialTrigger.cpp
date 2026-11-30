@@ -73,7 +73,7 @@ void ADreamTutorialTrigger::BeginPlay()
 	{
 		for (UStaticMeshComponent* Part : { CatBody.Get(), CatHead.Get(), CatEarLeft.Get(), CatEarRight.Get() })
 		{
-			if (UMaterialInstanceDynamic* MID = Part->CreateAndSetMaterialInstanceDynamic(0))
+			if (UMaterialInstanceDynamic* MID = DreamAssets::CreatePlaceholderMID(Part))
 			{
 				MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.08f, 0.2f));
 			}
