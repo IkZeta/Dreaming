@@ -225,6 +225,71 @@ def attic_stairs(collection=None):
     return A.build()
 
 
+def ladder(collection=None, height=4.9, half_width=0.28, step=0.35):
+    """Escalera de mano recta de la trampilla (la usa ADreamLadder). Pivote abajo en el centro, mira a -Y
+    (+Y en Unreal); los largueros miden 4,9 m: 4 m de bajada más lo que asoma para agarrarse al salir."""
+    A = Asset("SM_Ladder", collection)
+    wood = M("M_Stairs_Wood", "wood", roughness=0.6)
+    wood_d = M("M_Stairs_WoodDark", "wood_dark", roughness=0.6)
+    trim = M("M_Wall_Trim", "trim", roughness=0.7)
+    for sx in (1, -1):
+        A.box(wood, (0.07, 0.09, height), (sx * half_width, 0, height / 2), bevel=0.012, smooth=None)
+        # tacos de goma abajo y remate redondeado arriba
+        A.box(wood_d, (0.09, 0.11, 0.06), (sx * half_width, 0, 0.03), smooth=None)
+        A.sphere(wood, 0.045, loc=(sx * half_width, 0, height), segs=10, rings=6)
+    z = 0.3
+    k = 0
+    while z < height - 0.45:
+        # el cilindro crece desde su base: se empieza en el larguero de -X
+        A.cyl(wood_d if k % 4 == 3 else wood, 0.025, depth=half_width * 2 - 0.02, segs=8,
+              loc=(-(half_width - 0.01), 0, z), rot=(0, 90, 0))
+        z += step
+        k += 1
+    # dos abrazaderas doradas, como el pasamanos de la casa
+    for zz in (1.2, 3.2):
+        for sx in (1, -1):
+            A.box(trim, (0.09, 0.11, 0.04), (sx * half_width, 0, zz), smooth=None, outline=False)
+    A.add_outline("outline", 0.008)
+    return A.build()
+
+
+def attic_trapdoor(collection=None, size_x=3.0, size_y=6.0, frame=0.14):
+    """Marco de la trampilla del desván y su tapa abierta, apoyada en la pared del fondo.
+    Pivote en el centro del hueco a ras de suelo; el hueco mide 3 m (X) x 6 m (Y) y la tapa
+    está en el lado +X, levantada en vertical."""
+    A = Asset("SM_Attic_Trapdoor", collection)
+    wood = M("M_Stairs_Wood", "wood", roughness=0.6)
+    wood_d = M("M_Stairs_WoodDark", "wood_dark", roughness=0.6)
+    metal = M("M_Trapdoor_Iron", "#3a3550", roughness=0.4, metallic=0.8)
+    hx, hy = size_x / 2, size_y / 2
+    # marco: cuatro listones algo levantados sobre el suelo
+    for sx in (1, -1):
+        A.box(wood_d, (frame, size_y + 2 * frame, 0.06), (sx * (hx + frame / 2), 0, 0.03), bevel=0.01, smooth=None)
+    for sy in (1, -1):
+        A.box(wood_d, (size_x, frame, 0.06), (0, sy * (hy + frame / 2), 0.03), bevel=0.01, smooth=None)
+    # canto del hueco (el grosor del suelo, para que no se vea hueco por dentro)
+    for sx in (1, -1):
+        A.box(wood_d, (0.04, size_y, 0.4), (sx * (hx - 0.02), 0, -0.2), smooth=None, outline=False)
+    for sy in (1, -1):
+        A.box(wood_d, (size_x, 0.04, 0.4), (0, sy * (hy - 0.02), -0.2), smooth=None, outline=False)
+    # tapa levantada: tablas en vertical con dos travesaños, bisagras y argolla
+    t = 0.08
+    lx = hx + frame + t / 2
+    n = 12
+    w = size_y / n
+    for i in range(n):
+        y = -hy + w * (i + 0.5)
+        A.box(wood if i % 2 else wood_d, (t, w - 0.015, size_x), (lx, y, size_x / 2 + 0.06), bevel=0.008, smooth=None,
+              outline=False)
+    for zz in (0.6, size_x - 0.5):
+        A.box(wood_d, (0.05, size_y - 0.3, 0.22), (lx - t / 2 - 0.025, 0, zz), smooth=None)
+    for sy in (-1, 1):
+        A.box(metal, (0.12, 0.35, 0.06), (hx + frame / 2, sy * hy * 0.6, 0.09), smooth=None, outline=False)
+    A.torus(metal, R=0.12, r=0.02, loc=(lx - t / 2 - 0.03, 0, size_x * 0.55), rot=(0, 90, 0))
+    A.add_outline()
+    return A.build()
+
+
 # --------------------------------------------------------------------------------------------
 # Atrezo del desván
 # --------------------------------------------------------------------------------------------

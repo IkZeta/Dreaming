@@ -416,12 +416,14 @@ def import_fbx(made):
 # a Kroker, el bate, el pijama, el gato, los Foox, el Matón, el agujero jugable, la Cama y la primera lucecita.
 #   Pasillo del desván   X 0..7200,      Y -300..300   (trastos alternando de lado)
 #   Sala del Matón       X 7200..9200,   Y -1200..1200 (agujero de 6 x 6 m en X 8000..8600)
-#   Escaleras            X 9200..10200   bajan 4 m, 6 m de ancho
+#   Rellano y trampilla  X 9200..9875    trampilla abierta en X 9550..9850; pared al fondo en X 9875
+#   Planta de abajo      X 9200..10200,  Y -350..350, Z -400 (escalera de mano con el pie en X 9570)
 #   Habitación del jefe  X 10200..12400, Y -1200..1200, suelo a Z -400 (puerta al pasillo en X 10600..11000)
 #   Pasillo de la casa   X 9350..13450,  Y 1300..2100,  suelo a Z -400 (allí está la primera lucecita)
 SECTIONS = {
     "spawn": (200, 0, 0), "bat": (900, 150, 0), "pajama": (1650, -150, 0), "foox": (2700, 5400),
-    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "stairs": (9200, 10200),
+    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "landing": (9200, 9550), "trapdoor": (9550, 9850), "ladder_foot": (9570, 0, -400),
+    "attic_end_wall": 9875, "lower_floor": (9200, 10200, -350, 350, -400),
     "bedroom": (10200, 12400, -1200, 1200, -400), "bedroom_door": (10600, 11000), "hallway": (9350, 13450, 1300, 2100),
     "first_nightlight": (10800, 2050, -400),
 }
@@ -450,7 +452,7 @@ def _floor_around(L, x0, x1, y0, y1, z, hx0, hx1, hy0, hy1):
     _floor(L, hx0, hx1, hy1, y1, z)
 
 
-def _wall(L, axis, c, a0, a1, z, inward, gaps=(), asset="House/SM_Wall_4m", special=None):
+def _wall(L, axis, c, a0, a1, z, inward, gaps=(), asset="House/SM_Wall_4m", special=None, zscale=1.0):
     """Hilera de paredes de 4 m a lo largo de X (axis='x', Y = c) o de Y (axis='y', X = c).
     inward es el lado de dentro (+1 o -1). gaps: tramos sin pared. special: {centro: asset} para piezas
     con ventana o puerta (sin escalar)."""
@@ -474,7 +476,7 @@ def _wall(L, axis, c, a0, a1, z, inward, gaps=(), asset="House/SM_Wall_4m", spec
         for i in range(n):
             m = s0 + (i + 0.5) * w
             pos = (m, c) if axis == "x" else (c, m)
-            L.append((asset, pos[0], pos[1], z, yaw, (w / TILE, 1, 1)))
+            L.append((asset, pos[0], pos[1], z, yaw, (w / TILE, 1, zscale)))
 
 
 def attic_layout():
@@ -525,8 +527,31 @@ def attic_layout():
         ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
     ]
 
-    # ---- Escaleras a la habitación ----
-    L.append(("House/SM_Stairs_Down", 9200, 0, 0, 0, 1))
+    # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
+    # (la escalera la pone el código, ADreamLadder con SM_Ladder, pie en X 9570 a Z -400)
+    _floor(L, 9200, 9550, -300, 300, 0)
+    _floor(L, 9850, 10200, -350, 350, 0)          # suelo detrás de la pared del fondo: techo de la planta de abajo
+    for y0, y1 in ((-350, -300), (300, 350)):
+        _floor(L, 9200, 9850, y0, y1, 0)          # tiras de techo bajo las paredes del rellano
+    L.append(("House/SM_Attic_Trapdoor", 9700, 0, 0, 0, 1))
+    for cx in (9368.75, 9706.25):
+        sx = 337.5 / 400
+        L.append(("House/SM_Attic_Wall_4m", cx, -300, 0, 0, (sx, 1, 1)))
+        L.append(("House/SM_Attic_Roof_4m", cx, -280, 140, 180, (sx, 1, 1)))
+        L.append(("House/SM_Attic_Wall_4m", cx, 300, 0, 180, (sx, 1, 1)))
+        L.append(("House/SM_Attic_Roof_4m", cx, 280, 140, 0, (sx, 1, 1)))
+    L.append(("House/SM_Beam_4m", 9537.5, 0, 360, 0, (675 / 400, 1, 1)))
+    _wall(L, "y", 9875, -300, 300, 0, -1, zscale=1.25)   # pared que cierra el desván
+    L.append(("Props/SM_HangingBulb", 9400, 0, 360, 0, 1))
+    L.append(("Props/SM_Box_Closed", 9300, -220, 0, 25, 1))
+
+    # ---- Planta de abajo: pasillo corto bajo la trampilla que da a la habitación ----
+    z = -400
+    _floor(L, 9200, 10200, -350, 350, z)
+    _wall(L, "x", -350, 9200, 10200, z, 1, zscale=4 / 3)
+    _wall(L, "x", 350, 9200, 10200, z, -1, zscale=4 / 3)
+    _wall(L, "y", 9225, -350, 350, z, 1, zscale=350 / 300)   # bajo el rellano, de Z -400 a -50
+    L.append(("Props/SM_HangingBulb", 9900, 0, -40, 0, 1))
 
     # ---- Habitación del jefe (la Cama la pone el código) ----
     z = -400

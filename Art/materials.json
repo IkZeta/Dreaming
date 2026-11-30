@@ -2820,6 +2820,22 @@
   "roughness": 0.5,
   "tiles": 2.5
  },
+ "M_Trapdoor_Iron": {
+  "coat": 0.0,
+  "color": [
+   0.04231,
+   0.0356,
+   0.08022
+  ],
+  "detail": "metal",
+  "detail_strength": 0.15,
+  "glow": 0.0,
+  "metallic": 0.8,
+  "outline": false,
+  "relief": 0.2,
+  "roughness": 0.4,
+  "tiles": 3.0
+ },
  "M_Trunk": {
   "coat": 0.35,
   "color": [

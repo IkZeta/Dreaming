@@ -41,7 +41,7 @@ Dreaming es la secuela de *Dreamed*, así que copia su identidad y la pasa a 3D:
 | `SM_DreamHole_Lid` | Tapa del agujero cerrado, con una costura que brilla | Para cuando `ADreamHole` se cierra |
 | `SM_Floor_4m_Hole` | Suelo de 4 m con el hueco del agujero | Pon `SM_DreamHole` en su centro |
 | `SM_RealityShard`, `SM_RealityStain` | Realidad fragmentada (recompensa) y la mancha que queda al morir | Triangulitos turquesa, rosa y verde, como en el plano astral |
-| Desván | `SM_Attic_Wall_4m`, `SM_Attic_Roof_4m`, `SM_Beam_4m`, `SM_Attic_Window_Round`, `SM_Attic_Stairs` | Escalera de mano que baja por la trampilla a la habitación |
+| Desván | `SM_Attic_Wall_4m`, `SM_Attic_Roof_4m`, `SM_Beam_4m`, `SM_Attic_Window_Round`, `SM_Attic_Stairs`, `SM_Attic_Trapdoor`, `SM_Ladder` (en World) | Escalera de mano que baja por la trampilla a la habitación |
 | Habitación | `SM_Floor_4m`, `SM_Wall_4m`, `SM_Wall_4m_Window`, `SM_Wall_4m_Door`, `SM_Window_Curtains`, `SM_Door` | Piezas de 4 m (400 uu) que encajan en la rejilla |
 | Atrezo | perchero con el pijama, cajas, baúl, caballito, alfombra de estrellas, cubos ABC, bombilla, guirnalda, cuentos, dibujos, estantería, escritorio, mesilla | |
 
@@ -201,7 +201,9 @@ La vista de juego, con la cámara por encima del hombro derecho como en los soul
   `tools/unreal/importar_dreaming.py` con solo geometría, decoración y luces (el código pone a Kroker, el bate, el
   pijama, el gato, los Foox, el Matón, el agujero, la Cama y la lucecita). Pasillo de 72 x 6 m bajo el tejado
   (despertar en la alfombra, bate, pijama y dos tandas de Foox entre trastos que alternan de lado), sala del Matón de
-  20 x 24 m con el suelo roto del agujero (6 m), y la escalera ancha (`SM_Stairs_Down`) que baja 4 m a la habitación.
+  20 x 24 m con el suelo roto del agujero (6 m), y un rellano con la trampilla abierta (`SM_Attic_Trapdoor`, hueco de
+  3 x 6 m) por la que se baja 4 m con la escalera de mano (`SM_Ladder`, la pone `ADreamLadder`) a un pasillo corto
+  que da a la habitación. `SM_Stairs_Down` ya no se usa en el nivel.
   No hay lucecita en el desván: la primera está en el pasillo de la casa, donde cae Kroker.
 - **Habitación:** la Cama se despierta sobre sus patas mecánicas. Para la cinemática del agarre usa los huesos
   `arm_r_upper/lower/claw`. La puerta (`SM_Door`, en `SM_Wall_4m_Door`) da al pasillo.

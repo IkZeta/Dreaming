@@ -54,6 +54,8 @@ ASSETS = [
     ("SM_FingerGun", "Weapons", W.finger_gun, False),
     ("SM_NightLight_Wall", "World", WO.night_light_wall, False),
     ("SM_NightLight_Floor", "World", WO.night_light_floor, False),
+    ("SM_Ladder", "World", H.ladder, False),
+    ("SM_Attic_Trapdoor", "House", H.attic_trapdoor, False),
     ("SM_DreamHole", "World", WO.dream_hole, False),
     ("SM_DreamHole_Lid", "World", WO.dream_hole_lid, False),
     ("SM_RealityShard", "World", WO.reality_shard, False),
