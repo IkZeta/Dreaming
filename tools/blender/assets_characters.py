@@ -296,10 +296,10 @@ def foox(collection=None):
     abajo deshilachada en jirones de niebla (sin patas). Cola de humo en tres trozos."""
     G3, G2, G1, G0 = "#f6f7ff", "#d9ddf6", "#aeb5e4", "#858dcc"
     A = Asset("SK_Foox", collection)
-    g3 = M("M_Foox_Light", G3, emission=0.25)
-    g2 = M("M_Foox_Body", G2, emission=0.25)
-    g1 = M("M_Foox_Shade", G1, emission=0.2)
-    g0 = M("M_Foox_Deep", G0, emission=0.15)
+    g3 = M("M_Foox_Light", G3, emission=0.08)
+    g2 = M("M_Foox_Body", G2, emission=0.08)
+    g1 = M("M_Foox_Shade", G1, emission=0.06)
+    g0 = M("M_Foox_Deep", G0, emission=0.05)
     ear = M("M_Foox_Ear", "#c9a8ec", emission=0.2)
     nose = M("M_Foox_Nose", "#3d3f7a")
     eye = M("M_Foox_Eye", "#9ff3ff", emission=8.0)

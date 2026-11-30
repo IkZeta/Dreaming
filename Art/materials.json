@@ -1387,7 +1387,7 @@
    0.92158
   ],
   "detail": null,
-  "glow": 0.25,
+  "glow": 0.08,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1400,7 +1400,7 @@
    0.60383
   ],
   "detail": null,
-  "glow": 0.15,
+  "glow": 0.05,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1439,7 +1439,7 @@
    1.0
   ],
   "detail": null,
-  "glow": 0.25,
+  "glow": 0.08,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75
@@ -1465,7 +1465,7 @@
    0.77582
   ],
   "detail": null,
-  "glow": 0.2,
+  "glow": 0.06,
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.75

@@ -428,6 +428,8 @@ SECTIONS = {
     "first_nightlight": (10800, 2050, -400),
 }
 TILE = 400.0
+CORNER = 12.0  # solape de las paredes en las esquinas
+OVERLAP = 1.01  # techos un 1 % más grandes: sin juntas de luz
 BEDROOM_H = 390.0  # alto de la habitación: la Cama (3,2 m) cabe y el techo queda bajo el suelo del desván
 HOLE_SCALE = 1.875  # SM_Floor_4m_Hole escalado a 7,5 m: el hueco redondo mide 6 m, como el agujero jugable
 
@@ -453,7 +455,7 @@ def _ceiling(L, x0, x1, y0, y1, z, wood=False):
     asset = "House/SM_Ceiling_4m_Wood" if wood else "House/SM_Ceiling_4m"
     for i in range(nx):
         for j in range(ny):
-            L.append((asset, x0 + (i + 0.5) * w, y0 + (j + 0.5) * h, z, 0, (w / TILE, h / TILE, 1)))
+            L.append((asset, x0 + (i + 0.5) * w, y0 + (j + 0.5) * h, z, 0, (w / TILE * OVERLAP, h / TILE * OVERLAP, 1)))
 
 
 def _floor_around(L, x0, x1, y0, y1, z, hx0, hx1, hy0, hy1):
@@ -475,10 +477,11 @@ def _wall(L, axis, c, a0, a1, z, inward, gaps=(), asset="House/SM_Wall_4m", spec
         gaps.append((sc_m - TILE / 2, sc_m + TILE / 2))
         pos = (sc_m, c) if axis == "x" else (c, sc_m)
         L.append((sp, pos[0], pos[1], z, yaw, (1, 1, zscale)))
-    cuts = [a0]
+    # las puntas de cada hilera se alargan un poco para cerrar las esquinas (sin rendijas de luz)
+    cuts = [a0 - CORNER]
     for g0, g1 in sorted(gaps):
         cuts += [g0, g1]
-    cuts.append(a1)
+    cuts.append(a1 + CORNER)
     for k in range(0, len(cuts), 2):
         s0, s1 = cuts[k], cuts[k + 1]
         if s1 - s0 < 1:
@@ -531,12 +534,17 @@ def attic_layout():
     _wall(L, "x", -1200, 7200, 9200, 0, 1)
     _wall(L, "x", 1200, 7200, 9200, 0, -1)
     _ceiling(L, 7200, 9200, -1200, 1200, 300, wood=True)
+    # en los dos pasos a los pasillos del desván, tapar los rincones entre el faldón y el hueco (se veía el cielo)
+    for x, yaw in ((7200, -90), (9200, 90)):
+        for sy in (1, -1):
+            L.append(("House/SM_Wall_4m", x, sy * 225, 140, yaw, (150 / TILE, 1, 160 / 300)))
     _wall(L, "y", 7200, -1200, 1200, 0, 1, gaps=[(-300, 300)], zscale=1.45)
     _wall(L, "y", 9200, -1200, 1200, 0, -1, gaps=[(-300, 300)], zscale=1.45)
     L += [
         ("Props/SM_Box_Closed", 7400, -1080, 0, 20, 1), ("Props/SM_Box_Closed", 7500, -1100, 0, -5, 1),
         ("Props/SM_Trunk", 9050, 1050, 0, 180, 1), ("Props/SM_Box_Closed", 9050, -1060, 0, 35, 1),
-        ("Props/SM_HangingBulb", 7800, 500, 300, 0, 1), ("Props/SM_HangingBulb", 8800, -500, 300, 0, 1),
+        ("Props/SM_HangingBulb", 7700, 650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, -650, 300, 0, 1),
+        ("Props/SM_HangingBulb", 7700, -650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, 650, 300, 0, 1),
         ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
     ]
 
@@ -576,6 +584,12 @@ def attic_layout():
     _wall(L, "y", 10200, -1200, 1200, z, 1, gaps=[(-350, 350)], zscale=BEDROOM_H / 300)
     _wall(L, "y", 12400, -1200, 1200, z, -1, zscale=BEDROOM_H / 300)
     _ceiling(L, 10200, 12400, -1200, 1200, z + BEDROOM_H)  # la Cama mide 3,2 m
+    L += [("Props/SM_HangingBulb", 10600, -700, z + BEDROOM_H, 0, 1), ("Props/SM_HangingBulb", 12000, 700, z + BEDROOM_H, 0, 1)]
+    # paso de la puerta entre la habitación (Y 1200) y el pasillo (Y 1300): suelo, techo y jambas
+    _floor(L, 10600, 11000, 1190, 1310, z)
+    _ceiling(L, 10600, 11000, 1190, 1310, z + BEDROOM_H)
+    _wall(L, "y", 10600, 1200, 1300, z, 1, zscale=BEDROOM_H / 300)
+    _wall(L, "y", 11000, 1200, 1300, z, -1, zscale=BEDROOM_H / 300)
     L += [
         ("House/SM_Door", 10560, 1250, z, 120, 1),  # la puerta, arrancada y tirada junto al hueco
         ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
@@ -597,6 +611,8 @@ def attic_layout():
     _wall(L, "y", 9350, 1300, 2100, z, 1, zscale=BEDROOM_H / 300)
     _wall(L, "y", 13450, 1300, 2100, z, -1, zscale=BEDROOM_H / 300)
     _ceiling(L, 9350, 13450, 1300, 2100, z + BEDROOM_H)
+    for x in (9900, 11600, 13000):
+        L.append(("Props/SM_HangingBulb", x, 1700, z + BEDROOM_H, 0, 1))
     return L
 
 
@@ -705,7 +721,7 @@ def build_level():
                               intensity=7.0, attenuation_radius=1800.0, cast_shadows=False, light_color=purple))
     # la Cama: un brillo rosa en el centro de la habitación
     spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
-                          intensity=12.0, attenuation_radius=900.0, light_color=unreal.Color(r=255, g=143, b=168, a=255)))
+                          intensity=8.0, attenuation_radius=900.0, light_color=unreal.Color(r=255, g=143, b=168, a=255)))
     spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.35,
                           lower_hemisphere_color=unreal.LinearColor(0.07, 0.05, 0.14, 1)))
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
