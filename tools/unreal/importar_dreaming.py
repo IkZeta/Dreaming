@@ -551,7 +551,7 @@ def attic_layout():
     _wall(L, "x", -350, 9200, 10200, z, 1, zscale=4 / 3)
     _wall(L, "x", 350, 9200, 10200, z, -1, zscale=4 / 3)
     _wall(L, "y", 9225, -350, 350, z, 1, zscale=350 / 300)   # bajo el rellano, de Z -400 a -50
-    L.append(("Props/SM_HangingBulb", 9900, 0, -40, 0, 1))
+    L.append(("Props/SM_HangingBulb", 9900, 0, 0, 0, 1))
 
     # ---- Habitación del jefe (la Cama la pone el código) ----
     z = -400
@@ -596,6 +596,36 @@ def _light(actors, cls, comp_cls, loc, rot=None, **props):
     return a
 
 
+def _post_process(actors):
+    """Volumen de posproceso global: exposición más estable (sin que el pijama se queme junto a una bombilla),
+    algo de bloom para las bombillas y las lucecitas, viñeta suave y un punto cálido, como un cuento de noche."""
+    a = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(6000, 0, 0), unreal.Rotator(0, 0, 0))
+    a.set_editor_property("unbound", True)
+    s = a.get_editor_property("settings")
+    values = {
+        "auto_exposure_bias": -0.4,
+        "auto_exposure_speed_up": 2.0,
+        "auto_exposure_speed_down": 1.5,
+        "bloom_intensity": 0.55,
+        "bloom_threshold": 1.2,
+        "vignette_intensity": 0.35,
+        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
+        "color_gain": unreal.Vector4(1.04, 1.0, 0.95, 1.0),
+        "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.05),
+        "film_toe": 0.6,
+        "ambient_occlusion_intensity": 0.6,
+    }
+    for k, v in values.items():
+        try:
+            s.set_editor_property(k, v)
+            s.set_editor_property("override_" + k, True)
+        except Exception as exc:
+            unreal.log_warning("[Dreaming] Posproceso %s: %s" % (k, exc))
+    a.set_editor_property("settings", s)
+    a.set_actor_label("PP_Dreaming")
+    return a
+
+
 def build_level():
     """Monta (o vuelve a montar) el desván. Solo borra lo que puso este script (etiqueta DreamingAuto)."""
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -606,7 +636,8 @@ def build_level():
         if not ours:
             # niveles montados por la primera versión del script (sin etiqueta)
             kinds = (unreal.StaticMeshActor, unreal.SkeletalMeshActor, unreal.PointLight, unreal.DirectionalLight,
-                     unreal.SkyLight, unreal.ExponentialHeightFog, unreal.PlayerStart)
+                     unreal.SkyLight, unreal.ExponentialHeightFog, unreal.PlayerStart,
+                     unreal.PostProcessVolume)
             ours = [a for a in actors.get_all_level_actors() if isinstance(a, kinds)]
         actors.destroy_actors(ours)
     else:
@@ -619,7 +650,8 @@ def build_level():
             return
 
     spawned = []
-    for name, x, y, z, yaw, scale in attic_layout():
+    layout = attic_layout()
+    for name, x, y, z, yaw, scale in layout:
         asset = EAL.load_asset(GAME + "/" + name)
         if not asset:
             unreal.log_warning("[Dreaming] Falta " + name)
@@ -632,29 +664,35 @@ def build_level():
         a.set_actor_label(name.split("/")[-1])
         if name.split("/")[-1] in NO_COLLISION:
             a.set_actor_enable_collision(False)
+        if name.endswith("SM_HangingBulb"):
+            # la luz va dentro del cristal: la bombilla no puede taparla
+            a.static_mesh_component.set_cast_shadow(False)
         spawned.append(a)
 
     V = unreal.Vector
     spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, V(200, 0, 100), unreal.Rotator(0, 0, 0)))
-    warm, purple = unreal.Color(255, 211, 138, 255), unreal.Color(122, 106, 224, 255)
-    # luna azulada que entra por la ventana redonda del principio
+    warm, purple = unreal.Color(255, 205, 140, 255), unreal.Color(130, 112, 220, 255)
+    # luna azulada que entra por la ventana redonda del principio (solo luz de relleno: el tejado ya no tiene huecos)
     spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, V(-400, 0, 600),
-                          unreal.Rotator(0, -25, 0), intensity=2.0, light_color=unreal.Color(176, 186, 255, 255)))
-    # bombillas del desván y de la sala del Matón
-    for p in ((600, 0), (2400, 0), (4200, 0), (6000, 0), (7800, 500), (8800, -500)):
-        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(p[0], p[1], 215),
-                              intensity=40.0, attenuation_radius=1300.0, light_color=warm))
-    # relleno morado suave a lo largo del recorrido
-    for p in ((1800, 0, 320), (5400, 0, 320), (8200, 0, 400), (9700, 0, 0), (11300, 0, -150), (11400, 1700, -150)):
+                          unreal.Rotator(0, -25, 0), intensity=1.2, light_color=unreal.Color(176, 186, 255, 255)))
+    # una luz cálida dentro de cada bombilla colgada (el cristal queda 1,28 m por debajo del techo)
+    for name, x, y, z, yaw, scale in layout:
+        if name.endswith("SM_HangingBulb"):
+            spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(x, y, z - 128),
+                                  intensity=32.0, attenuation_radius=1200.0, source_radius=6.0,
+                                  light_color=warm))
+    # relleno morado suave a lo largo del recorrido (sin sombras)
+    for p in ((1800, 0, 320), (5400, 0, 320), (8200, 0, 400), (9700, 0, -150), (11300, 0, -150), (11400, 1700, -150)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=15.0, attenuation_radius=1600.0, cast_shadows=False, light_color=purple))
+                              intensity=7.0, attenuation_radius=1800.0, cast_shadows=False, light_color=purple))
     # la Cama: un brillo rosa en el centro de la habitación
     spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
                           intensity=12.0, attenuation_radius=900.0, light_color=unreal.Color(255, 143, 168, 255)))
-    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.6,
-                          lower_hemisphere_color=unreal.LinearColor(0.08, 0.06, 0.2, 1)))
+    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.35,
+                          lower_hemisphere_color=unreal.LinearColor(0.07, 0.05, 0.14, 1)))
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
-                          fog_density=0.02, fog_inscattering_luminance=unreal.LinearColor(0.11, 0.1, 0.29, 1)))
+                          fog_density=0.015, fog_inscattering_luminance=unreal.LinearColor(0.1, 0.08, 0.2, 1)))
+    spawned.append(_post_process(actors))
     for a in spawned:
         if a is not None:
             tags = list(a.get_editor_property("tags"))
