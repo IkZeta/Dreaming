@@ -34,7 +34,7 @@ Abre el proyecto y dale a **Play**. Mientras no haya mapas propios, el proyecto 
 del motor y se genera por código el **inicio del juego** (`DreamAtticGameMode`):
 
 - Kroker despierta en el desván y el **gato misterioso** le guía (sus frases muestran las teclas del mando o del teclado según lo que uses).
-- Recoge el bate y el pijama de rayas, pelea con unos Foox y tira al **Matón** por el agujero.
+- Empieza con su pijama de rayas puesto, recoge el bate, pelea con unos Foox y tira al **Matón** por el agujero.
 - Baja las escaleras: el **jefe de la cama** te agarra con un brazo mecánico y te lanza al pasillo, justo delante de la primera lucecita.
 
 ### Arena de pruebas

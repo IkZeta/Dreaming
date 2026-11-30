@@ -5,6 +5,7 @@
 
 #include "Animation/DreamAnimInstance.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Combat/DreamAttributeComponent.h"
 #include "Combat/DreamPajamaData.h"
 #include "Components/CapsuleComponent.h"
@@ -49,9 +50,10 @@ ADreamPlayerCharacter::ADreamPlayerCharacter()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	// Cámara al hombro, como en el resto del género: cerca, desplazada a la derecha y un poco alta.
-	CameraBoom->TargetArmLength = 290.f;
-	CameraBoom->SocketOffset = FVector(0.f, 60.f, 55.f);
-	CameraBoom->TargetOffset = FVector(0.f, 0.f, 20.f);
+	// Cámara baja y algo más cerca: el desván y la casa tienen techos bajos y no debe chocar con ellos.
+	CameraBoom->TargetArmLength = 250.f;
+	CameraBoom->SocketOffset = FVector(0.f, 55.f, 22.f);
+	CameraBoom->TargetOffset = FVector(0.f, 0.f, 10.f);
 	CameraBoom->bUsePawnControlRotation = true;
 	CameraBoom->bEnableCameraLag = true;
 	CameraBoom->CameraLagSpeed = 14.f;
@@ -218,6 +220,16 @@ void ADreamPlayerCharacter::NotifyControllerChanged()
 	Super::NotifyControllerChanged();
 	BuildDefaultInputIfNeeded();
 	AddMappingContext();
+
+	// Limita cuánto se puede mirar desde arriba: con techos bajos, la cámara alta se mete en el techo.
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->ViewPitchMin = -42.f;
+			PC->PlayerCameraManager->ViewPitchMax = 45.f;
+		}
+	}
 }
 
 void ADreamPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

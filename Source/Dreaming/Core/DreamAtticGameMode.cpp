@@ -39,8 +39,15 @@ ADreamAtticGameMode::ADreamAtticGameMode()
 
 void ADreamAtticGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 {
-	// Saltamos los regalos de la arena: en el desván Kroker empieza sin nada.
+	// Saltamos los regalos de la arena: en el desván Kroker empieza sin arma, pero ya con su pijama puesto.
 	ADreamingGameMode::SetPlayerDefaults(PlayerPawn);
+	if (ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(PlayerPawn))
+	{
+		if (!Player->GetEquippedPajama())
+		{
+			Player->EquipPajama(GetStarterPajama());
+		}
+	}
 }
 
 void ADreamAtticGameMode::BuildGeometry()
@@ -217,21 +224,13 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 
 	CreateTestWeapons();
 
-	// El bate y el primer pijama
+	// El bate (el pijama ya lo lleva puesto)
 	{
 		const FTransform T(FVector(900.f, 150.f, 0.f));
 		if (ADreamItemPickup* BatPickup = World->SpawnActorDeferred<ADreamItemPickup>(ADreamItemPickup::StaticClass(), T))
 		{
 			BatPickup->Weapon = TestWeapons[0]; // Bate
 			BatPickup->FinishSpawning(T);
-		}
-	}
-	{
-		const FTransform T(FVector(1650.f, -150.f, 0.f));
-		if (ADreamItemPickup* PajamaPickup = World->SpawnActorDeferred<ADreamItemPickup>(ADreamItemPickup::StaticClass(), T))
-		{
-			PajamaPickup->Pajama = GetStarterPajama();
-			PajamaPickup->FinishSpawning(T);
 		}
 	}
 
@@ -260,9 +259,6 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 		Step(EDreamTutorialGoal::PickWeapon,
 			LOCTEXT("Cat2", "Something is shining over there. Your old bat! Grab it, you'll need it."),
 			LOCTEXT("Obj2", "Pick up the bat {Interact}"), 450.f, Never);
-		Step(EDreamTutorialGoal::PickPajama,
-			LOCTEXT("Cat3", "And your favourite pajamas. Put them on: they'll protect you from the bad dreams... a little."),
-			LOCTEXT("Obj3", "Put on the pajamas {Interact}"), 1200.f, Never);
 		Step(EDreamTutorialGoal::LightAttack,
 			LOCTEXT("Cat4", "Try a swing. {Attack} is a quick hit; hold it ({Heavy}) for a strong one. Mind your stamina."),
 			LOCTEXT("Obj4", "Attack {Attack}"), 1700.f, 2500.f);

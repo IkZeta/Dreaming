@@ -34,7 +34,7 @@ segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), tramp
 10200-12400 (4 m más abajo) y pasillo de la casa al norte, con la primera lucecita en X 10800.
 
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
-2. Recoge el **bate** y el **pijama de rayas**.
+2. Ya lleva puesto el **pijama de rayas**; recoge el **bate**.
 3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
 4. Aviso de que todavía no hay con qué curarse: toca esquivar y no ser avaricioso.
 5. Al final, un **Matón**: demasiado duro para vaciarle la vida a golpes. El gato enseña por primera vez
