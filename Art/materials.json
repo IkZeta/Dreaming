@@ -983,6 +983,38 @@
   "outline": false,
   "roughness": 0.9
  },
+ "M_Ceiling_WoodA": {
+  "coat": 0.0,
+  "color": [
+   0.58408,
+   0.32314,
+   0.13843
+  ],
+  "detail": "wood",
+  "detail_strength": 0.14,
+  "glow": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.3,
+  "roughness": 0.8,
+  "tiles": 1.0
+ },
+ "M_Ceiling_WoodB": {
+  "coat": 0.0,
+  "color": [
+   0.25415,
+   0.10946,
+   0.04519
+  ],
+  "detail": "wood",
+  "detail_strength": 0.14,
+  "glow": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.3,
+  "roughness": 0.8,
+  "tiles": 1.0
+ },
  "M_Clock": {
   "coat": 0.0,
   "color": [
@@ -2927,14 +2959,14 @@
    0.06848,
    0.12477
   ],
-  "detail": "paper",
-  "detail_strength": 0.12,
+  "detail": "wallpaper",
+  "detail_strength": 0.16,
   "glow": 0.0,
   "metallic": 0.0,
   "outline": false,
   "relief": 0.25,
   "roughness": 0.85,
-  "tiles": 3.0
+  "tiles": 1.0
  },
  "M_Wall_Stripe": {
   "coat": 0.0,

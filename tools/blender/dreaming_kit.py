@@ -131,8 +131,8 @@ DETAIL_RULES = [
     (("Hoodie",), "knit"),
     (("PJ_", "Pillow", "Curtain", "Sheet", "Quilt", "Jeans", "Saddle", "Laces", "Ribbon", "Horse_Mane"), "fabric"),
     (("Cardboard", "Box", "Tape"), "cardboard"),
+    (("Wall_Paper", "Wall_Stripe"), "wallpaper"),  # antes que "Paper": el papel pintado no es papel de dibujo
     (("Paper", "Page", "Drawing", "Door_Sign", "PaperStar"), "paper"),
-    (("Wall_Paper", "Wall_Stripe"), "wallpaper"),
     (("Iron", "Metal", "Brass", "Rivet", "Rack", "Knob", "Bands", "Socket", "Rod", "Nail"), "metal"),
     (("Cat_Fur", "Foox"), None),
     (("Cat_",), "fur"),

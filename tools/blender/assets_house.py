@@ -137,9 +137,10 @@ def ceiling_tile(collection=None, wood=False):
     name = "SM_Ceiling_4m_Wood" if wood else "SM_Ceiling_4m"
     A = Asset(name, collection)
     if wood:
-        a = M("M_Roof_A", "roof_a", roughness=0.85)
-        b = M("M_Roof_B", "roof_b", roughness=0.85)
-        beam = M("M_Beam", "beam", roughness=0.8)
+        # tablas claras: con el color oscuro del tejado el techo se veía negro bajo las bombillas
+        a = M("M_Ceiling_WoodA", "wood", roughness=0.8)
+        b = M("M_Ceiling_WoodB", "wood_dark", roughness=0.8)
+        beam = M("M_BeamLight", "beam_light", roughness=0.8)
         A.box(b, (4.0, 4.0, 0.03), (0, 0, 0.065), smooth=None, outline=False)
         for k in range(16):
             A.box(a if k % 2 else b, (4.0, 0.24, 0.05), (0, -2.0 + 0.125 + k * 0.25, 0.025), smooth=None, outline=False)
