@@ -90,7 +90,7 @@ void ADreamTutorialDirector::PlaceCatNear(const ADreamPlayerCharacter* Player)
 		Target = WallHit.Location - (Target - PlayerLoc).GetSafeNormal() * 50.f;
 	}
 	FHitResult FloorHit;
-	if (World->LineTraceSingleByChannel(FloorHit, FVector(Target.X, Target.Y, FeetZ + 100.f), FVector(Target.X, Target.Y, FeetZ - 120.f), ECC_Visibility, Params))
+	if (World->LineTraceSingleByChannel(FloorHit, FVector(Target.X, Target.Y, FeetZ + 40.f), FVector(Target.X, Target.Y, FeetZ - 120.f), ECC_WorldStatic, Params))
 	{
 		Target = FloorHit.Location;
 	}

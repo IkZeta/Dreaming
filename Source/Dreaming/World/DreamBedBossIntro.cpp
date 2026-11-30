@@ -55,24 +55,27 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 	// Brazo mecánico que agarra: gira desde el hombro (pivot) hacia Kroker.
 	GrabArmPivot = CreateDefaultSubobject<USceneComponent>(TEXT("GrabArmPivot"));
 	GrabArmPivot->SetupAttachment(BedRoot);
+	// La habitación mide 3,9 m y el pasillo 3 m: el brazo es corto y en reposo se inclina hacia fuera,
+	// para que ni él ni Kroker atraviesen el techo.
 	GrabArmPivot->SetRelativeLocation(FVector(0.f, -150.f, 150.f));
+	GrabArmPivot->SetRelativeRotation(FRotationMatrix::MakeFromZ(FVector(0.f, -0.87f, 0.5f)).Rotator());
 
 	GrabArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GrabArm"));
 	GrabArm->SetupAttachment(GrabArmPivot);
-	GrabArm->SetRelativeLocation(FVector(0.f, 0.f, 250.f));
-	GrabArm->SetRelativeScale3D(FVector(0.35f, 0.35f, 5.f));
+	GrabArm->SetRelativeLocation(FVector(0.f, 0.f, 100.f));
+	GrabArm->SetRelativeScale3D(FVector(0.35f, 0.35f, 2.f));
 	GrabArm->SetStaticMesh(CylinderMesh.Object);
 	GrabArm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	GrabHand = CreateDefaultSubobject<USceneComponent>(TEXT("GrabHand"));
 	GrabHand->SetupAttachment(GrabArmPivot);
-	GrabHand->SetRelativeLocation(FVector(0.f, 0.f, 500.f));
+	GrabHand->SetRelativeLocation(FVector(0.f, 0.f, 200.f));
 
 	OtherArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OtherArm"));
 	OtherArm->SetupAttachment(BedRoot);
-	OtherArm->SetRelativeLocation(FVector(0.f, 150.f, 350.f));
-	OtherArm->SetRelativeRotation(FRotator(0.f, 0.f, -15.f));
-	OtherArm->SetRelativeScale3D(FVector(0.35f, 0.35f, 4.f));
+	OtherArm->SetRelativeLocation(FVector(0.f, 190.f, 240.f));
+	OtherArm->SetRelativeRotation(FRotator(0.f, 0.f, -30.f));
+	OtherArm->SetRelativeScale3D(FVector(0.35f, 0.35f, 2.2f));
 	OtherArm->SetStaticMesh(CylinderMesh.Object);
 	OtherArm->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
@@ -214,7 +217,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 			Player->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 			const FVector Dir = (ThrowTarget - Player->GetActorLocation()).GetSafeNormal2D();
 			const float Dist = FVector::Dist2D(ThrowTarget, Player->GetActorLocation());
-			Player->LaunchCharacter(Dir * FMath::Clamp(Dist * 1.6f, 900.f, 2600.f) + FVector(0.f, 0.f, 350.f), true, true);
+			Player->LaunchCharacter(Dir * FMath::Clamp(Dist * 1.6f, 900.f, 2600.f) + FVector(0.f, 0.f, 200.f), true, true);
 		}
 		break;
 	}

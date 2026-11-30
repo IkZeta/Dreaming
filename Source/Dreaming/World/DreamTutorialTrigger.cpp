@@ -145,7 +145,7 @@ void ADreamTutorialTrigger::PlaceCatNear(const ADreamPlayerCharacter* Player)
 	// Apoyado en el suelo, a la altura de Kroker. Si delante hay un hueco (una trampilla), se pone a su lado.
 	const float FeetZ = PlayerLoc.Z - Player->GetSimpleCollisionHalfHeight();
 	FHitResult FloorHit;
-	if (World->LineTraceSingleByChannel(FloorHit, FVector(Target.X, Target.Y, FeetZ + 100.f), FVector(Target.X, Target.Y, FeetZ - 120.f), ECC_Visibility, Params))
+	if (World->LineTraceSingleByChannel(FloorHit, FVector(Target.X, Target.Y, FeetZ + 40.f), FVector(Target.X, Target.Y, FeetZ - 120.f), ECC_WorldStatic, Params))
 	{
 		Target = FloorHit.Location;
 	}

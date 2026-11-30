@@ -55,6 +55,9 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 	Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Cat->SetupAttachment(Parent);
 	Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	// Apoya el punto más bajo del modelo en el suelo del sitio donde lo ponemos (aunque el pivote no esté en las patas).
+	const float LowestZ = CatMesh->GetImportedBounds().GetBox().Min.Z;
+	Cat->SetRelativeLocation(FVector(0.f, 0.f, -LowestZ));
 	// Animación nativa (reposo y hablar) si están importadas A_SinisterCat_*.
 	Cat->SetAnimationMode(EAnimationMode::AnimationBlueprint);
 	Cat->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
