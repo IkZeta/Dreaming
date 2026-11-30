@@ -222,7 +222,7 @@ public:
 	void OnParried(ADreamCharacterBase* Attacker);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
-	void OnBlockedHit(float DamageBlocked, bool bGuardBroken);
+	void OnBlockedHit(float DamageBlocked, bool bBrokeGuard);
 
 	// --- Ataque especial (Espacio / LT) -----------------------------------
 
