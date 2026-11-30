@@ -58,7 +58,7 @@ def floor_tile(collection=None, with_hole=False, seed=3):
     return A.build()
 
 
-def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door=False):
+def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door=False, plain=False):
     """Pared de 4 m de ancho con papel de rayas, zócalo y moldura. La cara buena mira a -Y y la
     pared ocupa de Y = 0 a Y = 0,2. window: hueco para SM_Window. door: hueco para SM_Door."""
     A = Asset(name, collection)
@@ -83,16 +83,19 @@ def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door
         solid(hx0, hx1, hz1, height)
     else:
         solid(-2, 2, 0, height)
-    # rayas del papel (tiras finas en relieve)
-    for i in range(16):
-        x = -2 + 0.125 + i * 0.25
+    if plain:
+        # panel liso para tapar huecos (sin rayas ni molduras que queden flotando al escalarlo)
+        return A.build()
+    # rayas del papel: anchas y casi planas (las tiras finas de 1 cm hacían moiré de lejos)
+    for i in range(8):
+        x = -2 + 0.25 + i * 0.5
         segs = [(0.14, height - 0.12)]
         for (hx0, hx1, hz0, hz1) in holes:
             if hx0 - 0.04 < x < hx1 + 0.04:
                 segs = [(0.14, hz0), (hz1, height - 0.12)]
         for (z0, z1) in segs:
             if z1 - z0 > 0.05:
-                A.box(stripe, (0.07, 0.01, z1 - z0), (x, -0.004, (z0 + z1) / 2), smooth=None, outline=False)
+                A.box(stripe, (0.18, 0.004, z1 - z0), (x, -0.0015, (z0 + z1) / 2), smooth=None, outline=False)
     # zócalo y moldura
     def run(z, h, d):
         xs = [(-2, 2)]
@@ -141,9 +144,8 @@ def ceiling_tile(collection=None, wood=False):
         a = M("M_Ceiling_WoodA", "wood", roughness=0.8)
         b = M("M_Ceiling_WoodB", "wood_dark", roughness=0.8)
         beam = M("M_BeamLight", "beam_light", roughness=0.8)
-        A.box(b, (4.0, 4.0, 0.03), (0, 0, 0.065), smooth=None, outline=False)
-        for k in range(16):
-            A.box(a if k % 2 else b, (4.0, 0.24, 0.05), (0, -2.0 + 0.125 + k * 0.25, 0.025), smooth=None, outline=False)
+        # una sola tabla grande (la textura de madera pone las vetas): con 16 tablas finas el techo salía negro
+        A.box(a, (4.0, 4.0, 0.05), (0, 0, 0.025), smooth=None, outline=False)
         for i in range(4):
             A.box(beam, (0.16, 4.0, 0.18), (-1.5 + i * 1.0, 0, -0.09), bevel=0.01, smooth=None, outline=False)
     else:

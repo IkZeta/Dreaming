@@ -537,9 +537,9 @@ def attic_layout():
     # en los dos pasos a los pasillos del desván, tapar los rincones entre el faldón y el hueco (se veía el cielo)
     for x, yaw in ((7200, -90), (9200, 90)):
         for sy in (1, -1):
-            L.append(("House/SM_Attic_Wall_4m", x, sy * 225, 140, yaw, (150 / TILE, 1, 160 / 140)))
+            L.append(("House/SM_Wall_4m_Plain", x, sy * 225, 140, yaw, (150 / TILE, 1, 160 / 300)))
         # dintel por el lado del pasillo: tapa el triángulo entre el techo de la sala (3 m) y la cumbrera
-        L.append(("House/SM_Wall_4m", x, 0, 300, -yaw, (620 / TILE, 1, 140 / 300)))
+        L.append(("House/SM_Wall_4m_Plain", x, 0, 300, -yaw, (620 / TILE, 1, 140 / 300)))
     _wall(L, "y", 7200, -1200, 1200, 0, 1, gaps=[(-300, 300)], zscale=1.45)
     _wall(L, "y", 9200, -1200, 1200, 0, -1, gaps=[(-300, 300)], zscale=1.45)
     L += [
@@ -724,10 +724,10 @@ def build_level():
     # la Cama: un brillo rosa en el centro de la habitación
     spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
                           intensity=8.0, attenuation_radius=900.0, light_color=unreal.Color(r=255, g=143, b=168, a=255)))
-    # relleno cálido sin sombras en los rincones de la habitación (estantería y junto a la puerta)
-    for p in ((12000, -850, -180), (11800, 900, -180)):
+    # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón
+    for p in ((12000, -850, -180), (11800, 900, -180), (10450, 950, -180), (7700, 0, 240), (8700, 0, 240)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=10.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
+                              intensity=16.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
     spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.6,
                           lower_hemisphere_color=unreal.LinearColor(0.07, 0.05, 0.14, 1)))
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),

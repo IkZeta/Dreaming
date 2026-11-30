@@ -65,6 +65,7 @@ ASSETS = [
     ("SM_Wall_4m", "House", lambda c: H.wall_tile(c), False),
     ("SM_Wall_4m_Window", "House", lambda c: H.wall_tile(c, name="SM_Wall_4m_Window", window=True), False),
     ("SM_Wall_4m_Door", "House", lambda c: H.wall_tile(c, name="SM_Wall_4m_Door", door=True), False),
+    ("SM_Wall_4m_Plain", "House", lambda c: H.wall_tile(c, name="SM_Wall_4m_Plain", plain=True), False),
     ("SM_Attic_Wall_4m", "House", lambda c: H.wall_tile(c, height=1.4, name="SM_Attic_Wall_4m"), False),
     ("SM_Attic_Roof_4m", "House", H.attic_roof, False),
     ("SM_Beam_4m", "House", H.beam, False),
