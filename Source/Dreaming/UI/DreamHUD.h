@@ -102,6 +102,16 @@ private:
 	EDreamLightMenuPage LightPage = EDreamLightMenuPage::None;
 	TSharedPtr<FDreamInputDeviceTracker> InputTracker;
 
+	/** Estado visual de la barra de cada enemigo: tramo amarillo que se vacía con retraso y daño acumulado. */
+	struct FEnemyBarState
+	{
+		float TrailPct = 1.f;
+		float LastHealth = -1.f;
+		float DamageShown = 0.f;
+		double LastHitTime = -100.0;
+	};
+	TMap<TWeakObjectPtr<const AActor>, FEnemyBarState> EnemyBars;
+
 	FText CatLine;
 	FText TutorialObjective;
 	bool bTutorialObjectiveDone = false;

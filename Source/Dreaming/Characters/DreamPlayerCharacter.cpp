@@ -1129,7 +1129,7 @@ ADreamCharacterBase* ADreamPlayerCharacter::FindLockOnCandidate() const
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		ADreamCharacterBase* Candidate = Cast<ADreamCharacterBase>(Overlap.GetActor());
-		if (!Candidate || Candidate->IsDead() || !IsHostileTo(Candidate))
+		if (!Candidate || Candidate->IsDead() || Candidate->IsFallingIntoHole() || !IsHostileTo(Candidate))
 		{
 			continue;
 		}
@@ -1238,7 +1238,10 @@ void ADreamPlayerCharacter::UpdateLockOn(float DeltaSeconds)
 	const float Distance = FVector::Dist(Target->GetActorLocation(), GetActorLocation());
 	if (Target->IsDead() || Target->IsFallingIntoHole() || Distance > LockOnRange * 1.2f || IsDead())
 	{
-		SetLockOnTarget(nullptr);
+		// Si lo hemos vencido, pasa solo al siguiente enemigo que haya delante (como en los soulslike).
+		const bool bDefeated = !IsDead() && (Target->IsDead() || Target->IsFallingIntoHole());
+		LockOnTarget = nullptr;
+		SetLockOnTarget(bDefeated ? FindLockOnCandidate() : nullptr);
 		return;
 	}
 

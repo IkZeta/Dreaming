@@ -315,18 +315,68 @@ void ADreamHUD::DrawEnemyBars()
 	FRotator CamRot;
 	PlayerOwner->GetPlayerViewPoint(CamLoc, CamRot);
 	const FVector CamDir = CamRot.Vector();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Delta = GetWorld()->GetDeltaSeconds();
+	const ADreamCharacterBase* Locked = Player->GetLockOnTarget();
+
+	// Limpia los que ya no existen.
+	for (auto It = EnemyBars.CreateIterator(); It; ++It)
+	{
+		if (!It->Key.IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
 
 	for (TActorIterator<ADreamEnemyCharacter> It(GetWorld()); It; ++It)
 	{
 		const ADreamEnemyCharacter* Enemy = *It;
-		if (!Enemy || Enemy->IsDead() || Enemy->IsHidden())
+		if (!Enemy || Enemy->IsHidden())
 		{
 			continue;
 		}
 
+		const UDreamAttributeComponent* A = Enemy->Attributes;
+		const float HealthPct = A->GetMaxHealth() > 0.f ? A->GetHealth() / A->GetMaxHealth() : 0.f;
+
+		// Seguimiento del daño (aunque no se vea la barra, para que el tramo amarillo esté al día).
+		FEnemyBarState& State = EnemyBars.FindOrAdd(Enemy);
+		if (State.LastHealth < 0.f)
+		{
+			State.LastHealth = A->GetHealth();
+			State.TrailPct = HealthPct;
+		}
+		if (A->GetHealth() < State.LastHealth - KINDA_SMALL_NUMBER)
+		{
+			// Golpes seguidos suman el número; tras una pausa vuelve a empezar.
+			if (Now - State.LastHitTime > 1.5)
+			{
+				State.DamageShown = 0.f;
+			}
+			State.DamageShown += State.LastHealth - A->GetHealth();
+			State.LastHitTime = Now;
+		}
+		else if (A->GetHealth() > State.LastHealth)
+		{
+			State.TrailPct = HealthPct; // se ha curado o reiniciado
+		}
+		State.LastHealth = A->GetHealth();
+		if (Now - State.LastHitTime > 0.6)
+		{
+			State.TrailPct = FMath::FInterpConstantTo(State.TrailPct, HealthPct, Delta, 0.8f);
+		}
+		State.TrailPct = FMath::Max(State.TrailPct, HealthPct);
+
+		if (Enemy->IsDead() && Now - State.LastHitTime > 1.5)
+		{
+			continue;
+		}
+
+		// Como en los soulslike: la barra solo aparece si está fijado, herido, sin postura o cerca.
+		const float Dist = FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation());
+		const bool bRelevant = Enemy == Locked || HealthPct < 0.999f || A->GetPoise() < A->MaxPoise - 0.5f || Dist < 700.f;
 		const FVector WorldPos = Enemy->GetActorLocation() + FVector(0.f, 0.f, Enemy->GetSimpleCollisionHalfHeight() + 30.f);
-		if (FVector::Dist(WorldPos, Player->GetActorLocation()) > EnemyBarRange
-			|| FVector::DotProduct(WorldPos - CamLoc, CamDir) <= 0.f)
+		if (!bRelevant || Dist > EnemyBarRange || FVector::DotProduct(WorldPos - CamLoc, CamDir) <= 0.f)
 		{
 			continue;
 		}
@@ -337,15 +387,14 @@ void ADreamHUD::DrawEnemyBars()
 			continue;
 		}
 
-		const UDreamAttributeComponent* A = Enemy->Attributes;
-		const float Width = 90.f;
+		const float Width = Enemy->bOnlyDefeatedByHoles || A->GetMaxHealth() > 400.f ? 120.f : 90.f;
 		const float X = Screen.X - Width * 0.5f;
 		const float Y = Screen.Y;
 
-		// Vida (los acorazados no la pierden: se muestra en gris)
+		// Vida (los acorazados no la pierden: se muestra en gris). Tramo amarillo = daño reciente.
 		const bool bArmored = Enemy->bOnlyDefeatedByHoles;
-		const float HealthPct = A->GetMaxHealth() > 0.f ? A->GetHealth() / A->GetMaxHealth() : 0.f;
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 1.f, Y - 1.f, Width + 2.f, 8.f);
+		DrawRect(FLinearColor(0.95f, 0.75f, 0.25f, 0.9f), X, Y, Width * State.TrailPct, 6.f);
 		DrawRect(bArmored ? FLinearColor(0.45f, 0.45f, 0.5f) : FLinearColor(0.75f, 0.12f, 0.15f), X, Y, Width * HealthPct, 6.f);
 
 		// Postura: se vacía con los golpes; rota = parpadea en dorado (momento de empujar)
@@ -356,14 +405,27 @@ void ADreamHUD::DrawEnemyBars()
 		DrawRect(bBroken ? (bBlinkOn ? FLinearColor(1.f, 0.8f, 0.2f) : FLinearColor(0.6f, 0.4f, 0.1f)) : FLinearColor(0.9f, 0.8f, 0.55f),
 			X, Y + 9.f, Width * (bBroken ? 1.f : PoisePct), 3.f);
 
-		if (!Enemy->EnemyName.IsEmpty() && GEngine)
+		if (!GEngine)
+		{
+			continue;
+		}
+		UFont* Font = GEngine->GetSmallFont();
+		if (!Enemy->EnemyName.IsEmpty())
 		{
 			float TextW = 0.f;
 			float TextH = 0.f;
 			const FString Label = Enemy->EnemyName.ToString();
-			UFont* Font = GEngine->GetSmallFont();
 			GetTextSize(Label, TextW, TextH, Font);
 			DrawText(Label, FLinearColor(0.95f, 0.92f, 0.85f), Screen.X - TextW * 0.5f, Y - TextH - 3.f, Font);
+		}
+
+		// Daño acumulado a la derecha de la barra, se desvanece tras el último golpe.
+		const float SinceHit = static_cast<float>(Now - State.LastHitTime);
+		if (State.DamageShown >= 1.f && SinceHit < 2.f)
+		{
+			const float Alpha = FMath::Clamp((2.f - SinceHit) / 0.5f, 0.f, 1.f);
+			const FString Number = FString::FromInt(FMath::RoundToInt(State.DamageShown));
+			DrawText(Number, FLinearColor(1.f, 0.9f, 0.6f, Alpha), X + Width + 6.f, Y - 4.f, Font);
 		}
 	}
 }
@@ -372,18 +434,31 @@ void ADreamHUD::DrawLockOnMarker()
 {
 	const ADreamPlayerCharacter* Player = GetDreamPlayer();
 	const ADreamCharacterBase* Target = Player ? Player->GetLockOnTarget() : nullptr;
-	if (!Target || !PlayerOwner)
+	if (!Target || !PlayerOwner || !Canvas)
 	{
 		return;
 	}
 
+	// Rombo a la altura del pecho, con un pulso suave.
+	const FVector Chest = Target->GetActorLocation() + FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight() * 0.25f);
 	FVector2D Screen;
-	if (PlayerOwner->ProjectWorldLocationToScreen(Target->GetActorLocation(), Screen))
+	if (!PlayerOwner->ProjectWorldLocationToScreen(Chest, Screen))
 	{
-		const float Size = 10.f;
-		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.9f), Screen.X - Size * 0.5f, Screen.Y - Size * 0.5f, Size, Size);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.9f), Screen.X - 2.f, Screen.Y - 2.f, 4.f, 4.f);
+		return;
 	}
+	const float Pulse = 1.f + 0.12f * FMath::Sin(GetWorld()->GetRealTimeSeconds() * 6.f);
+	const float R = 9.f * Pulse;
+	const FLinearColor White(1.f, 0.97f, 0.9f, 0.95f);
+	const FLinearColor Shadow(0.f, 0.f, 0.f, 0.6f);
+	const FVector2D Points[4] = { {0.f, -R}, {R, 0.f}, {0.f, R}, {-R, 0.f} };
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		const FVector2D P0 = Screen + Points[Index];
+		const FVector2D P1 = Screen + Points[(Index + 1) % 4];
+		DrawLine(P0.X + 1.f, P0.Y + 1.f, P1.X + 1.f, P1.Y + 1.f, Shadow, 3.f);
+		DrawLine(P0.X, P0.Y, P1.X, P1.Y, White, 2.f);
+	}
+	DrawRect(White, Screen.X - 1.5f, Screen.Y - 1.5f, 3.f, 3.f);
 }
 
 #undef LOCTEXT_NAMESPACE
