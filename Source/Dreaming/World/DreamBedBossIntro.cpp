@@ -115,6 +115,7 @@ void ADreamBedBossIntro::BeginPlay()
 		Bed->SetupAttachment(BedRoot);
 		Bed->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
 		Bed->RegisterComponent();
+		BedMesh = Bed;
 		if (UAnimSequence* BedIdle = DreamAssets::LoadAnim(TEXT("BedBoss"), TEXT("Idle")))
 		{
 			if (BedIdle->GetSkeleton() == BedModel->GetSkeleton())
@@ -158,6 +159,18 @@ void ADreamBedBossIntro::StartIntro(ADreamPlayerCharacter* Player)
 	Victim = Player;
 	Phase = EIntroPhase::Reach;
 	PhaseTime = 0.f;
+
+	// Con animación de agarre en el modelo, la Cama alarga su brazo de verdad (alcance 0,9 s, levanta 0,8 s, lanza 0,55 s).
+	bBedGrabAnim = false;
+	if (BedMesh)
+	{
+		UAnimSequence* Grab = DreamAssets::LoadAnim(TEXT("BedBoss"), TEXT("Grab"));
+		if (Grab && BedMesh->GetSkeletalMeshAsset() && Grab->GetSkeleton() == BedMesh->GetSkeletalMeshAsset()->GetSkeleton())
+		{
+			BedMesh->PlayAnimation(Grab, false);
+			bBedGrabAnim = true;
+		}
+	}
 
 	// El brazo apunta hacia Kroker desde el hombro.
 	const FVector ToPlayerLocal = BedRoot->GetComponentTransform().InverseTransformPosition(Player->GetActorLocation()) - GrabArmPivot->GetRelativeLocation();
@@ -224,7 +237,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		// Levanta el brazo con Kroker en la mano.
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
 		// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
-		const FVector HandHold = GrabHand->GetComponentLocation() - FVector(0.f, 0.f, 60.f);
+		const FVector HandHold = GetHandHoldLocation();
 		Player->SetActorLocation(FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
 		if (Alpha >= 1.f)
 		{
@@ -277,6 +290,16 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 	}
 }
 
+FVector ADreamBedBossIntro::GetHandHoldLocation() const
+{
+	static const FName HandBone(TEXT("hand_grab"));
+	if (bBedGrabAnim && BedMesh && BedMesh->GetBoneIndex(HandBone) != INDEX_NONE)
+	{
+		return BedMesh->GetBoneLocation(HandBone) - FVector(0.f, 0.f, 70.f);
+	}
+	return GrabHand->GetComponentLocation() - FVector(0.f, 0.f, 60.f);
+}
+
 void ADreamBedBossIntro::FinishIntro()
 {
 	Phase = EIntroPhase::Done;
@@ -287,6 +310,13 @@ void ADreamBedBossIntro::FinishIntro()
 	}
 
 	// La puerta se cierra de golpe: ahora toca explorar la casa.
+	if (bBedGrabAnim && BedMesh)
+	{
+		if (UAnimSequence* BedIdle = DreamAssets::LoadAnim(TEXT("BedBoss"), TEXT("Idle")))
+		{
+			BedMesh->PlayAnimation(BedIdle, true);
+		}
+	}
 	if (DoorBlocker)
 	{
 		DoorBlocker->SetActorHiddenInGame(false);

@@ -6,6 +6,7 @@
 
 class UBoxComponent;
 class UCameraComponent;
+class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class USceneComponent;
 class ADreamPlayerCharacter;
@@ -100,6 +101,14 @@ private:
 	float PhaseTime = 0.f;
 	FVector ThrowStart = FVector::ZeroVector;
 	FVector GrabStart = FVector::ZeroVector;
+
+	/** Modelo de la Cama (si está importado) y su animación de agarrar y lanzar (A_BedBoss_Grab). */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> BedMesh;
+	bool bBedGrabAnim = false;
+
+	/** Dónde queda Kroker colgando durante el agarre: el hueso de la mano del modelo si lo hay. */
+	FVector GetHandHoldLocation() const;
 	TWeakObjectPtr<ADreamPlayerCharacter> Victim;
 	FRotator ArmRestRotation = FRotator::ZeroRotator;
 	FRotator ArmReachRotation = FRotator::ZeroRotator;
