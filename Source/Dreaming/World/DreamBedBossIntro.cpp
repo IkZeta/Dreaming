@@ -253,7 +253,8 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 			Player->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 			Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 			Phase = EIntroPhase::Lift;
-			PhaseTime = 0.f;
+			// Conserva el sobrante del frame para no desfasarse de la animación.
+			PhaseTime = FMath::Max(PhaseTime - BedIntro::ReachTime, 0.f);
 			GrabStart = Player->GetActorLocation();
 		}
 		break;
@@ -262,7 +263,12 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 	{
 		// Con la animación, Kroker sigue a la pinza hasta el fotograma de la suelta; sin ella, tiempo fijo.
 		const float LiftDuration = bBedGrabAnim ? FMath::Max(BedIntro::AnimReleaseTime - BedIntro::ReachTime, 0.1f) : BedIntro::LiftTime;
-		const float Alpha = FMath::Clamp(PhaseTime / LiftDuration, 0.f, 1.f);
+		float Alpha = FMath::Clamp(PhaseTime / LiftDuration, 0.f, 1.f);
+		if (bBedGrabAnim && BedMesh)
+		{
+			// La suelta manda la animación: aunque haya un tirón, Kroker sale cuando la pinza abre.
+			Alpha = FMath::Clamp((BedMesh->GetPosition() - BedIntro::ReachTime) / LiftDuration, 0.f, 1.f);
+		}
 		// Levanta el brazo con Kroker en la mano.
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
 		FVector HandHold = GetHandHoldLocation();
