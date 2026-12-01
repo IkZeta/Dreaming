@@ -337,7 +337,7 @@ def foox(collection=None):
         a, b = pts[i], pts[i + 1]
         mid = (a + b) / 2
         A.sphere((g2, g1, g0)[i], 0.15 - i * 0.035, mid, scale=(0.9, 1.15, 1.0), segs=12, rings=8, bone=names[i])
-    A.add_outline("#4b4f9a", 0.012)
+    A.add_outline("#2a2c48", 0.01)
     obj = A.build()
     bones = [("root", (0, 0, 0), (0, 0.2, 0), None),
              ("body", (0, 0.1, z), (0, -0.3, z), "root"),

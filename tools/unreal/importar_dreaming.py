@@ -123,7 +123,13 @@ def make_master():
     #     muebles no se vean de un color plano. Nombre nuevo para no reutilizar el viejo.
     mat = _new_material(MAT_DIR + "/M_DreamMaster_v3")
     if mat is None:
-        return EAL.load_asset(MAT_DIR + "/M_DreamMaster_v3")
+        mat = EAL.load_asset(MAT_DIR + "/M_DreamMaster_v3")
+        if not mat.get_editor_property("used_with_skeletal_mesh"):
+            MEL.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)  # personajes (Foox, Cama...)
+            MEL.recompile_material(mat)
+            EAL.save_loaded_asset(mat)
+        return mat
+    MEL.set_material_usage(mat, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
     link = MEL.connect_material_expressions
 
     color = _node(mat, unreal.MaterialExpressionVectorParameter, -1400, -200)
@@ -172,6 +178,8 @@ def make_master():
     wxy.set_editor_property("g", True)
     link(wp, "", wxy, "")
     wz = _node(mat, unreal.MaterialExpressionComponentMask, -1400, -550)
+    wz.set_editor_property("r", False)  # la máscara nace con R y G activados: solo Z
+    wz.set_editor_property("g", False)
     wz.set_editor_property("b", True)
     link(wp, "", wz, "")
     wz7 = _node(mat, unreal.MaterialExpressionMultiply, -1250, -550)
@@ -604,6 +612,11 @@ def attic_layout():
         ("Props/SM_RockingHorse", 4300, -190, 0, 60, 1), ("Props/SM_ABCBlocks", 4430, -230, 0, -30, 1),
         ("Props/SM_Box_Closed", 5650, 210, 0, -12, 1), ("Props/SM_Box_Closed", 5740, 230, 0, 20, 1),
         ("Props/SM_Box_Open", 5700, 215, 55, 5, 0.8),
+        # trastos de desván de verdad: maletas, lámpara vieja, silla y una alfombra enrollada
+        ("Props/SM_Suitcase", 2050, 240, 0, 175, 1), ("Props/SM_Suitcase", 2130, 245, 0, 190, 0.85),
+        ("Props/SM_FloorLamp", 3350, -245, 0, 0, 1), ("Props/SM_ChairOld", 3560, -205, 0, 25, 1),
+        ("Props/SM_RolledRug", 4950, 225, 0, 3, 1),
+        ("Props/SM_Suitcase", 6450, -240, 0, 10, 0.9),
     ]
     for x in (600, 2400, 4200, 6000):
         L.append(("Props/SM_HangingBulb", x, 0, 360, 0, 1))
@@ -634,6 +647,8 @@ def attic_layout():
         # muebles viejos tapados con sábanas y el caballito: la sala del Matón como un trastero
         ("Props/SM_SheetFurniture", 7550, 900, 0, 15, 1), ("Props/SM_SheetFurniture", 8950, -820, 0, -20, 0.9),
         ("Props/SM_RockingHorse", 9000, 450, 0, -120, 1.1), ("Props/SM_BookStack", 7450, -900, 0, 30, 1),
+        ("Props/SM_ChairOld", 7500, -450, 0, 70, 1), ("Props/SM_FloorLamp", 9020, 950, 0, 0, 1),
+        ("Props/SM_RolledRug", 7700, 1080, 0, -5, 1),
     ]
 
     # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
@@ -753,7 +768,7 @@ def _post_process(actors):
         "bloom_threshold": 1.5,
         "vignette_intensity": 0.3,
         # color neutro (antes todo salía rosado), algo de contraste y un grano muy suave de película
-        "white_temp": 6000.0,
+        "white_temp": 6500.0,
         "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
         "color_gain": unreal.Vector4(1.0, 1.0, 1.0, 1.0),
         "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.08),
@@ -820,23 +835,25 @@ def build_level():
     spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, V(200, 0, 100), unreal.Rotator(0, 0, 0)))
     # ojo: unreal.Color se construye en orden B, G, R, A; con nombres no hay confusión
     # bombilla incandescente (~2700 K) y luna fría: el contraste cálido/frío da el ambiente sin teñirlo todo
-    warm = unreal.Color(r=255, g=184, b=118, a=255)
-    cool = unreal.Color(r=150, g=168, b=210, a=255)
+    warm = unreal.Color(r=255, g=206, b=160, a=255)  # en el juego 2700 K salía muy naranja: algo más blanca
+    cool = unreal.Color(r=150, g=170, b=215, a=255)
     # luna azulada que entra por la ventana redonda del principio
     spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, V(-400, 0, 600),
                           unreal.Rotator(0, -25, 0), intensity=1.0, light_color=unreal.Color(r=170, g=190, b=255, a=255),
-                          source_angle=1.0, volumetric_scattering_intensity=2.0))
+                          light_source_angle=1.0, volumetric_scattering_intensity=2.0))
     # una luz cálida dentro de cada bombilla colgada (el cristal queda 1,28 m por debajo del techo):
     # fuente pequeña pero no puntual, para sombras con borde suave, y algo de dispersión en la niebla
     for name, x, y, z, yaw, scale in layout:
         if name.endswith("SM_HangingBulb"):
             spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(x, y, z - 128),
-                                  intensity=55.0, attenuation_radius=1600.0, source_radius=4.0, soft_source_radius=12.0,
+                                  intensity=40.0, attenuation_radius=1600.0, source_radius=4.0, soft_source_radius=12.0,
                                   volumetric_scattering_intensity=0.6, light_color=warm))
     # relleno frío muy suave a lo largo del recorrido (la noche que entra por las rendijas; sin sombras)
-    for p in ((1800, 0, 320), (5400, 0, 320), (8200, 0, 400), (9700, 0, -150), (11300, 0, -150), (11400, 1700, -150)):
+    # (más fuerte que en la tanda 7: las zonas sin bombilla quedaban negras)
+    for p in ((1500, 0, 300), (3300, 0, 300), (5100, 0, 300), (6900, 0, 300), (7700, -700, 250), (8900, 700, 250),
+              (9700, 0, -150), (10700, -600, -150), (12000, 600, -150), (10200, 1700, -150), (12400, 1700, -150)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=3.0, attenuation_radius=1800.0, cast_shadows=False, light_color=cool))
+                              intensity=7.0, attenuation_radius=1600.0, cast_shadows=False, light_color=cool))
     # la Cama: un brillo rosa muy tenue en el centro de la habitación
     spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
                           intensity=3.0, attenuation_radius=700.0, cast_shadows=False,
@@ -848,7 +865,7 @@ def build_level():
                           light_color=unreal.Color(r=160, g=180, b=255, a=255)))
     # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:
     # con Lumen el rebote ya ilumina los rincones)
-    for p in ((12000, -850, -180), (11800, 900, -180), (10450, 950, -180), (7700, 0, 240), (8700, 0, 240)):
+    for p in ((12000, -850, -180), (11800, 900, -180), (10450, 950, -180)):
         spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
                               intensity=8.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
     spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.35,
@@ -856,7 +873,7 @@ def build_level():
     # niebla volumétrica muy ligera: los haces de las bombillas y de la luna se notan sin enturbiar
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
                           fog_density=0.008, fog_inscattering_luminance=unreal.LinearColor(0.035, 0.04, 0.055, 1),
-                          volumetric_fog=True, volumetric_fog_extinction_scale=0.4,
+                          enable_volumetric_fog=True, volumetric_fog_extinction_scale=0.4,
                           volumetric_fog_albedo=unreal.Color(r=235, g=232, b=225, a=255)))
     spawned.append(_post_process(actors))
     for a in spawned:

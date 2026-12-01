@@ -45,7 +45,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.4,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Armatoste_Inside": {
   "coat": 0.0,
@@ -110,7 +110,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Armatoste_WoodDark": {
   "coat": 0.0,
@@ -127,7 +127,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.85,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Armatoste_WoodLight": {
   "coat": 0.0,
@@ -144,7 +144,75 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
+ },
+ "M_AtticWall_WoodA": {
+  "coat": 0.0,
+  "color": [
+   0.19462,
+   0.10702,
+   0.05613
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.8,
+  "tiles": 1.4
+ },
+ "M_AtticWall_WoodB": {
+  "coat": 0.0,
+  "color": [
+   0.14996,
+   0.08228,
+   0.04374
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.8,
+  "tiles": 1.4
+ },
+ "M_AtticWall_WoodBack": {
+  "coat": 0.0,
+  "color": [
+   0.04231,
+   0.02315,
+   0.01298
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.9,
+  "tiles": 1.4
+ },
+ "M_AtticWall_WoodC": {
+  "coat": 0.0,
+  "color": [
+   0.2384,
+   0.13287,
+   0.07036
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.8,
+  "tiles": 1.4
  },
  "M_Bat_Grip": {
   "coat": 0.0,
@@ -161,7 +229,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.9,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bat_GripBand": {
   "coat": 0.0,
@@ -178,7 +246,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.9,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bat_Star": {
   "coat": 0.0,
@@ -209,7 +277,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.55,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bat_WoodDark": {
   "coat": 0.0,
@@ -226,7 +294,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Beam": {
   "coat": 0.0,
@@ -243,7 +311,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_BeamLight": {
   "coat": 0.0,
@@ -260,7 +328,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bed_EyeSocket": {
   "coat": 0.0,
@@ -455,7 +523,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bed_Wood1": {
   "coat": 0.35,
@@ -472,7 +540,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bed_Wood2": {
   "coat": 0.35,
@@ -489,7 +557,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Bed_Wood3": {
   "coat": 0.35,
@@ -506,7 +574,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_BlockFace_0": {
   "coat": 0.35,
@@ -565,7 +633,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Block_1": {
   "coat": 0.35,
@@ -582,7 +650,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Block_2": {
   "coat": 0.35,
@@ -599,7 +667,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_0": {
   "coat": 0.0,
@@ -616,7 +684,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_1": {
   "coat": 0.0,
@@ -633,7 +701,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_2": {
   "coat": 0.0,
@@ -650,7 +718,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_3": {
   "coat": 0.0,
@@ -667,7 +735,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_4": {
   "coat": 0.0,
@@ -684,7 +752,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_Cover": {
   "coat": 0.0,
@@ -701,7 +769,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_CoverDark": {
   "coat": 0.0,
@@ -718,7 +786,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Book_Magic": {
   "coat": 0.0,
@@ -1064,7 +1132,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Ceiling_WoodB": {
   "coat": 0.0,
@@ -1081,7 +1149,41 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
+ },
+ "M_Chair_Wood": {
+  "coat": 0.0,
+  "color": [
+   0.14703,
+   0.06848,
+   0.03071
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.65,
+  "tiles": 1.4
+ },
+ "M_Chair_WoodLight": {
+  "coat": 0.0,
+  "color": [
+   0.21223,
+   0.10224,
+   0.04519
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.65,
+  "tiles": 1.4
  },
  "M_Clock": {
   "coat": 0.0,
@@ -1247,7 +1349,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_DeskLamp": {
   "coat": 0.35,
@@ -1264,7 +1366,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_DeskLamp_Glow": {
   "coat": 0.35,
@@ -1295,7 +1397,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Door": {
   "coat": 0.35,
@@ -1312,7 +1414,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.55,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_DoorPanel": {
   "coat": 0.35,
@@ -1329,7 +1431,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.55,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Door_Knob": {
   "coat": 0.35,
@@ -1478,7 +1580,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Floor_B": {
   "coat": 0.0,
@@ -1495,7 +1597,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Floor_C": {
   "coat": 0.0,
@@ -1512,7 +1614,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.8,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Floor_Gap": {
   "coat": 0.0,
@@ -1529,7 +1631,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 1.0,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Floor_Nail": {
   "coat": 0.0,
@@ -1734,7 +1836,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.5,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Hole_Edge": {
   "coat": 0.0,
@@ -1877,7 +1979,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.5,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Horse_Eye": {
   "coat": 0.35,
@@ -1925,7 +2027,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Horse_Saddle": {
   "coat": 0.35,
@@ -2055,6 +2157,51 @@
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.6
+ },
+ "M_Lamp_Brass": {
+  "coat": 0.0,
+  "color": [
+   0.25415,
+   0.13843,
+   0.02956
+  ],
+  "detail": "metal",
+  "detail_strength": 0.18,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.85,
+  "outline": false,
+  "relief": 0.25,
+  "roughness": 0.4,
+  "tiles": 3.0
+ },
+ "M_Lamp_ShadeFabric": {
+  "coat": 0.0,
+  "color": [
+   0.69387,
+   0.57112,
+   0.3564
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.95
+ },
+ "M_Lamp_ShadeInside": {
+  "coat": 0.0,
+  "color": [
+   0.48515,
+   0.36131,
+   0.19462
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.95
  },
  "M_Maton_Eyes": {
   "coat": 0.0,
@@ -2327,7 +2474,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_NightstandDark": {
   "coat": 0.35,
@@ -2344,7 +2491,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Outline_0c0710": {
   "coat": 0.0,
@@ -2374,12 +2521,12 @@
   "outline": true,
   "roughness": 1.0
  },
- "M_Outline_4b4f9a": {
+ "M_Outline_2a2c48": {
   "coat": 0.0,
   "color": [
-   0.07036,
-   0.07819,
-   0.32314
+   0.02315,
+   0.02519,
+   0.0648
   ],
   "detail": null,
   "glow": 0.0,
@@ -2516,7 +2663,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Pencil_1": {
   "coat": 0.0,
@@ -2533,7 +2680,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Pencil_2": {
   "coat": 0.0,
@@ -2550,7 +2697,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Pencil_3": {
   "coat": 0.0,
@@ -2567,7 +2714,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Picture_Cloud": {
   "coat": 0.0,
@@ -2749,6 +2896,54 @@
   "outline": false,
   "roughness": 0.1
  },
+ "M_RolledRug": {
+  "coat": 0.0,
+  "color": [
+   0.25415,
+   0.07036,
+   0.04231
+  ],
+  "detail": "knit",
+  "detail_strength": 0.24,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.7,
+  "roughness": 0.95,
+  "tiles": 5.0
+ },
+ "M_RolledRug_Cord": {
+  "coat": 0.0,
+  "color": [
+   0.58408,
+   0.45641,
+   0.25415
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.9
+ },
+ "M_RolledRug_Edge": {
+  "coat": 0.0,
+  "color": [
+   0.10224,
+   0.02843,
+   0.01938
+  ],
+  "detail": "knit",
+  "detail_strength": 0.24,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.7,
+  "roughness": 0.95,
+  "tiles": 5.0
+ },
  "M_Roof_A": {
   "coat": 0.0,
   "color": [
@@ -2764,7 +2959,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.85,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Roof_B": {
   "coat": 0.0,
@@ -2781,7 +2976,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.85,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Rug": {
   "coat": 0.0,
@@ -2897,7 +3092,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBookBand": {
   "coat": 0.35,
@@ -2914,7 +3109,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_0": {
   "coat": 0.35,
@@ -2931,7 +3126,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_1": {
   "coat": 0.35,
@@ -2948,7 +3143,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_2": {
   "coat": 0.35,
@@ -2965,7 +3160,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_3": {
   "coat": 0.35,
@@ -2982,7 +3177,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_4": {
   "coat": 0.35,
@@ -2999,7 +3194,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_ShelfBook_5": {
   "coat": 0.35,
@@ -3016,7 +3211,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Shelf_Dark": {
   "coat": 0.35,
@@ -3033,7 +3228,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Shelf_Inside": {
   "coat": 0.35,
@@ -3064,7 +3259,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Stairs_Opening": {
   "coat": 0.0,
@@ -3081,7 +3276,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.75,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Stairs_Riser": {
   "coat": 0.0,
@@ -3098,7 +3293,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Stairs_RoomGlow": {
   "coat": 0.0,
@@ -3129,7 +3324,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Stairs_Wood": {
   "coat": 0.0,
@@ -3146,7 +3341,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_Stairs_WoodDark": {
   "coat": 0.0,
@@ -3163,7 +3358,69 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.6,
-  "tiles": 1.0
+  "tiles": 1.4
+ },
+ "M_Suitcase_Brass": {
+  "coat": 0.0,
+  "color": [
+   0.57758,
+   0.35153,
+   0.08022
+  ],
+  "detail": "metal",
+  "detail_strength": 0.18,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.85,
+  "outline": false,
+  "relief": 0.25,
+  "roughness": 0.35,
+  "tiles": 3.0
+ },
+ "M_Suitcase_Leather": {
+  "coat": 0.0,
+  "color": [
+   0.15593,
+   0.04971,
+   0.02315
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.6
+ },
+ "M_Suitcase_Paper": {
+  "coat": 0.0,
+  "color": [
+   0.81485,
+   0.71569,
+   0.52712
+  ],
+  "detail": "paper",
+  "detail_strength": 0.14,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.3,
+  "roughness": 0.9,
+  "tiles": 3.0
+ },
+ "M_Suitcase_Strap": {
+  "coat": 0.0,
+  "color": [
+   0.06848,
+   0.02315,
+   0.01161
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 0.7
  },
  "M_Tape": {
   "coat": 0.0,
@@ -3273,7 +3530,7 @@
   "outline": false,
   "relief": 0.45,
   "roughness": 0.7,
-  "tiles": 1.0
+  "tiles": 1.4
  },
  "M_TrunkBands": {
   "coat": 0.35,

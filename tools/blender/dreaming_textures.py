@@ -15,7 +15,7 @@ SIZE = 1024  # más resolución: la veta y las fibras se ven nítidas de cerca
 
 # tipo: (repeticiones por metro, fuerza del detalle en el color, fuerza del relieve)
 KINDS = {  # (repeticiones, fuerza del color, fuerza del relieve): algo más marcado para un acabado más real
-    "wood": (1.0, 0.2, 0.45),
+    "wood": (1.4, 0.2, 0.45),
     "fabric": (8.0, 0.22, 0.6),
     "knit": (5.0, 0.24, 0.7),
     "paper": (3.0, 0.14, 0.3),

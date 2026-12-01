@@ -826,3 +826,107 @@ def bedroom_door(collection=None, width=4.0, height=3.9, frame=0.14, thick=0.12)
         for dx in (-0.17, 0.17):
             A.prism(ink, K.star_points(0.05, 0.5), 0.01, loc=(0.55 + dx, y + face * 0.012, 2.63), rot=(90, 0, 0))
     return A.build()
+
+
+def attic_kneewall(collection=None, height=1.4, seed=11):
+    """Pared baja del desván (SM_Attic_Wall_4m): tablas de madera horizontales solapadas, de tonos un poco
+    distintos, con un rodapié y una solera arriba. Como SM_Wall_4m: la cara buena mira a -Y y ocupa de
+    Y = 0 a Y = 0,2."""
+    A = Asset("SM_Attic_Wall_4m", collection)
+    boards = [M("M_AtticWall_WoodA", "#7a5c43", roughness=0.8), M("M_AtticWall_WoodB", "#6c513b", roughness=0.8),
+              M("M_AtticWall_WoodC", "#86664b", roughness=0.8)]
+    back = M("M_AtticWall_WoodBack", "#3a2a1e", roughness=0.9)
+    plate = M("M_Beam", "beam", roughness=0.8)
+    nail = M("M_Floor_Nail", "#55524e", roughness=0.4, metallic=0.6)
+    r = K.rng(seed)
+    A.box(back, (4.0, 0.16, height), (0, 0.12, height / 2), smooth=None, outline=False)
+    bh = 0.2
+    n = int(round((height - 0.12) / bh))
+    for k in range(n):
+        z = 0.12 + k * bh
+        # tablas de largo variable, con la junta en distinto sitio en cada fila
+        x = -2.0
+        cut = r.uniform(0.6, 2.6)
+        for x0, x1 in ((-2.0, -2.0 + cut), (-2.0 + cut, 2.0)):
+            tilt = 4  # cada tabla se apoya en la de abajo (solape de tingladillo)
+            A.box(boards[r.randrange(3)], (x1 - x0 - 0.006, 0.025, bh + 0.02), ((x0 + x1) / 2, 0.02, z + bh / 2),
+                  rot=(tilt, 0, 0), bevel=0.004, segments=1, smooth=None, outline=False)
+            for xn in (x0 + 0.08, x1 - 0.08):
+                A.sphere(nail, 0.006, (xn, 0.003, z + bh - 0.03), segs=6, rings=3, outline=False)
+    A.box(plate, (4.0, 0.06, 0.14), (0, -0.01, 0.07), bevel=0.008, smooth=None, outline=False)
+    A.box(plate, (4.0, 0.12, 0.1), (0, 0.02, height - 0.03), bevel=0.01, smooth=None, outline=False)
+    return A.build()
+
+
+def suitcase(collection=None):
+    """Maleta vieja de cuero con esquinas de latón, dos correas y asa. 70 x 22 x 48 cm, de pie,
+    pivote abajo en el centro; la cara grande mira a -Y."""
+    A = Asset("SM_Suitcase", collection)
+    leather = M("M_Suitcase_Leather", "#6e3f2a", roughness=0.6)
+    strap = M("M_Suitcase_Strap", "#4a2a1c", roughness=0.7)
+    brass = M("M_Suitcase_Brass", "brass", roughness=0.35, metallic=0.85)
+    label = M("M_Suitcase_Paper", "#e9dcc0", roughness=0.9)
+    W, D, H = 0.7, 0.22, 0.48
+    A.box(leather, (W, D, H), (0, 0, H / 2 + 0.02), bevel=0.035)
+    A.box(strap, (W + 0.01, D + 0.012, 0.03), (0, 0, H / 2 + 0.02), bevel=0.004, outline=False)  # junta de la tapa
+    for x in (-0.2, 0.2):
+        A.box(strap, (0.05, D + 0.016, H + 0.01), (x, 0, H / 2 + 0.02), bevel=0.004, outline=False)
+        A.box(brass, (0.06, 0.02, 0.05), (x, -D / 2 - 0.01, H * 0.62), bevel=0.004, outline=False)
+    for sx in (1, -1):
+        for sz in (0.03, H + 0.01):
+            A.sphere(brass, 0.03, (sx * (W / 2 - 0.02), 0, sz), scale=(1, 1.6, 1), segs=8, rings=5, outline=False)
+    A.torus(strap, 0.06, 0.012, 14, 5, loc=(0, 0, H + 0.04), rot=(90, 0, 0), scale=(1, 1, 0.7), arc=0.5)
+    A.box(label, (0.16, 0.004, 0.1), (-0.12, -D / 2 - 0.002, 0.18), rot=(0, 8, 0), outline=False)
+    return A.build()
+
+
+def floor_lamp(collection=None):
+    """Lámpara de pie antigua (apagada) con pantalla de tela plisada y pie de latón. 1,6 m de alto."""
+    A = Asset("SM_FloorLamp", collection)
+    brass = M("M_Lamp_Brass", "brass_dark", roughness=0.4, metallic=0.85)
+    shade = M("M_Lamp_ShadeFabric", "#d9c7a1", roughness=0.95)
+    shade_in = M("M_Lamp_ShadeInside", "#b9a27a", roughness=0.95)
+    A.cyl(brass, 0.18, 0.15, 0.04, 24, loc=(0, 0, 0))
+    A.cyl(brass, 0.05, 0.04, 0.06, 16, loc=(0, 0, 0.04))
+    A.cyl(brass, 0.015, depth=1.32, segs=10, loc=(0, 0, 0.1))
+    for z in (0.5, 0.95):
+        A.sphere(brass, 0.025, (0, 0, z), segs=10, rings=6, outline=False)
+    # pantalla abierta por arriba y por abajo (cono truncado), con el interior algo más oscuro
+    A.cyl(shade, 0.26, 0.14, 0.26, 24, loc=(0, 0, 1.36), caps=False, outline=False)
+    A.cyl(shade_in, 0.255, 0.135, 0.255, 24, loc=(0, 0, 1.362), caps=False, outline=False)
+    for z, rr in ((1.36, 0.262), (1.62, 0.142)):
+        A.torus(brass, rr, 0.006, 24, 4, loc=(0, 0, z), outline=False)
+    return A.build()
+
+
+def old_chair(collection=None):
+    """Silla de madera vieja con respaldo de barrotes. Asiento a 45 cm; mira a -Y."""
+    A = Asset("SM_ChairOld", collection)
+    wood = M("M_Chair_Wood", "#6b4a31", roughness=0.65)
+    wood_l = M("M_Chair_WoodLight", "#7f5a3c", roughness=0.65)
+    for sx in (1, -1):
+        A.box(wood, (0.04, 0.04, 0.45), (sx * 0.19, -0.18, 0.225), bevel=0.006)
+        A.box(wood, (0.04, 0.04, 0.95), (sx * 0.19, 0.18, 0.475), rot=(-4, 0, 0), bevel=0.006)
+    A.box(wood_l, (0.46, 0.44, 0.04), (0, 0, 0.46), bevel=0.01)
+    for z in (0.16,):
+        A.box(wood, (0.38, 0.025, 0.025), (0, -0.18, z), bevel=0.004, outline=False)
+        A.box(wood, (0.38, 0.025, 0.025), (0, 0.18, z), bevel=0.004, outline=False)
+    A.box(wood_l, (0.42, 0.04, 0.09), (0, 0.205, 0.9), rot=(-4, 0, 0), bevel=0.01)
+    for x in (-0.1, 0.0, 0.1):
+        A.box(wood, (0.025, 0.02, 0.38), (x, 0.195, 0.68), rot=(-4, 0, 0), bevel=0.004, outline=False)
+    return A.build()
+
+
+def rolled_rug(collection=None):
+    """Alfombra vieja enrollada y atada con una cuerda, tumbada en el suelo a lo largo de X (1,8 m)."""
+    A = Asset("SM_RolledRug", collection)
+    rug = M("M_RolledRug", "#8a4b3a", roughness=0.95)
+    rug_d = M("M_RolledRug_Edge", "#5a2f26", roughness=0.95)
+    cord = M("M_RolledRug_Cord", "#c9b48a", roughness=0.9)
+    A.cyl(rug, 0.14, depth=1.8, segs=20, loc=(-0.9, 0, 0.14), rot=(0, 90, 0))
+    for x in (-0.9, 0.9):
+        A.cyl(rug_d, 0.141, depth=0.004, segs=20, loc=(x - 0.002, 0, 0.14), rot=(0, 90, 0), outline=False)
+    A.box(rug, (1.6, 0.01, 0.06), (0, -0.14, 0.05), rot=(0, 0, 0), outline=False)  # borde de la última vuelta
+    for x in (-0.5, 0.5):
+        A.torus(cord, 0.145, 0.01, 20, 5, loc=(x, 0, 0.14), rot=(0, 90, 0), outline=False)
+    return A.build()
