@@ -727,11 +727,15 @@ def bed_grab():
     lift = merge(arm((0.45, -0.65, 0.35), (-0.05, -0.75, -0.55), (0.0, -0.3, -1.0), scale=1.0),
                  {"body": (-4, 2, 0), "@body": (0, 0, 6)})
     # 1,7-2,25 s: barre hacia su izquierda (la puerta) y suelta
-    cock = merge(arm((0.1, -0.9, 0.35), (-0.4, -0.8, -0.2), (-0.4, -0.6, -0.6), scale=1.0), {"body": (0, -4, -10)})
-    throw = merge(arm((0.8, -0.8, 0.1), (1.0, -0.5, 0.0), (1.0, -0.3, 0.15), scale=1.15), {"body": (0, 6, 14), "@body": (6, 0, 0)})
+    cock = merge(arm((-0.2, -0.9, 0.2), (-0.5, -0.85, -0.2), (-0.3, -0.9, -0.3), scale=1.5), {"body": (0, -4, -12)})
+    # el barrido acaba hacia su izquierda y hacia delante, que es hacia donde sale Kroker al soltarlo
+    throw = merge(arm((0.25, -0.97, 0.05), (0.4, -0.9, -0.1), (0.7, -0.7, 0.0), scale=2.5),
+                  {"body": (2, 6, 14), "@body": (6, -10, 0)})
+    follow = merge(arm((0.2, -0.98, 0.05), (0.35, -0.93, -0.05), (0.6, -0.8, 0.05), scale=3.2),
+                   {"body": (2, 6, 16), "@body": (6, -10, 0)})
     anim = Anim("Grab", 68, keys=[
         (0, rest), (9, windup), (24, reach), (30, reach), (40, pull), (51, lift),
-        (55, cock), (59, throw), (62, throw), (68, rest),
+        (54, cock), (59, throw), (62, follow), (68, rest),
     ])
     anim.lag_scale = 0.5
     return anim
