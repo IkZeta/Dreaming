@@ -8,6 +8,14 @@ A diferencia de Dreamed, no es un roguelike: tiene un principio y un final claro
 
 El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 
+## Visuales
+
+Los modelos 3D (Kroker, el Gato Siniestro, los enemigos, la Cama, las armas, las lucecitas, los agujeros y el desván)
+se generan con scripts de Blender en `tools/blender/` y se exportan a FBX en `Art/FBX/`, con la estética de *Dreamed*.
+Cómo generarlos e importarlos en Unreal: [`docs/VISUALES.md`](docs/VISUALES.md).
+
+![El desván](docs/visuales/desvan.jpg)
+
 ## Qué hay ya hecho (C++)
 
 | Sistema | Clase | Notas |
