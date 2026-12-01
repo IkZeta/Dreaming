@@ -385,6 +385,17 @@ def _fresh_skeletal(tasks):
         log("%s: importación de cero (%s) -> %s" % (name, names, ok))
 
 
+def _slot_name(m):
+    """Nombre del material en el FBX (imported_material_slot_name); si no lo hay, el de la ranura."""
+    try:
+        imp = str(m.get_editor_property("imported_material_slot_name"))
+        if imp and imp != "None":
+            return imp
+    except Exception:
+        pass
+    return m.get_editor_property("material_slot_name")
+
+
 def import_fbx(made):
     fbx_root = os.path.join(ART, "FBX")
     # el importador clásico respeta todas las opciones de abajo; Interchange las ignora en parte
@@ -466,11 +477,12 @@ def import_fbx(made):
             EAL.set_metadata_tag(asset, SK_TAG, SK_VERSION)
             new = []
             for m in asset.get_editor_property("materials"):
-                mi = _lookup(made, m.get_editor_property("material_slot_name"))
+                slot = _slot_name(m)
+                mi = _lookup(made, slot)
                 if mi:
                     m.set_editor_property("material_interface", mi)
                 else:
-                    missing.add(str(m.get_editor_property("material_slot_name")))
+                    missing.add(str(slot))
                 new.append(m)
             asset.set_editor_property("materials", new)
         elif isinstance(asset, unreal.StaticMesh):
@@ -481,12 +493,22 @@ def import_fbx(made):
                     body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
                 except Exception as exc:
                     unreal.log_warning("[Dreaming] Colisión de %s: %s" % (name, exc))
-            for i, m in enumerate(asset.get_editor_property("static_materials")):
-                mi = _lookup(made, m.get_editor_property("material_slot_name"))
+            # al reimportar, Unreal conserva los nombres de ranura viejos (SM_Attic_Wall_4m seguía con M_Wall_Paper...):
+            # se usa el nombre que trae el FBX y se renombra la ranura con él
+            mats = []
+            for m in asset.get_editor_property("static_materials"):
+                slot = _slot_name(m)
+                mi = _lookup(made, slot)
+                try:
+                    m.set_editor_property("material_slot_name", unreal.Name(str(slot)))
+                except Exception:
+                    pass
                 if mi:
-                    asset.set_material(i, mi)
+                    m.set_editor_property("material_interface", mi)
                 else:
-                    missing.add(str(m.get_editor_property("material_slot_name")))
+                    missing.add(str(slot))
+                mats.append(m)
+            asset.set_editor_property("static_materials", mats)
         EAL.save_loaded_asset(asset)
         try:
             size = asset.get_bounds().box_extent * 2.0
@@ -860,8 +882,8 @@ def build_level():
                           light_color=unreal.Color(r=255, g=150, b=170, a=255)))
     # luz de luna que entra por la ventana de la habitación (rectangular, fría, con haz en la niebla)
     spawned.append(_light(actors, unreal.RectLight, unreal.RectLightComponent, V(11300, -1150, -150),
-                          unreal.Rotator(0, -20, 90), intensity=12.0, attenuation_radius=1400.0, source_width=160.0,
-                          source_height=130.0, barn_door_angle=60.0, volumetric_scattering_intensity=3.0,
+                          unreal.Rotator(0, -25, 90), intensity=45.0, attenuation_radius=1600.0, source_width=160.0,
+                          source_height=130.0, barn_door_angle=40.0, volumetric_scattering_intensity=20.0, cast_volumetric_shadow=True,
                           light_color=unreal.Color(r=160, g=180, b=255, a=255)))
     # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:
     # con Lumen el rebote ya ilumina los rincones)
@@ -873,7 +895,7 @@ def build_level():
     # niebla volumétrica muy ligera: los haces de las bombillas y de la luna se notan sin enturbiar
     spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
                           fog_density=0.008, fog_inscattering_luminance=unreal.LinearColor(0.035, 0.04, 0.055, 1),
-                          enable_volumetric_fog=True, volumetric_fog_extinction_scale=0.4,
+                          enable_volumetric_fog=True, volumetric_fog_extinction_scale=0.4, volumetric_fog_scattering_distribution=0.7,
                           volumetric_fog_albedo=unreal.Color(r=235, g=232, b=225, a=255)))
     spawned.append(_post_process(actors))
     for a in spawned:
