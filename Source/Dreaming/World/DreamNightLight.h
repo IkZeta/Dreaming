@@ -34,6 +34,28 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
 	TObjectPtr<UPointLightComponent> Glow;
 
+	/** El gato misterioso aparece junto a la lucecita al descansar: es quien sube de nivel a Kroker. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
+	TObjectPtr<USceneComponent> CatSpot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
+	TObjectPtr<UStaticMeshComponent> CatBody;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
+	TObjectPtr<UStaticMeshComponent> CatHead;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
+	TObjectPtr<UStaticMeshComponent> CatEarLeft;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
+	TObjectPtr<UStaticMeshComponent> CatEarRight;
+
+	UFUNCTION(BlueprintCallable, Category = "NightLight")
+	void SetCatPresent(bool bPresent);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "NightLight")
+	void OnCatPresenceChanged(bool bPresent);
+
 	/** Dónde aparece el jugador al reaparecer en esta lucecita. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "NightLight")
 	TObjectPtr<USceneComponent> RespawnPoint;
@@ -69,4 +91,7 @@ protected:
 
 private:
 	void UpdateGlow();
+
+	/** true si se usa el modelo importado en vez de la bolita provisional. */
+	bool bUsingModel = false;
 };

@@ -3,11 +3,13 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/DreamTypes.h"
+#include "Animation/DreamAnimInstance.h"
 #include "DreamCharacterBase.generated.h"
 
 class UDreamAttributeComponent;
 class UDreamWeaponData;
 class UStaticMeshComponent;
+class USkeletalMesh;
 class ADreamHole;
 
 /**
@@ -28,6 +30,65 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming")
 	TObjectPtr<UStaticMeshComponent> WeaponMesh;
 
+	/**
+	 * Cuerpo provisional (cilindro + "nariz") para probar sin modelos.
+	 * Se oculta solo en cuanto el personaje tiene una malla esquelética asignada.
+	 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming|Placeholder")
+	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming|Placeholder")
+	TObjectPtr<UStaticMeshComponent> PlaceholderNose;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Placeholder")
+	FLinearColor PlaceholderColor = FLinearColor(0.8f, 0.8f, 0.9f);
+
+	/**
+	 * Modelo importado (p. ej. SK_Kroker). Si existe se pone en el Mesh al empezar, con la cápsula indicada,
+	 * y se ocultan las formas provisionales. Si no está en el proyecto, se siguen usando las formas.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	TSoftObjectPtr<USkeletalMesh> ModelAsset;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float ModelCapsuleRadius = 35.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float ModelCapsuleHalfHeight = 78.f;
+
+	/** Pone ModelAsset en el Mesh (pivote en los pies, mirando a +Y). Devuelve true si hay modelo. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Model")
+	bool ApplyModel();
+
+	/**
+	 * Velocidades (cm/s) a las que las animaciones de andar y correr no patinan, para una cápsula de 78 de
+	 * media altura (Kroker). Se escalan solas con ModelCapsuleHalfHeight.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float AnimWalkSpeed = 150.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	float AnimRunSpeed = 330.f;
+
+	/**
+	 * Pone UDreamAnimInstance en la malla si no tiene ya un Anim Blueprint propio.
+	 * Las animaciones se buscan por el nombre de la malla (ver UDreamAnimInstance).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Model")
+	void SetupAnimation();
+
+	/** La animación nativa del personaje, o nullptr si usa un Anim Blueprint propio o no tiene modelo. */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Model")
+	UDreamAnimInstance* GetDreamAnim() const;
+
+	/** Atajo: reproduce una acción en la animación nativa si la hay. */
+	bool PlayDreamAnim(EDreamAnim Action, float Duration = -1.f, bool bLoop = false, bool bHold = false,
+		bool bUpperBody = false, float BlendIn = 0.1f, float BlendOut = 0.15f, EDreamAnim NextLoop = EDreamAnim::None);
+
+	/** Aplica PlaceholderColor al cuerpo provisional. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Placeholder")
+	void RefreshPlaceholderColor();
+
 	// --- Armas -----------------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
@@ -40,12 +101,65 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon")
 	float UnarmedDamage = 40.f;
 
+	/** Sin arma: segundos desde que empieza el ataque hasta que golpea (el aviso que ve el rival). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon", meta = (ClampMin = 0.01))
+	float UnarmedHitDelay = 0.2f;
+
+	/** Sin arma: segundos que dura el ataque entero. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon", meta = (ClampMin = 0.05))
+	float UnarmedRecovery = 0.5f;
+
 	/** Ataque ligero o pesado con el arma equipada. Devuelve false si no puede atacar ahora. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	virtual bool TryAttack(bool bHeavy);
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
-	bool IsBusy() const { return bIsAttacking || bIsDodging; }
+	bool IsBusy() const { return bIsAttacking || bIsDodging || StunTimeLeft > 0.f; }
+
+	/** Aturdido por un golpe (no puede atacar ni esquivar). */
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Combat")
+	bool IsStunned() const { return StunTimeLeft > 0.f; }
+
+	/** Entre el inicio del ataque y el golpe: el momento en que aún se puede corregir la dirección. */
+	bool IsAttackWindingUp() const;
+
+	/** Corta el ataque en curso (sin golpe). */
+	void InterruptAttack();
+
+	/** Lo han desviado con un parry: hasta este momento, el siguiente golpe de frente es un contraataque crítico. */
+	float RiposteOpenUntil = -1.f;
+
+	/** Multiplicador del daño del contraataque tras un parry. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 1))
+	float RiposteDamageMultiplier = 3.f;
+
+	/** Corta su ataque y lo deja aturdido Duration segundos, con la animación de golpe. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	void ApplyStun(float Duration);
+
+	/** Cualquier golpe recibido corta su ataque y lo deja aturdido FlinchDuration (enemigos pequeños). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat")
+	bool bFlinchOnHit = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float FlinchDuration = 0.4f;
+
+	/** Aturdimiento al romperse la postura (además, la postura rota ya deja al enemigo sin atacar). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float PoiseBreakStunDuration = 0.7f;
+
+	/**
+	 * Congela al personaje un instante al dar o recibir un golpe (hitstop), para que el impacto se note.
+	 * Pausa también sus ataques para que el golpe siga sincronizado con la animación.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
+	virtual void ApplyHitStop(float Duration);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Feel", meta = (ClampMin = 0))
+	float HitStopLight = 0.055f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Feel", meta = (ClampMin = 0))
+	float HitStopHeavy = 0.095f;
 
 	// --- Recibir golpes y empujes ------------------------------------------
 
@@ -55,6 +169,12 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator);
+
+	/** Avisa de que un golpe nuestro ha alcanzado a Target (el jugador lo usa para cargar el especial). */
+	virtual void NotifyHitLanded(ADreamCharacterBase* Target) {}
+
+	/** Avisa de que acabamos de dar un contraataque crítico (el jugador sacude la cámara y lo cuenta). */
+	virtual void NotifyRiposteLanded() {}
 
 	/** Empuja al personaje (sin daño). Útil para trampas, jefes o hechizos de viento. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
@@ -107,6 +227,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void FellOutOfWorld(const UDamageType& DmgType) override;
 
 	UFUNCTION()
@@ -115,14 +236,20 @@ protected:
 	/** Restaura colisión y movimiento tras una caída o muerte (lo usa el jugador al reaparecer). */
 	void ResetFallState();
 
+	/** Baja (o sube) al personaje hasta que sus pies tocan el suelo que tiene debajo. */
+	void SnapToFloor();
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dreaming|Weapon")
 	TObjectPtr<UDreamWeaponData> EquippedWeapon;
 
 	bool bIsAttacking = false;
 	bool bIsDodging = false;
 	bool bFallingIntoHole = false;
+	float StunTimeLeft = 0.f;
 
 private:
+	void EndHitStop();
+
 	void ExecuteAttackHit(bool bHeavy);
 	void PerformMeleeHit(bool bHeavy);
 	void PerformMagicShot(bool bHeavy);
@@ -135,4 +262,5 @@ private:
 	FTimerHandle AttackHitTimer;
 	FTimerHandle AttackRecoveryTimer;
 	FTimerHandle FallTimer;
+	FTimerHandle HitStopTimer;
 };

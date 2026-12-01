@@ -32,6 +32,24 @@ void ADreamHole::BeginPlay()
 	{
 		Close();
 	}
+
+	if (CycleOpenSeconds > 0.f && CycleClosedSeconds > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(CycleTimer, this, &ADreamHole::CycleStep, bIsOpen ? CycleOpenSeconds : CycleClosedSeconds, false);
+	}
+}
+
+void ADreamHole::CycleStep()
+{
+	if (bIsOpen)
+	{
+		Close();
+	}
+	else
+	{
+		Open();
+	}
+	GetWorldTimerManager().SetTimer(CycleTimer, this, &ADreamHole::CycleStep, bIsOpen ? CycleOpenSeconds : CycleClosedSeconds, false);
 }
 
 void ADreamHole::Open()
@@ -93,4 +111,15 @@ void ADreamHole::Tick(float DeltaSeconds)
 			OnSwallowed.Broadcast(this, Character);
 		}
 	}
+}
+
+bool ADreamHole::IsFootOverHole(const FVector& FootLocation) const
+{
+	if (!bIsOpen)
+	{
+		return false;
+	}
+	const FVector Local = HoleArea->GetComponentTransform().InverseTransformPosition(FootLocation);
+	const FVector Extent = HoleArea->GetUnscaledBoxExtent();
+	return FMath::Abs(Local.X) <= Extent.X && FMath::Abs(Local.Y) <= Extent.Y && FMath::Abs(Local.Z) <= Extent.Z + 50.f;
 }

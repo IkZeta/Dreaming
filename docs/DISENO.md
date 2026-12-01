@@ -10,13 +10,93 @@ que se deforma, con un principio y un final claros (ya no es roguelike). La iden
 2. **Armas mágicas contra armas de energía**, que dan builds muy distintas.
 3. **El tono infantil y onírico:** las "hogueras" son lucecitas de enchufe, las que se dejan para que los niños no tengan miedo al dormir.
 
+## Protagonista e inicio
+
+- El protagonista es **Kroker**.
+- El juego empieza con Kroker despertándose, tirado en mitad del **desván** de la habitación.
+  Ahí consigue el **bate** y su **primer pijama**, y empieza el **tutorial** (moverse, atacar, esquivar,
+  la primera lucecita de enchufe, el primer agujero y el primer empuje).
+
+### Tutorial en el desván (guiado por el gato misterioso, como en Dreamed)
+
+El gato va paso a paso (`ADreamTutorialDirector`): aparece junto a Kroker, le habla mirándole, deja el
+objetivo en pantalla ("Coge el bate [F]") y no pasa al siguiente hasta que lo hace. Si Kroker ya va más
+adelante (sabe jugar), los pasos se saltan solos. Orden: moverse, mirar, bate, pijama, atacar, Foox,
+voltereta, bloquear/parry, fijar objetivo, más Foox, especial contra el Matón, tirarlo al agujero y bajar
+por la escalera de mano.
+
+El desván es un **pasillo largo y estrecho** (unos 72 m de largo por 6 m de ancho, con vigas en el techo y trastos
+alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y lleva al siguiente. Al final se abre
+la sala del Matón (20 x 24 m, con el agujero en el centro) y, tras ella, las escaleras a la habitación.
+
+Disposición (X a lo largo del pasillo, en cm): despertar 200, bate 900, pijama 1650, primera tanda de Foox 2700-3100,
+segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), trampilla con escalera de mano en X 9570 (baja 4 m), habitación del jefe
+10200-12400 (4 m más abajo) y pasillo de la casa al norte, con la primera lucecita en X 10800.
+
+1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.
+2. Ya lleva puesto el **pijama de rayas**; recoge el **bate**.
+3. Primeros enemigos: unos **Foox**, bastante flojos (ataque ligero, pesado y esquiva).
+4. Aviso de que todavía no hay con qué curarse: toca esquivar y no ser avaricioso.
+5. Al final, un **Matón**: demasiado duro para vaciarle la vida a golpes. El gato enseña por primera vez
+   a romperle la postura y **tirarlo por un agujero**.
+
+### La habitación y el jefe de la cama
+
+- Al bajar las escaleras del desván se llega a la **habitación**, donde está el **jefe de la cama** con sus
+  **brazos mecánicos** (como en Dreamed).
+- Todavía es pronto para la pelea: salta una **cinemática** en la que un brazo agarra a Kroker y lo
+  **lanza contra la puerta**, sacándolo al **pasillo**. La puerta se cierra de golpe.
+- Kroker cae mirando a la **primera lucecita de enchufe**, nada más llegar al pasillo, para que no tenga
+  pérdida. El gato explica descansar y subir de nivel ahí.
+- A partir de ahí toca **explorar la casa** para prepararse y volver a por él.
+
+## Pijamas (armadura)
+
+Los pijamas son la armadura del juego. Cada uno es un `DreamPajamaData` con:
+
+- **Reducción de daño** (porcentaje que absorbe).
+- **Postura extra**: aguanta más golpes antes de que le rompan la guardia.
+- **Resistencia al empuje extra**: muy importante cerca de los agujeros.
+
+Ideas: pijama de rayas (el inicial), pijama de dinosaurio (más resistencia al empuje), mono de
+astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
+
 ## Bucle básico del género
 
 - Matar enemigos da **realidad fragmentada**, que es a la vez la moneda y la experiencia.
 - Al morir se pierde toda la realidad fragmentada y se queda una **mancha** en el sitio
   (si mueres en un agujero, en el último suelo seguro). Se recupera tocándola. Si mueres otra vez antes, desaparece.
-- Descansar en una **lucecita de enchufe** recupera la vida, la estamina y la lucidez, la fija como punto de reaparición,
-  devuelve a los enemigos a su sitio y permite **subir de nivel** gastando realidad fragmentada.
+- Al interactuar con una **lucecita de enchufe** Kroker se sienta y sale un menú con opciones:
+  - **Descansar:** recupera la vida, la estamina y la lucidez, recarga las gotas para los ojos, fija la lucecita
+    como punto de reaparición y devuelve a los enemigos a su sitio.
+  - **Subir de nivel:** aparece el **gato misterioso** junto a la lucecita y se encarga de la subida, con el mismo
+    sistema que Dark Souls: repartes puntos con [-] / [+] en una asignación pendiente, ves el nivel resultante,
+    el coste total frente a tu realidad y cómo cambian vida, aguante, lucidez y el daño del arma equipada. Solo al
+    **confirmar** se cobra todo de golpe; volver sin confirmar no gasta nada.
+  - **Levantarse.**
+- **Gotas para los ojos** (el "estus" de Dreaming, sustituyen a la antigua leche caliente): tras la **primera
+  subida de nivel** el gato se las regala a Kroker. Tienen 3 cargas, curan el 40 % de la vida y se recargan cada
+  vez que descansas. Hasta entonces no hay forma de curarse.
+
+## Combate
+
+- **Ataque ligero y pesado** con el arma equipada (con ratón: pulsar o mantener el clic izquierdo).
+- **Ataque especial** (Espacio / LT): distinto con cada arma y se carga acertando golpes.
+  - Bate: 2 golpes. Barrido amplio (220°) con mucho empuje, ideal para tirar enemigos a los agujeros.
+  - Almohada: 3 golpes. Almohadazo al suelo que aparta a todos alrededor.
+  - Libro de cuentos: 3 golpes. Abanico de 5 páginas encantadas.
+  - Pistola de dedos: 4 golpes. Un "¡BANG!" enorme.
+- **Bloqueo** (clic derecho / LB, mantener): para parte del daño según el arma, a cambio de estamina.
+  Sin estamina, la guardia se rompe. **Parry**: si se bloquea justo antes del golpe (0,2 s), no hay daño
+  y el atacante se queda sin postura.
+- **Voltereta** (Shift / B): recorre unos 3,4 m en 0,34 s (paso atrás de ~2 m si no hay dirección), con
+  invulnerabilidad los primeros 0,3 s. Al acabar el desplazamiento ya se puede andar y enlaza con la carrera.
+  No hay salto.
+- **Cola de acciones**: lo que se pulsa hasta 0,3 s antes de acabar un ataque o una voltereta sale en cuanto se puede.
+- **Golpes**: arco delante del personaje (bate: 120°, el pesado un 30 % más), con alcance medido de borde a borde
+  de las cápsulas y sin atravesar paredes.
+- **Fijar objetivo** (Q / R3): pulsar fija; con varios enemigos, volver a pulsar pasa al siguiente.
+  Mantener lo suelta.
 
 ## Stats
 
@@ -102,10 +182,12 @@ Nada de cadenas sueltas en la UI.
 
 ## Pendiente (siguientes pasos)
 
-1. Mapa de pruebas con el maniquí, una lucecita, agujeros, enemigos normales y uno acorazado.
-2. HUD: vida, estamina, lucidez, realidad fragmentada y aviso de interacción.
-3. Menú de la lucecita (subir nivel) y menú de pausa con CommonUI, navegables con mando.
-4. Objetos curativos (el "estus" de Dreaming; idea: un vaso de leche caliente con cargas que se rellenan al descansar).
+1. ~~Arena de pruebas~~ (hecha por código: `DreamTestArenaGameMode`).
+2. ~~HUD~~ y ~~menú de subir nivel~~ (Slate por código). Falta el menú de pausa/opciones (idioma, sensibilidad, invertir cámara).
+3. ~~Gotas para los ojos~~: las da el gato tras subir de nivel por primera vez; 3 cargas, curan el 40 % y se recargan al descansar. Falta poder mejorarlas.
+4. ~~Desván (tutorial) y escena del jefe de la cama~~ (por código: `DreamAtticGameMode`). Falta: la casa a explorar,
+   la pelea con el jefe de la cama, una cinemática de verdad con Sequencer e inventario para cambiar de pijama.
+5. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
 5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
 6. Animaciones (montajes de ataque y esquiva) y efectos.
 7. IA de enemigos con StateTree en lugar de la IA simple.

@@ -42,19 +42,74 @@ bool UDreamAttributeComponent::RaiseStat(EDreamStat Stat)
 	return false;
 }
 
+float UDreamAttributeComponent::ComputeMaxHealth(const FDreamStatBlock& InStats) const
+{
+	return (300.f + DreamStats::SoftCapped(InStats.Vitality, 40, 30.f, 8.f)) * MaxHealthScale;
+}
+
+float UDreamAttributeComponent::ComputeMaxStamina(const FDreamStatBlock& InStats) const
+{
+	return 70.f + DreamStats::SoftCapped(InStats.Endurance, 40, 2.5f, 0.6f);
+}
+
+float UDreamAttributeComponent::ComputeMaxLucidity(const FDreamStatBlock& InStats) const
+{
+	return 30.f + DreamStats::SoftCapped(InStats.Lucidity, 40, 4.f, 1.f);
+}
+
 float UDreamAttributeComponent::GetMaxHealth() const
 {
-	return 300.f + DreamStats::SoftCapped(Stats.Vitality, 40, 30.f, 8.f);
+	return ComputeMaxHealth(Stats);
 }
 
 float UDreamAttributeComponent::GetMaxStamina() const
 {
-	return 70.f + DreamStats::SoftCapped(Stats.Endurance, 40, 2.5f, 0.6f);
+	return ComputeMaxStamina(Stats);
 }
 
 float UDreamAttributeComponent::GetMaxLucidity() const
 {
-	return 30.f + DreamStats::SoftCapped(Stats.Lucidity, 40, 4.f, 1.f);
+	return ComputeMaxLucidity(Stats);
+}
+
+int32 UDreamAttributeComponent::GetCostForLevels(int32 FromLevel, int32 Count)
+{
+	int32 Total = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		Total += GetLevelUpCost(FromLevel + Index);
+	}
+	return Total;
+}
+
+int32 UDreamAttributeComponent::CountAllocatedPoints(const FDreamStatBlock& NewStats) const
+{
+	int32 Points = 0;
+	for (int32 Index = 0; Index < static_cast<int32>(EDreamStat::MAX); ++Index)
+	{
+		const EDreamStat Stat = static_cast<EDreamStat>(Index);
+		const int32 Diff = NewStats.Get(Stat) - Stats.Get(Stat);
+		if (Diff < 0 || NewStats.Get(Stat) > DreamStats::MaxStatValue)
+		{
+			return -1;
+		}
+		Points += Diff;
+	}
+	return Points;
+}
+
+bool UDreamAttributeComponent::ApplyStatAllocation(const FDreamStatBlock& NewStats)
+{
+	const int32 Points = CountAllocatedPoints(NewStats);
+	if (Points <= 0)
+	{
+		return false;
+	}
+	Stats = NewStats;
+	Level += Points;
+	OnLevelChanged.Broadcast(Level, EDreamStat::MAX);
+	BroadcastAll();
+	return true;
 }
 
 float UDreamAttributeComponent::ApplyDamage(float Amount, AActor* DamageInstigator)
@@ -64,7 +119,8 @@ float UDreamAttributeComponent::ApplyDamage(float Amount, AActor* DamageInstigat
 		return 0.f;
 	}
 
-	const float Actual = FMath::Min(Amount * DamageTakenMultiplier, Health);
+	const float Floor = bCannotDieFromDamage ? 1.f : 0.f;
+	const float Actual = FMath::Min(Amount * DamageTakenMultiplier, FMath::Max(Health - Floor, 0.f));
 	if (Actual <= 0.f)
 	{
 		return 0.f;

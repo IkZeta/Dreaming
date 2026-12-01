@@ -44,6 +44,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole", meta = (ClampMin = 0))
 	float AutoCloseAfter = 0.f;
 
+	/**
+	 * Ciclo automático (deformación del sueño que "respira"): si ambos son > 0,
+	 * el agujero se abre CycleOpenSeconds y se cierra CycleClosedSeconds en bucle.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole", meta = (ClampMin = 0))
+	float CycleOpenSeconds = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole", meta = (ClampMin = 0))
+	float CycleClosedSeconds = 0.f;
+
 	/** Segundos de caída antes de morir (tiempo para la animación y el grito). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hole", meta = (ClampMin = 0))
 	float FallDuration = 1.2f;
@@ -61,6 +71,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hole")
 	bool IsOpen() const { return bIsOpen; }
 
+	/** ¿Pisar este punto (a la altura de los pies) haría caer por el agujero? La IA lo usa para no tirarse sola. */
+	UFUNCTION(BlueprintPure, Category = "Hole")
+	bool IsFootOverHole(const FVector& FootLocation) const;
+
 	UPROPERTY(BlueprintAssignable, Category = "Hole")
 	FDreamOnHoleSwallowed OnSwallowed;
 
@@ -75,6 +89,9 @@ protected:
 private:
 	bool IsInsideHole(const FVector& WorldLocation) const;
 
+	void CycleStep();
+
 	bool bIsOpen = false;
 	FTimerHandle AutoCloseTimer;
+	FTimerHandle CycleTimer;
 };

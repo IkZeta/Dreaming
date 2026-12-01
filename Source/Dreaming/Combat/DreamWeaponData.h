@@ -9,6 +9,20 @@ class ADreamProjectile;
 class UAnimMontage;
 class UStaticMesh;
 
+/** Cómo es el ataque especial de cada arma (Espacio / LT). */
+UENUM(BlueprintType)
+enum class EDreamSpecialAttack : uint8
+{
+	/** Barrido amplio delante, con mucho empuje (bate). */
+	Sweep,
+	/** Golpe en el suelo alrededor, empuja a todos hacia fuera (almohada). */
+	Slam,
+	/** Abanico de proyectiles (libro de cuentos). */
+	Volley,
+	/** Un disparo enorme y potente (pistola de dedos). */
+	BigShot
+};
+
 /**
  * Definición de un arma. Se crea un DataAsset por arma en el editor
  * (Bate, Almohada, Libro, Pistola de dedos...).
@@ -33,6 +47,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	TObjectPtr<UStaticMesh> Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
+	FVector MeshScale = FVector::OneVector;
 
 	/** Socket de la malla del personaje donde se engancha el arma. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
@@ -91,10 +108,14 @@ public:
 	// --- Energía (cuerpo a cuerpo) --------------------------------------
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
-	float MeleeRange = 180.f;
+	float MeleeRange = 130.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
 	float MeleeRadius = 60.f;
+
+	/** Ángulo del golpe delante del personaje (grados). El pesado barre un poco más. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Energy", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Energy"))
+	float MeleeArcDegrees = 110.f;
 
 	// --- Mágica (proyectil) ---------------------------------------------
 
@@ -107,6 +128,52 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
 	float HeavyLucidityMultiplier = 2.f;
 
+	// --- Ataque especial (se carga golpeando) ------------------------------
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
+	EDreamSpecialAttack SpecialAttack = EDreamSpecialAttack::Sweep;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special")
+	FText SpecialName;
+
+	/** Golpes que hay que acertar para tener cargado el especial. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 1))
+	int32 SpecialChargeHits = 2;
+
+	/** Daño del especial respecto al ataque pesado. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialDamageMultiplier = 1.3f;
+
+	/** Alcance (barrido / golpe en el suelo) en cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialRadius = 320.f;
+
+	/** Ángulo total del barrido en grados (360 = alrededor). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0, ClampMax = 360))
+	float SpecialArcDegrees = 200.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialKnockback = 1500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialPoiseDamage = 45.f;
+
+	/** Proyectiles del abanico (Volley). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 1))
+	int32 SpecialProjectiles = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialHitDelay = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Special", meta = (ClampMin = 0))
+	float SpecialRecovery = 0.9f;
+
+	// --- Bloqueo ----------------------------------------------------------
+
+	/** Daño que para al bloquear (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Block", meta = (ClampMin = 0, ClampMax = 1))
+	float BlockDamageReduction = 0.75f;
+
 	// --- Cálculos -------------------------------------------------------
 
 	UFUNCTION(BlueprintPure, Category = "Weapon")
@@ -115,6 +182,9 @@ public:
 	/** Daño final según los stats del portador. */
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float CalculateDamage(const FDreamStatBlock& Stats, bool bHeavy) const;
+
+	UFUNCTION(BlueprintPure, Category = "Weapon")
+	float GetMeleeArc(bool bHeavy) const { return FMath::Min(MeleeArcDegrees * (bHeavy ? 1.3f : 1.f), 360.f); }
 
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float GetKnockback(bool bHeavy) const { return KnockbackForce * (bHeavy ? HeavyKnockbackMultiplier : 1.f); }
