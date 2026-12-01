@@ -159,6 +159,7 @@ void ADreamBedBossIntro::StartIntro(ADreamPlayerCharacter* Player)
 	Victim = Player;
 	Phase = EIntroPhase::Reach;
 	PhaseTime = 0.f;
+	StandZ = Player->GetActorLocation().Z;
 
 	// Con animación de agarre en el modelo, la Cama alarga su brazo de verdad (alcance 0,9 s, levanta 0,8 s, lanza 0,55 s).
 	bBedGrabAnim = false;
@@ -232,7 +233,10 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 				Player->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 				Player->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 				const float Pull = FMath::InterpEaseIn(0.f, 1.f, FMath::Clamp((PhaseTime - 0.3f) / (BedIntro::ReachTime - 0.3f), 0.f, 1.f), 2.f);
-				Player->SetActorLocation(FMath::Lerp(GrabStart, GetHandHoldLocation(), Pull));
+				// Nunca por debajo de su altura de pie (la pinza baja casi hasta el suelo).
+				FVector Hold = GetHandHoldLocation();
+				Hold.Z = FMath::Max(Hold.Z, StandZ);
+				Player->SetActorLocation(FMath::Lerp(GrabStart, Hold, Pull));
 			}
 		}
 		if (Alpha >= 1.f)
@@ -252,7 +256,9 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		// Levanta el brazo con Kroker en la mano.
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
 		// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
-		const FVector HandHold = GetHandHoldLocation();
+		FVector HandHold = GetHandHoldLocation();
+		// Por encima del colchón: los pies no bajan de 1,2 m sobre su altura de pie.
+		HandHold.Z = FMath::Max(HandHold.Z, StandZ + (bBedGrabAnim ? 120.f : 0.f));
 		// Con la animación ya está en la pinza: la sigue tal cual. Sin ella, se desliza hasta el punto de agarre.
 		Player->SetActorLocation(bBedGrabAnim ? HandHold : FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
 		if (Alpha >= 1.f)

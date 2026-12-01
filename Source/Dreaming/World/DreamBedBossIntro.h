@@ -101,6 +101,7 @@ private:
 	float PhaseTime = 0.f;
 	FVector ThrowStart = FVector::ZeroVector;
 	FVector GrabStart = FVector::ZeroVector;
+	float StandZ = 0.f;
 
 	/** Modelo de la Cama (si está importado) y su animación de agarrar y lanzar (A_BedBoss_Grab). */
 	UPROPERTY()
