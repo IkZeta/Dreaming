@@ -14,6 +14,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
+#include "Components/LocalLightComponent.h"
 #include "UI/DreamHUD.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -92,11 +94,6 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 	SceneCamera->SetRelativeLocation(FVector(-150.f, -700.f, 110.f));
 	SceneCamera->SetRelativeRotation(FRotator(-6.f, 45.f, 0.f));
 	SceneCamera->SetAutoActivate(false);
-	// Desde este ángulo la bombilla y el techo se queman a blanco: exposición algo más baja y techo de brillo.
-	SceneCamera->PostProcessSettings.bOverride_AutoExposureBias = true;
-	SceneCamera->PostProcessSettings.AutoExposureBias = -0.8f;
-	SceneCamera->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-	SceneCamera->PostProcessSettings.AutoExposureMinBrightness = 0.6f;
 }
 
 void ADreamBedBossIntro::BeginPlay()
@@ -191,6 +188,7 @@ void ADreamBedBossIntro::StartIntro(ADreamPlayerCharacter* Player)
 	{
 		Player->DisableInput(PC);
 		SceneCamera->Activate();
+		DimLightsNearCamera();
 		PC->SetViewTargetWithBlend(this, 0.4f);
 	}
 	Player->GetCharacterMovement()->StopMovementImmediately();
@@ -297,14 +295,16 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmRestRotation * 0.85f, ArmRestRotation, FMath::Min(Alpha * 2.f, 1.f)));
 
 		const FVector Through = ThrowThrough.IsZero() ? (ThrowStart + ThrowTarget) * 0.5f : ThrowThrough;
-		// Dos tramos rectos (hasta el centro de la puerta y de ahí al pasillo) con un pequeño arco en altura.
-		// Lineal: conserva el impulso de la pinza al soltarlo (sin frenazo).
+		// Dos tramos rectos (hasta el centro de la puerta y de ahí al pasillo) a velocidad constante, con un pequeño arco en altura.
 		const float T = Alpha;
-		const bool bFirstLeg = T < 0.5f;
-		const float LegT = bFirstLeg ? T * 2.f : (T - 0.5f) * 2.f;
+		const float Leg1 = FVector::Dist(ThrowStart, Through);
+		const float Leg2 = FVector::Dist(Through, ThrowTarget);
+		const float Travel = T * (Leg1 + Leg2);
+		const bool bFirstLeg = Travel < Leg1;
+		const float LegT = bFirstLeg ? (Leg1 > KINDA_SMALL_NUMBER ? Travel / Leg1 : 1.f) : (Leg2 > KINDA_SMALL_NUMBER ? (Travel - Leg1) / Leg2 : 1.f);
 		const FVector LegFrom = bFirstLeg ? ThrowStart : Through;
 		const FVector LegTo = bFirstLeg ? Through : ThrowTarget;
-		FVector Fly = FMath::Lerp(LegFrom, LegTo, LegT);
+		FVector Fly = FMath::Lerp(LegFrom, LegTo, FMath::Clamp(LegT, 0.f, 1.f));
 		Fly.Z += FMath::Sin(T * PI) * 40.f;
 		const FVector Heading = (LegTo - LegFrom).GetSafeNormal2D();
 		Player->SetActorLocation(Fly);
@@ -401,5 +401,43 @@ void ADreamBedBossIntro::FinishIntro()
 		}
 	}
 	SceneCamera->Deactivate();
+	RestoreDimmedLights();
 	OnIntroFinished();
+}
+
+void ADreamBedBossIntro::DimLightsNearCamera()
+{
+	// La bombilla junto a la cámara de la escena quema la imagen: se atenúa mientras dura y luego vuelve.
+	RestoreDimmedLights();
+	const FVector CamLoc = SceneCamera->GetComponentLocation();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (*It == this)
+		{
+			continue;
+		}
+		TInlineComponentArray<ULocalLightComponent*> Lights(*It);
+		for (ULocalLightComponent* Light : Lights)
+		{
+			if (Light && Light->IsVisible() && FVector::Dist(Light->GetComponentLocation(), CamLoc) < NearCameraLightRadius)
+			{
+				DimmedLights.Add(Light);
+				DimmedIntensities.Add(Light->Intensity);
+				Light->SetIntensity(Light->Intensity * NearCameraLightScale);
+			}
+		}
+	}
+}
+
+void ADreamBedBossIntro::RestoreDimmedLights()
+{
+	for (int32 i = 0; i < DimmedLights.Num(); ++i)
+	{
+		if (ULocalLightComponent* Light = DimmedLights[i].Get())
+		{
+			Light->SetIntensity(DimmedIntensities[i]);
+		}
+	}
+	DimmedLights.Reset();
+	DimmedIntensities.Reset();
 }

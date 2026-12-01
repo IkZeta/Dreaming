@@ -110,6 +110,18 @@ private:
 
 	/** Dónde queda Kroker colgando durante el agarre: el hueso de la mano del modelo si lo hay. */
 	FVector GetHandHoldLocation() const;
+
+	/** Luces más cerca que esto de la cámara de la escena se atenúan durante la escena. */
+	UPROPERTY(EditAnywhere, Category = "BedBoss")
+	float NearCameraLightRadius = 450.f;
+
+	UPROPERTY(EditAnywhere, Category = "BedBoss")
+	float NearCameraLightScale = 0.2f;
+
+	void DimLightsNearCamera();
+	void RestoreDimmedLights();
+	TArray<TWeakObjectPtr<class ULocalLightComponent>> DimmedLights;
+	TArray<float> DimmedIntensities;
 	TWeakObjectPtr<ADreamPlayerCharacter> Victim;
 	FRotator ArmRestRotation = FRotator::ZeroRotator;
 	FRotator ArmReachRotation = FRotator::ZeroRotator;
