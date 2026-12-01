@@ -60,6 +60,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	float AttackTrackingRate = 200.f;
 
+	/** Embestida: ataque pesado desde más lejos, avanzando LungeDistance durante la carga (0 = no embiste). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 0))
+	float LungeDistance = 0.f;
+
+	/** Probabilidad de embestir cuando el jugador está a distancia de embestida. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 0, ClampMax = 1))
+	float LungeChance = 0.4f;
+
 	/** Cuántos enemigos pueden estar atacando a la vez. El resto espera rodeando. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI", meta = (ClampMin = 1))
 	int32 MaxSimultaneousAttackers = 2;
@@ -114,6 +122,9 @@ private:
 	float AggroDelayLeft = -1.f;
 	bool bEngaged = false;
 	bool bAIPaused = false;
+	bool bLunging = false;
+	bool bPlanLunge = false;
+	float LungeTime = 0.f;
 	bool bDefeated = false;
 	FTimerHandle CorpseTimer;
 };

@@ -126,6 +126,13 @@ public:
 	/** Corta el ataque en curso (sin golpe). */
 	void InterruptAttack();
 
+	/** Lo han desviado con un parry: hasta este momento, el siguiente golpe de frente es un contraataque crítico. */
+	float RiposteOpenUntil = -1.f;
+
+	/** Multiplicador del daño del contraataque tras un parry. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 1))
+	float RiposteDamageMultiplier = 3.f;
+
 	/** Corta su ataque y lo deja aturdido Duration segundos, con la animación de golpe. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")
 	void ApplyStun(float Duration);
@@ -165,6 +172,9 @@ public:
 
 	/** Avisa de que un golpe nuestro ha alcanzado a Target (el jugador lo usa para cargar el especial). */
 	virtual void NotifyHitLanded(ADreamCharacterBase* Target) {}
+
+	/** Avisa de que acabamos de dar un contraataque crítico (el jugador sacude la cámara y lo cuenta). */
+	virtual void NotifyRiposteLanded() {}
 
 	/** Empuja al personaje (sin daño). Útil para trampas, jefes o hechizos de viento. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")

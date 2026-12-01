@@ -267,6 +267,15 @@ public:
 	virtual void NotifyHitLanded(ADreamCharacterBase* Target) override;
 	virtual void ReceiveDreamHit(float Damage, float PoiseDamage, FVector Direction, float KnockbackForce, AActor* HitInstigator) override;
 
+	virtual void NotifyRiposteLanded() override;
+
+	/** Segundos tras un parry en los que el siguiente golpe es un contraataque crítico. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Combat", meta = (ClampMin = 0))
+	float RiposteWindow = 1.6f;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Dreaming|Events")
+	void OnRiposte();
+
 	/** Sacude la cámara (centímetros de desplazamiento) durante Duration segundos. */
 	UFUNCTION(BlueprintCallable, Category = "Camera")
 	void AddCameraShake(float Strength, float Duration);

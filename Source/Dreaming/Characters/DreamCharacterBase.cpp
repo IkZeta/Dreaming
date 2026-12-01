@@ -325,6 +325,7 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 	World->OverlapMultiByChannel(Overlaps, MyLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(MyRadius + Reach + 150.f), Params);
 
 	TSet<ADreamCharacterBase*> AlreadyHit;
+	bool bLandedRiposte = false;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		ADreamCharacterBase* Target = Cast<ADreamCharacterBase>(Overlap.GetActor());
@@ -365,14 +366,26 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 		}
 
 		AlreadyHit.Add(Target);
-		Target->ReceiveDreamHit(Damage, PoiseDmg, ToTarget.GetSafeNormal2D(), Knockback, this);
+		// Contraataque: tras un parry, el primer golpe es crítico.
+		const bool bRiposte = Target->RiposteOpenUntil > World->GetTimeSeconds();
+		if (bRiposte)
+		{
+			Target->RiposteOpenUntil = -1.f;
+			bLandedRiposte = true;
+		}
+		Target->ReceiveDreamHit(bRiposte ? Damage * RiposteDamageMultiplier : Damage, bRiposte ? PoiseDmg * 2.f : PoiseDmg,
+			ToTarget.GetSafeNormal2D(), bRiposte ? Knockback * 1.5f : Knockback, this);
 		NotifyHitLanded(Target);
 	}
 
 	// Hitstop: atacante y víctimas se congelan un instante para que el impacto pese.
 	if (AlreadyHit.Num() > 0)
 	{
-		const float Stop = bHeavy ? HitStopHeavy : HitStopLight;
+		const float Stop = bLandedRiposte ? 0.2f : (bHeavy ? HitStopHeavy : HitStopLight);
+		if (bLandedRiposte)
+		{
+			NotifyRiposteLanded();
+		}
 		ApplyHitStop(Stop);
 		for (ADreamCharacterBase* Target : AlreadyHit)
 		{

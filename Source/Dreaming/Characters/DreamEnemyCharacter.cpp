@@ -145,9 +145,23 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		if (IsAttackWindingUp())
 		{
 			FaceTowards(Dir, DeltaSeconds, AttackTrackingRate);
+			if (bLunging)
+			{
+				// Embestida: avanza en la segunda mitad de la carga, hasta quedarse pegado.
+				LungeTime += DeltaSeconds;
+				const float Windup = FMath::Max(UnarmedHitDelay * 1.3f, 0.1f);
+				const float GapNow = Distance - GetCapsuleComponent()->GetScaledCapsuleRadius() - Player->GetCapsuleComponent()->GetScaledCapsuleRadius();
+				if (LungeTime > Windup * 0.4f && GapNow > 20.f)
+				{
+					const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+					const float Speed = LungeDistance / (Windup * 0.6f);
+					GetCharacterMovement()->Velocity = FVector(Fwd.X * Speed, Fwd.Y * Speed, GetCharacterMovement()->Velocity.Z);
+				}
+			}
 		}
 		return;
 	}
+	bLunging = false;
 	if (IsBusy() || Attributes->IsPoiseBroken())
 	{
 		return;
@@ -187,7 +201,9 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 	const FVector Foot = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	const bool bWantsToAttack = AttackCooldownLeft <= 0.f && CanTakeAttackSlot();
 
-	if (Gap > (bWantsToAttack ? AttackRange : StandoffDistance))
+	const bool bLungeReady = bPlanLunge && LungeDistance > 0.f;
+	const float ApproachRange = bWantsToAttack ? (bLungeReady ? AttackRange + LungeDistance * 0.8f : AttackRange) : StandoffDistance;
+	if (Gap > ApproachRange)
 	{
 		// Se acerca. No se tira solo a los agujeros: solo caen si los empujan.
 		SetStrafing(false);
@@ -213,10 +229,28 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 
 	// A tiro, mirándolo y con turno libre: ataca.
 	const float Facing = FVector::DotProduct(GetActorForwardVector().GetSafeNormal2D(), Dir);
+	// Embestida desde más lejos (ataque pesado que avanza).
+	if (bWantsToAttack && bLungeReady && Gap > AttackRange * 0.5f && Gap <= AttackRange + LungeDistance && Facing > 0.9f)
+	{
+		if (IsHoleAt(Foot + Dir * (MyRadius + LungeDistance)))
+		{
+			bPlanLunge = false; // no embiste hacia un agujero
+		}
+		else if (TryAttack(true))
+		{
+			bLunging = true;
+			bPlanLunge = FMath::FRand() < LungeChance;
+			LungeTime = 0.f;
+			AttackCooldownLeft = AttackCooldown * FMath::FRandRange(1.f, 1.4f);
+			GLastGroupAttackTime = GetWorld()->GetTimeSeconds();
+			return;
+		}
+	}
 	if (bWantsToAttack && Gap <= AttackRange && Facing > 0.85f)
 	{
 		if (TryAttack(FMath::FRand() < HeavyAttackChance))
 		{
+			bPlanLunge = FMath::FRand() < LungeChance;
 			AttackCooldownLeft = AttackCooldown * FMath::FRandRange(0.8f, 1.3f);
 			GLastGroupAttackTime = GetWorld()->GetTimeSeconds();
 		}

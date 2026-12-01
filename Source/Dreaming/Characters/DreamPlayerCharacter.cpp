@@ -498,6 +498,12 @@ void ADreamPlayerCharacter::Tick(float DeltaSeconds)
 	UpdateLockOn(DeltaSeconds);
 }
 
+void ADreamPlayerCharacter::NotifyRiposteLanded()
+{
+	AddCameraShake(9.f, 0.35f);
+	OnRiposte();
+}
+
 // --- Sacudida de cámara ------------------------------------------------------------
 
 void ADreamPlayerCharacter::AddCameraShake(float Strength, float Duration)
@@ -885,6 +891,7 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 		{
 			Attacker->Attributes->ApplyPoiseDamage(Attacker->Attributes->MaxPoise + 1000.f);
 			Attacker->ApplyStun(Attacker->PoiseBreakStunDuration + 0.5f);
+			Attacker->RiposteOpenUntil = GetWorld()->GetTimeSeconds() + RiposteWindow;
 			Attacker->ApplyKnockback(-Direction, 350.f);
 			Attacker->ApplyHitStop(0.14f);
 		}

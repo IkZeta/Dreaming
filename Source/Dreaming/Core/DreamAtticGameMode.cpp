@@ -174,6 +174,8 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 		Foox->UnarmedHitDelay = 0.42f;
 		Foox->UnarmedRecovery = 1.f;
 		Foox->StandoffDistance = 150.f;
+		Foox->LungeDistance = 140.f; // salto corto hacia Kroker
+		Foox->LungeChance = 0.3f;
 		Foox->FinishSpawning(T);
 	}
 	return Foox;
@@ -206,6 +208,8 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->TurnRate = 240.f;
 		Bully->AttackTrackingRate = 120.f;
 		Bully->HitStopHeavy = 0.12f;
+		Bully->LungeDistance = 260.f; // embestida de hombro, muy avisada
+		Bully->LungeChance = 0.4f;
 		Bully->FinishSpawning(T);
 	}
 	return Bully;
@@ -283,7 +287,7 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			LOCTEXT("Cat6", "Now roll with {Dodge}. While you roll, nothing can hurt you. Roll towards a direction to dodge through attacks."),
 			LOCTEXT("Obj6", "Roll {Dodge}"), 2600.f, 4400.f);
 		Step(EDreamTutorialGoal::Block,
-			LOCTEXT("Cat7", "Hold {Block} to block with your bat. Raise it just before the hit and you'll parry: they'll be wide open."),
+			LOCTEXT("Cat7", "Hold {Block} to block with your bat. Raise it just before the hit and you'll parry: they'll be wide open. Hit them right then for a critical blow."),
 			LOCTEXT("Obj7", "Block {Block}"), 3000.f, 4600.f);
 		Step(EDreamTutorialGoal::LockOn,
 			LOCTEXT("Cat8", "More of them ahead. Lock on to one with {LockOn}. Press it again to switch to another; hold it to let go."),
