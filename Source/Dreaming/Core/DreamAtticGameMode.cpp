@@ -195,12 +195,14 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->AggroRange = 1600.f;
 		Bully->AttackRange = 90.f;
 		Bully->KnockbackResistance = 0.6f;
-		Bully->PoiseBrokenKnockbackMultiplier = 2.2f;
+		Bully->PoiseBrokenKnockbackMultiplier = 1.7f; // sale volando, pero no hasta el pasillo
 		Bully->bRespawnsOnReset = false;
 		Bully->PlaceholderColor = FLinearColor(0.5f, 0.15f, 0.15f);
 		Bully->Attributes->MaxHealthScale = 3.5f;
 		Bully->Attributes->bCannotDieFromDamage = true; // «no se le gana pegando»: hay que tirarlo al agujero
-		Bully->LeashDistance = 1100.f; // no sale de su sala persiguiendo a Kroker
+		// No sale de su sala persiguiendo a Kroker (sala X R..R+2000, Y -1200..1200).
+		Bully->LeashCenter = FVector(Attic::BullyRoomX + 1000.f, 0.f, 0.f);
+		Bully->LeashExtent = FVector2D(1020.f, 1220.f);
 		Bully->Attributes->MaxPoise = 80.f;
 		Bully->Attributes->PoiseBrokenDuration = 3.5f;
 		Bully->UnarmedHitDelay = 0.65f; // golpe lento y muy avisado

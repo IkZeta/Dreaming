@@ -41,6 +41,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	float LeashDistance = 0.f;
 
+	/** Zona rectangular (centro y semiejes en XY) fuera de la cual deja de perseguir. Si tiene tamaño, manda sobre LeashDistance. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	FVector LeashCenter = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	FVector2D LeashExtent = FVector2D::ZeroVector;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	float AttackRange = 80.f;
 
@@ -115,6 +122,7 @@ private:
 	void TickSimpleAI(float DeltaSeconds);
 
 	void FaceTowards(const FVector& Direction, float DeltaSeconds, float DegreesPerSecond);
+	bool IsOutsideLeash(const FVector& PlayerLocation) const;
 	bool IsHoleAt(const FVector& FootLocation) const;
 	bool CanTakeAttackSlot() const;
 	void SetStrafing(bool bStrafe);

@@ -167,8 +167,8 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		return;
 	}
 
-	// Correa: si Kroker se aleja demasiado de su sitio, deja de perseguirlo y vuelve a casa.
-	if (LeashDistance > 0.f && FVector::Dist2D(Player->GetActorLocation(), HomeTransform.GetLocation()) > LeashDistance)
+	// Correa: si Kroker sale de su zona, deja de perseguirlo y vuelve a casa (sin tirarse a los agujeros).
+	if (IsOutsideLeash(Player->GetActorLocation()))
 	{
 		if (bEngaged)
 		{
@@ -179,7 +179,26 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		const FVector ToHome = (HomeTransform.GetLocation() - GetActorLocation()) * FVector(1.f, 1.f, 0.f);
 		if (ToHome.Size2D() > 80.f)
 		{
-			AddMovementInput(ToHome.GetSafeNormal2D());
+			const FVector HomeDir = ToHome.GetSafeNormal2D();
+			const FVector HomeFoot = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+			const float Probe = GetCapsuleComponent()->GetScaledCapsuleRadius() + 80.f;
+			if (!IsHoleAt(HomeFoot + HomeDir * Probe))
+			{
+				AddMovementInput(HomeDir);
+			}
+			else
+			{
+				// Rodea el agujero por el lado que esté libre.
+				const FVector Side = FVector::CrossProduct(HomeDir, FVector::UpVector);
+				if (!IsHoleAt(HomeFoot + Side * Probe))
+				{
+					AddMovementInput(Side, 0.8f);
+				}
+				else if (!IsHoleAt(HomeFoot - Side * Probe))
+				{
+					AddMovementInput(-Side, 0.8f);
+				}
+			}
 		}
 		else
 		{
@@ -369,4 +388,13 @@ void ADreamEnemyCharacter::ResetEnemy()
 	SetStrafing(false);
 
 	OnEnemyReset();
+}
+
+bool ADreamEnemyCharacter::IsOutsideLeash(const FVector& PlayerLocation) const
+{
+	if (!LeashExtent.IsNearlyZero())
+	{
+		return FMath::Abs(PlayerLocation.X - LeashCenter.X) > LeashExtent.X || FMath::Abs(PlayerLocation.Y - LeashCenter.Y) > LeashExtent.Y;
+	}
+	return LeashDistance > 0.f && FVector::Dist2D(PlayerLocation, HomeTransform.GetLocation()) > LeashDistance;
 }

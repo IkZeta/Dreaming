@@ -492,6 +492,19 @@ void ADreamPlayerCharacter::Tick(float DeltaSeconds)
 	}
 
 	TickCameraShake();
+
+	// Si la cámara se mete en Kroker (huecos estrechos, la escalera), se oculta su malla para no ver el interior.
+	if (FollowCamera && GetMesh())
+	{
+		const float HeadZ = GetActorLocation().Z + GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.6f;
+		const FVector CamLoc = FollowCamera->GetComponentLocation();
+		const float CamDist2D = FVector::Dist2D(CamLoc, GetActorLocation());
+		const bool bCameraInside = CamDist2D < GetCapsuleComponent()->GetScaledCapsuleRadius() + 18.f && FMath::Abs(CamLoc.Z - HeadZ) < 60.f;
+		if (bCameraInside != GetMesh()->bOwnerNoSee)
+		{
+			GetMesh()->SetOwnerNoSee(bCameraInside);
+		}
+	}
 	TickDodge(DeltaSeconds);
 	TickSpecial(DeltaSeconds);
 	TickInputBuffer();

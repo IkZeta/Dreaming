@@ -197,7 +197,9 @@ void ADreamTutorialDirector::UpdateTravelCamera(float Alpha, bool bReturning)
 	// Nunca dentro de una pared: se recorta desde la cámara de la escena (siempre libre) como hace el brazo de la cámara.
 	FHitResult WallHit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamCatTravel), false, this);
-	if (GetWorld()->SweepSingleByChannel(WallHit, SceneCamLoc, Loc, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Params))
+	// Solo escenario: ni Kroker, ni enemigos, ni el gato.
+	const FCollisionObjectQueryParams SceneryOnly(ECC_WorldStatic);
+	if (GetWorld()->SweepSingleByObjectType(WallHit, SceneCamLoc, Loc, FQuat::Identity, SceneryOnly, FCollisionShape::MakeSphere(12.f), Params))
 	{
 		Loc = WallHit.Location;
 	}
