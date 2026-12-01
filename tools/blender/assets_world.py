@@ -280,7 +280,8 @@ def moon_beam(collection=None, w0=1.5, h0=1.2, w1=2.3, h1=1.9, length=4.6, pitch
     obj = A.build(uv=False)
     me = obj.data
     uvl = me.uv_layers.new(name="UVMap")
-    corner_uv = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    # Unreal da la vuelta a la V al importar: aquí la ventana va en V = 1 para que allí quede en 0
+    corner_uv = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
     for poly in me.polygons:
         for li in poly.loop_indices:
             vi = me.loops[li].vertex_index

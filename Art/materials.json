@@ -916,11 +916,11 @@
   "coat": 0.0,
   "color": [
    1.0,
-   0.76815,
-   0.35153
+   0.53948,
+   0.19462
   ],
   "detail": null,
-  "glow": 5.0,
+  "glow": 1.6,
   "macro": 0.0,
   "metallic": 0.0,
   "outline": false,

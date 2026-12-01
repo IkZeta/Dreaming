@@ -280,7 +280,7 @@ def make_light_shaft():
     color = _node(mat, unreal.MaterialExpressionVectorParameter, -900, -300)
     color.set_editor_property("parameter_name", "Color")
     color.set_editor_property("default_value", unreal.LinearColor(0.35, 0.45, 1.0, 1))
-    strength = _scalar(mat, "Strength", 0.03, -900, -150)
+    strength = _scalar(mat, "Strength", 0.15, -900, -150)
     c1 = _node(mat, unreal.MaterialExpressionMultiply, -700, -250)
     link(color, "", c1, "A")
     link(strength, "", c1, "B")
@@ -947,7 +947,7 @@ def build_level():
     for name, x, y, z, yaw, scale in layout:
         if name.endswith("SM_HangingBulb"):
             spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(x, y, z - 128),
-                                  intensity=40.0, attenuation_radius=1600.0, source_radius=4.0, soft_source_radius=12.0,
+                                  intensity=32.0, attenuation_radius=1400.0, source_radius=4.0, soft_source_radius=12.0,
                                   volumetric_scattering_intensity=0.6, light_color=warm))
     # relleno frío muy suave a lo largo del recorrido (la noche que entra por las rendijas; sin sombras)
     # (más fuerte que en la tanda 7: las zonas sin bombilla quedaban negras)
@@ -961,7 +961,7 @@ def build_level():
                           light_color=unreal.Color(r=255, g=150, b=170, a=255)))
     # luz de luna que entra por la ventana de la habitación (rectangular, fría, con haz en la niebla)
     spawned.append(_light(actors, unreal.RectLight, unreal.RectLightComponent, V(11300, -1150, -150),
-                          unreal.Rotator(0, -25, 90), intensity=25.0, attenuation_radius=1600.0, source_width=160.0,
+                          unreal.Rotator(0, -25, 90), intensity=15.0, attenuation_radius=1600.0, source_width=160.0,
                           source_height=130.0, barn_door_angle=40.0, volumetric_scattering_intensity=20.0, cast_volumetric_shadow=True,
                           light_color=unreal.Color(r=160, g=180, b=255, a=255)))
     # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:
