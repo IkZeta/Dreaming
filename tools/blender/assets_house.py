@@ -503,7 +503,7 @@ def hanging_bulb(collection=None):
     A = Asset("SM_HangingBulb", collection)
     cord = M("M_Cord", "#26223c")
     sock = M("M_BulbSocket", "brass_dark", roughness=0.4, metallic=0.8)
-    glow = M("M_Bulb_Glow", "glow_warm", emission=12.0)
+    glow = M("M_Bulb_Glow", "glow_warm", emission=5.0)  # con 12 el cristal salía blanco quemado
     A.cyl(cord, 0.008, depth=1.1, segs=6, loc=(0, 0, -1.1), outline=False)
     A.cyl(sock, 0.03, 0.025, 0.08, 10, loc=(0, 0, -1.18))
     A.lathe(glow, [(0.0, -1.38), (0.04, -1.37), (0.07, -1.33), (0.075, -1.28), (0.05, -1.22), (0.025, -1.18), (0.0, -1.18)], 14,

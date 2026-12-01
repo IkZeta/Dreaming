@@ -255,22 +255,34 @@ def dream_cloud(collection=None):
     return A.build()
 
 
-def moon_beam(collection=None, w0=1.5, h0=1.2, w1=2.3, h1=1.9, length=4.6, pitch=35.0):
-    """Haz de luz de luna falso (la niebla volumétrica no lo marca bien): tronco de pirámide abierto que sale
-    de la ventana hacia dentro (-Y, +Y en Unreal) y hacia abajo. En Unreal lleva M_LightShaft (aditivo,
-    sin luz, dos caras y fundido con la profundidad). Pivote en el centro de la ventana."""
+def moon_beam(collection=None, w0=1.5, h0=1.2, w1=2.3, h1=1.9, length=4.6, pitch=35.0, planes=3):
+    """Haz de luz de luna falso (la niebla volumétrica no lo marca bien): planos cruzados a lo largo del eje
+    del haz (sin caras cerradas que se acumulen), que salen de la ventana hacia dentro (-Y, +Y en Unreal) y
+    hacia abajo. UV: U de 0 a 1 a lo ancho de cada plano (el material lo apaga en los bordes con sin(pi·U)),
+    V de 0 en la ventana a 1 al final. En Unreal lleva M_LightShaft_v2. Pivote en el centro de la ventana."""
     import bmesh
     A = Asset("SM_MoonBeam", collection)
     mat = M("M_LightShaft_Moon", "#9fb4ff", roughness=1.0)
     d = Vector((0, -math.cos(math.radians(pitch)), -math.sin(math.radians(pitch))))
     up = Vector((0, -math.sin(math.radians(pitch)), math.cos(math.radians(pitch))))
-    bm = bmesh.new()
-    ring0 = [bm.verts.new((sx * w0 / 2, 0, sz * h0 / 2)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    side = Vector((1, 0, 0))
     end = d * length
-    ring1 = [bm.verts.new(tuple(end + Vector((sx * w1 / 2, 0, 0)) + up * (sz * h1 / 2)))
-             for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    for i in range(4):
-        j = (i + 1) % 4
-        bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
+    bm = bmesh.new()
+    for k in range(planes):
+        a = math.pi * k / planes
+        # semiejes del plano en la ventana y al final (elipse entre ancho y alto)
+        v0 = side * (math.cos(a) * w0 / 2) + up * (math.sin(a) * h0 / 2)
+        v1 = side * (math.cos(a) * w1 / 2) + up * (math.sin(a) * h1 / 2)
+        quad = [bm.verts.new(tuple(-v0)), bm.verts.new(tuple(v0)), bm.verts.new(tuple(end + v1)),
+                bm.verts.new(tuple(end - v1))]
+        bm.faces.new(quad)
     A.add_bmesh(bm, mat, smooth=None, outline=False)
-    return A.build()
+    obj = A.build(uv=False)
+    me = obj.data
+    uvl = me.uv_layers.new(name="UVMap")
+    corner_uv = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            uvl.data[li].uv = corner_uv[vi % 4]
+    return obj

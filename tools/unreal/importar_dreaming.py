@@ -266,9 +266,10 @@ def make_master():
 
 
 def make_light_shaft():
-    """M_LightShaft: haz de luz falso. Aditivo, sin luz, dos caras; se apaga en los bordes vistos de canto,
+    """M_LightShaft_v2: haz de luz falso para planos cruzados. Aditivo, sin luz, dos caras. Se apaga en los
+    bordes de cada plano (sin(pi·U)), hacia el final del haz (V), en las caras vistas de canto (1 - Fresnel),
     donde toca el suelo o las paredes (DepthFade) y cuando la cámara se mete dentro."""
-    path = MAT_DIR + "/M_LightShaft"
+    path = MAT_DIR + "/M_LightShaft_v2"
     mat = _new_material(path)
     if mat is None:
         return EAL.load_asset(path)
@@ -276,21 +277,40 @@ def make_light_shaft():
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property("two_sided", True)
-    color = _node(mat, unreal.MaterialExpressionVectorParameter, -900, -200)
+    color = _node(mat, unreal.MaterialExpressionVectorParameter, -900, -300)
     color.set_editor_property("parameter_name", "Color")
     color.set_editor_property("default_value", unreal.LinearColor(0.35, 0.45, 1.0, 1))
-    strength = _scalar(mat, "Strength", 0.06, -900, -50)
-    c1 = _node(mat, unreal.MaterialExpressionMultiply, -700, -150)
+    strength = _scalar(mat, "Strength", 0.03, -900, -150)
+    c1 = _node(mat, unreal.MaterialExpressionMultiply, -700, -250)
     link(color, "", c1, "A")
     link(strength, "", c1, "B")
-    # 1 - fresnel: las caras vistas de frente brillan, las de canto no (sin líneas duras)
-    fr = _node(mat, unreal.MaterialExpressionFresnel, -900, 100)
+    # bordes suaves: sin(pi·U) (Sine con periodo 2) y fundido a lo largo: 1 - 0,75·V
+    uv = _node(mat, unreal.MaterialExpressionTextureCoordinate, -1300, 0)
+    u = _node(mat, unreal.MaterialExpressionComponentMask, -1150, -30)
+    u.set_editor_property("r", True)
+    u.set_editor_property("g", False)  # la máscara nace con R y G activados
+    link(uv, "", u, "")
+    sn = _node(mat, unreal.MaterialExpressionSine, -1000, -30)
+    sn.set_editor_property("period", 2.0)
+    link(u, "", sn, "")
+    v = _node(mat, unreal.MaterialExpressionComponentMask, -1150, 60)
+    v.set_editor_property("r", False)
+    v.set_editor_property("g", True)
+    link(uv, "", v, "")
+    vm = _node(mat, unreal.MaterialExpressionMultiply, -1000, 60)
+    vm.set_editor_property("const_b", 0.75)
+    link(v, "", vm, "A")
+    vinv = _node(mat, unreal.MaterialExpressionOneMinus, -850, 60)
+    link(vm, "", vinv, "")
+    edge = _node(mat, unreal.MaterialExpressionMultiply, -700, 0)
+    link(sn, "", edge, "A")
+    link(vinv, "", edge, "B")
+    fr = _node(mat, unreal.MaterialExpressionFresnel, -900, 150)
     fr.set_editor_property("exponent", 1.5)
-    inv = _node(mat, unreal.MaterialExpressionOneMinus, -700, 100)
+    inv = _node(mat, unreal.MaterialExpressionOneMinus, -750, 150)
     link(fr, "", inv, "")
     df = _node(mat, unreal.MaterialExpressionDepthFade, -900, 250)
     df.set_editor_property("fade_distance_default", 80.0)
-    # cerca de la cámara se desvanece (de 60 a 260 cm)
     pd = _node(mat, unreal.MaterialExpressionPixelDepth, -1100, 400)
     sub = _node(mat, unreal.MaterialExpressionSubtract, -950, 400)
     sub.set_editor_property("const_b", 60.0)
@@ -300,10 +320,13 @@ def make_light_shaft():
     link(sub, "", dv, "A")
     sat = _node(mat, unreal.MaterialExpressionSaturate, -650, 400)
     link(dv, "", sat, "")
-    m1 = _node(mat, unreal.MaterialExpressionMultiply, -500, 100)
-    link(inv, "", m1, "A")
+    m0 = _node(mat, unreal.MaterialExpressionMultiply, -550, 50)
+    link(edge, "", m0, "A")
+    link(inv, "", m0, "B")
+    m1 = _node(mat, unreal.MaterialExpressionMultiply, -450, 150)
+    link(m0, "", m1, "A")
     link(df, "", m1, "B")
-    m2 = _node(mat, unreal.MaterialExpressionMultiply, -350, 200)
+    m2 = _node(mat, unreal.MaterialExpressionMultiply, -350, 250)
     link(m1, "", m2, "A")
     link(sat, "", m2, "B")
     em = _node(mat, unreal.MaterialExpressionMultiply, -200, 0)
@@ -374,7 +397,7 @@ def make_instances(table, master, outline):
 def _lookup(made, slot):
     slot = str(slot)
     if slot.startswith("M_LightShaft"):
-        return EAL.load_asset(MAT_DIR + "/M_LightShaft")
+        return EAL.load_asset(MAT_DIR + "/M_LightShaft_v2")
     if slot in made:
         return made[slot]
     if slot.startswith("M_Outline_"):
@@ -938,7 +961,7 @@ def build_level():
                           light_color=unreal.Color(r=255, g=150, b=170, a=255)))
     # luz de luna que entra por la ventana de la habitación (rectangular, fría, con haz en la niebla)
     spawned.append(_light(actors, unreal.RectLight, unreal.RectLightComponent, V(11300, -1150, -150),
-                          unreal.Rotator(0, -25, 90), intensity=45.0, attenuation_radius=1600.0, source_width=160.0,
+                          unreal.Rotator(0, -25, 90), intensity=25.0, attenuation_radius=1600.0, source_width=160.0,
                           source_height=130.0, barn_door_angle=40.0, volumetric_scattering_intensity=20.0, cast_volumetric_shadow=True,
                           light_color=unreal.Color(r=160, g=180, b=255, a=255)))
     # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:

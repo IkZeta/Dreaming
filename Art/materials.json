@@ -920,7 +920,7 @@
    0.35153
   ],
   "detail": null,
-  "glow": 12.0,
+  "glow": 5.0,
   "macro": 0.0,
   "metallic": 0.0,
   "outline": false,
@@ -2202,6 +2202,20 @@
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.95
+ },
+ "M_LightShaft_Moon": {
+  "coat": 0.0,
+  "color": [
+   0.3467,
+   0.45641,
+   1.0
+  ],
+  "detail": null,
+  "glow": 0.0,
+  "macro": 0.0,
+  "metallic": 0.0,
+  "outline": false,
+  "roughness": 1.0
  },
  "M_Maton_Eyes": {
   "coat": 0.0,
