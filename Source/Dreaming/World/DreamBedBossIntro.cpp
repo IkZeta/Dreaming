@@ -23,6 +23,11 @@ namespace BedIntro
 	constexpr float LiftTime = 0.8f;
 	constexpr float ThrowTime = 0.55f;
 	constexpr float LandingTime = 1.4f;
+	// Con A_BedBoss_Grab, la pinza suelta a Kroker en el fotograma 59 (1,97 s desde el inicio).
+	constexpr float AnimReleaseTime = 1.97f;
+	// Altura extra sobre el colchón, que se alcanza poco a poco al empezar a levantarlo.
+	constexpr float MattressClearance = 120.f;
+	constexpr float ClearanceRampTime = 0.4f;
 }
 
 ADreamBedBossIntro::ADreamBedBossIntro()
@@ -252,15 +257,25 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 	}
 	case EIntroPhase::Lift:
 	{
-		const float Alpha = FMath::Clamp(PhaseTime / BedIntro::LiftTime, 0.f, 1.f);
+		// Con la animación, Kroker sigue a la pinza hasta el fotograma de la suelta; sin ella, tiempo fijo.
+		const float LiftDuration = bBedGrabAnim ? FMath::Max(BedIntro::AnimReleaseTime - BedIntro::ReachTime, 0.1f) : BedIntro::LiftTime;
+		const float Alpha = FMath::Clamp(PhaseTime / LiftDuration, 0.f, 1.f);
 		// Levanta el brazo con Kroker en la mano.
 		GrabArmPivot->SetRelativeRotation(FMath::Lerp(ArmReachRotation, ArmRestRotation, Alpha * 0.85f));
-		// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
 		FVector HandHold = GetHandHoldLocation();
-		// Por encima del colchón: los pies no bajan de 1,2 m sobre su altura de pie.
-		HandHold.Z = FMath::Max(HandHold.Z, StandZ + (bBedGrabAnim ? 120.f : 0.f));
-		// Con la animación ya está en la pinza: la sigue tal cual. Sin ella, se desliza hasta el punto de agarre.
-		Player->SetActorLocation(bBedGrabAnim ? HandHold : FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
+		if (bBedGrabAnim)
+		{
+			// Por encima del colchón, pero subiendo poco a poco (sin saltos de altura).
+			const float Ramp = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(PhaseTime / BedIntro::ClearanceRampTime, 0.f, 1.f), 2.f);
+			HandHold.Z = FMath::Max(HandHold.Z, StandZ + BedIntro::MattressClearance * Ramp);
+			// Suavizado: absorbe los tirones de la pinza sin dejar de seguirla.
+			Player->SetActorLocation(FMath::VInterpTo(Player->GetActorLocation(), HandHold, DeltaSeconds, 22.f));
+		}
+		else
+		{
+			// Lo arrastra hasta la mano poco a poco (sin teletransportarlo).
+			Player->SetActorLocation(FMath::Lerp(GrabStart, HandHold, FMath::InterpEaseInOut(0.f, 1.f, Alpha, 2.f)));
+		}
 		if (Alpha >= 1.f)
 		{
 			Phase = EIntroPhase::Throw;
