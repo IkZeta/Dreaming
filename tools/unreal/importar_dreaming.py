@@ -265,6 +265,56 @@ def make_master():
     return mat
 
 
+def make_light_shaft():
+    """M_LightShaft: haz de luz falso. Aditivo, sin luz, dos caras; se apaga en los bordes vistos de canto,
+    donde toca el suelo o las paredes (DepthFade) y cuando la cámara se mete dentro."""
+    path = MAT_DIR + "/M_LightShaft"
+    mat = _new_material(path)
+    if mat is None:
+        return EAL.load_asset(path)
+    link = MEL.connect_material_expressions
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    color = _node(mat, unreal.MaterialExpressionVectorParameter, -900, -200)
+    color.set_editor_property("parameter_name", "Color")
+    color.set_editor_property("default_value", unreal.LinearColor(0.35, 0.45, 1.0, 1))
+    strength = _scalar(mat, "Strength", 0.06, -900, -50)
+    c1 = _node(mat, unreal.MaterialExpressionMultiply, -700, -150)
+    link(color, "", c1, "A")
+    link(strength, "", c1, "B")
+    # 1 - fresnel: las caras vistas de frente brillan, las de canto no (sin líneas duras)
+    fr = _node(mat, unreal.MaterialExpressionFresnel, -900, 100)
+    fr.set_editor_property("exponent", 1.5)
+    inv = _node(mat, unreal.MaterialExpressionOneMinus, -700, 100)
+    link(fr, "", inv, "")
+    df = _node(mat, unreal.MaterialExpressionDepthFade, -900, 250)
+    df.set_editor_property("fade_distance_default", 80.0)
+    # cerca de la cámara se desvanece (de 60 a 260 cm)
+    pd = _node(mat, unreal.MaterialExpressionPixelDepth, -1100, 400)
+    sub = _node(mat, unreal.MaterialExpressionSubtract, -950, 400)
+    sub.set_editor_property("const_b", 60.0)
+    link(pd, "", sub, "A")
+    dv = _node(mat, unreal.MaterialExpressionDivide, -800, 400)
+    dv.set_editor_property("const_b", 200.0)
+    link(sub, "", dv, "A")
+    sat = _node(mat, unreal.MaterialExpressionSaturate, -650, 400)
+    link(dv, "", sat, "")
+    m1 = _node(mat, unreal.MaterialExpressionMultiply, -500, 100)
+    link(inv, "", m1, "A")
+    link(df, "", m1, "B")
+    m2 = _node(mat, unreal.MaterialExpressionMultiply, -350, 200)
+    link(m1, "", m2, "A")
+    link(sat, "", m2, "B")
+    em = _node(mat, unreal.MaterialExpressionMultiply, -200, 0)
+    link(c1, "", em, "A")
+    link(m2, "", em, "B")
+    MEL.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return mat
+
+
 def make_outline():
     """Contorno: unlit, opaco y de UNA cara. La malla del contorno tiene las normales hacia dentro."""
     mat = _new_material(MAT_DIR + "/M_DreamOutline")
@@ -323,8 +373,13 @@ def make_instances(table, master, outline):
 
 def _lookup(made, slot):
     slot = str(slot)
+    if slot.startswith("M_LightShaft"):
+        return EAL.load_asset(MAT_DIR + "/M_LightShaft")
     if slot in made:
         return made[slot]
+    if slot.startswith("M_Outline_"):
+        # contornos viejos que ya no existen en materials.json (mallas que perdieron el contorno)
+        return made.get("M_Outline_outline") or next((v for k, v in made.items() if k.startswith("M_Outline_")), None)
     # por si el importador le añade un sufijo (_001, _Mat...)
     for name in sorted(made, key=len, reverse=True):
         if slot.startswith(name):
@@ -722,6 +777,7 @@ def attic_layout():
     _wall(L, "y", 11000, 1200, 1300, z, -1, zscale=BEDROOM_H / 300)
     L += [
         ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
+        ("World/SM_MoonBeam", 11300, -1185, z + 165, 0, 1),  # haz de luna falso desde la ventana
         ("Props/SM_Bookshelf", 12000, -1170, z, 0, 1),
         ("Props/SM_Nightstand", 10650, -1150, z, 0, 1),
         ("Props/SM_Desk", 12330, 500, z, 90, 1),
@@ -752,7 +808,7 @@ def attic_layout():
     return L
 
 
-NO_COLLISION = ("SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_KidDrawing", "SM_Rug_Runner", "SM_PictureFrame", "SM_Ceiling_4m", "SM_Ceiling_4m_Wood")
+NO_COLLISION = ("SM_MoonBeam", "SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars", "SM_KidDrawing", "SM_Rug_Runner", "SM_PictureFrame", "SM_Ceiling_4m", "SM_Ceiling_4m_Wood")
 TAG = "DreamingAuto"
 
 
@@ -848,8 +904,8 @@ def build_level():
         a.set_actor_label(name.split("/")[-1])
         if name.split("/")[-1] in NO_COLLISION:
             a.set_actor_enable_collision(False)
-        if name.endswith("SM_HangingBulb"):
-            # la luz va dentro del cristal: la bombilla no puede taparla
+        if name.endswith("SM_HangingBulb") or name.endswith("SM_MoonBeam"):
+            # la luz va dentro del cristal: la bombilla no puede taparla (y el haz falso no hace sombra)
             a.static_mesh_component.set_cast_shadow(False)
         spawned.append(a)
 
@@ -931,6 +987,7 @@ def main():
         task.enter_progress_frame(1, "Materiales")
         master = make_master()
         make_placeholder_color()
+        make_light_shaft()
         outline = make_outline()
         made = make_instances(table, master, outline)
         task.enter_progress_frame(1, "Mallas (puede tardar un par de minutos)")

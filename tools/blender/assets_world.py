@@ -253,3 +253,24 @@ def dream_cloud(collection=None):
         A.sphere(low, 0.1, (x, 0.0, -0.1), scale=(1.3, 1.1, 0.55), segs=14, rings=8, outline=False)
     A.add_outline("#2a2058", 0.008)
     return A.build()
+
+
+def moon_beam(collection=None, w0=1.5, h0=1.2, w1=2.3, h1=1.9, length=4.6, pitch=35.0):
+    """Haz de luz de luna falso (la niebla volumétrica no lo marca bien): tronco de pirámide abierto que sale
+    de la ventana hacia dentro (-Y, +Y en Unreal) y hacia abajo. En Unreal lleva M_LightShaft (aditivo,
+    sin luz, dos caras y fundido con la profundidad). Pivote en el centro de la ventana."""
+    import bmesh
+    A = Asset("SM_MoonBeam", collection)
+    mat = M("M_LightShaft_Moon", "#9fb4ff", roughness=1.0)
+    d = Vector((0, -math.cos(math.radians(pitch)), -math.sin(math.radians(pitch))))
+    up = Vector((0, -math.sin(math.radians(pitch)), math.cos(math.radians(pitch))))
+    bm = bmesh.new()
+    ring0 = [bm.verts.new((sx * w0 / 2, 0, sz * h0 / 2)) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    end = d * length
+    ring1 = [bm.verts.new(tuple(end + Vector((sx * w1 / 2, 0, 0)) + up * (sz * h1 / 2)))
+             for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((ring0[i], ring0[j], ring1[j], ring1[i]))
+    A.add_bmesh(bm, mat, smooth=None, outline=False)
+    return A.build()

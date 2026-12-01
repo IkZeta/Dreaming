@@ -58,6 +58,7 @@ ASSETS = [
     ("SM_Attic_Trapdoor", "House", H.attic_trapdoor, False),
     ("SM_DreamHole", "World", WO.dream_hole, False),
     ("SM_DreamCloud", "World", WO.dream_cloud, False),
+    ("SM_MoonBeam", "World", WO.moon_beam, False),
     ("SM_DreamHole_Lid", "World", WO.dream_hole_lid, False),
     ("SM_RealityShard", "World", WO.reality_shard, False),
     ("SM_RealityStain", "World", WO.reality_stain, False),
