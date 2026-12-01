@@ -718,7 +718,8 @@ def bed_grab():
 
     rest = arm(up_r, lo_r, cl_r)
     # 0-0,9 s: amaga hacia atrás y estira el brazo hacia delante, un poco hacia la puerta, bajando a Kroker
-    windup = merge(arm((0.5, 0.4, 0.8), (0.3, -0.3, 0.9), (0.2, -0.8, 0.3)), {"body": (-5, 0, 0), "@body": (0, 15, 5)})
+    # (echa el brazo atrás y abajo, con el codo doblado: la habitación solo tiene 3,1 m de alto)
+    windup = merge(arm((0.6, 0.75, 0.15), (0.3, 0.3, -0.9), (0.1, -0.6, -0.8)), {"body": (-5, 0, 0), "@body": (0, 15, 0)})
     reach_dir = (0.12, -1.0, -0.03)
     reach = merge(arm(reach_dir, reach_dir, (0.1, -1.0, -0.3), scale=3.2),
                   {"body": (7, 0, -4), "@body": (0, -60, -12), "arm_r_upper": (0, 10, 10)})
