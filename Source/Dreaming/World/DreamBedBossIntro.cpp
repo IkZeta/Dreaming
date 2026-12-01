@@ -26,7 +26,7 @@ namespace BedIntro
 	// Con A_BedBoss_Grab, la pinza suelta a Kroker en el fotograma 59 (1,97 s desde el inicio).
 	constexpr float AnimReleaseTime = 1.97f;
 	// Altura extra sobre el colchón, que se alcanza poco a poco al empezar a levantarlo.
-	constexpr float MattressClearance = 120.f;
+	constexpr float MattressClearance = 165.f;
 	constexpr float ClearanceRampTime = 0.4f;
 }
 
@@ -92,6 +92,11 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 	SceneCamera->SetRelativeLocation(FVector(-150.f, -700.f, 110.f));
 	SceneCamera->SetRelativeRotation(FRotator(-6.f, 45.f, 0.f));
 	SceneCamera->SetAutoActivate(false);
+	// Desde este ángulo la bombilla y el techo se queman a blanco: exposición algo más baja y techo de brillo.
+	SceneCamera->PostProcessSettings.bOverride_AutoExposureBias = true;
+	SceneCamera->PostProcessSettings.AutoExposureBias = -0.8f;
+	SceneCamera->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
+	SceneCamera->PostProcessSettings.AutoExposureMinBrightness = 0.6f;
 }
 
 void ADreamBedBossIntro::BeginPlay()
@@ -269,7 +274,7 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 			const float Ramp = FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(PhaseTime / BedIntro::ClearanceRampTime, 0.f, 1.f), 2.f);
 			HandHold.Z = FMath::Max(HandHold.Z, StandZ + BedIntro::MattressClearance * Ramp);
 			// Suavizado: absorbe los tirones de la pinza sin dejar de seguirla.
-			Player->SetActorLocation(FMath::VInterpTo(Player->GetActorLocation(), HandHold, DeltaSeconds, 22.f));
+			Player->SetActorLocation(FMath::VInterpTo(Player->GetActorLocation(), HandHold, DeltaSeconds, 40.f));
 		}
 		else
 		{
@@ -293,7 +298,8 @@ void ADreamBedBossIntro::Tick(float DeltaSeconds)
 
 		const FVector Through = ThrowThrough.IsZero() ? (ThrowStart + ThrowTarget) * 0.5f : ThrowThrough;
 		// Dos tramos rectos (hasta el centro de la puerta y de ahí al pasillo) con un pequeño arco en altura.
-		const float T = FMath::InterpEaseIn(0.f, 1.f, Alpha, 1.4f);
+		// Lineal: conserva el impulso de la pinza al soltarlo (sin frenazo).
+		const float T = Alpha;
 		const bool bFirstLeg = T < 0.5f;
 		const float LegT = bFirstLeg ? T * 2.f : (T - 0.5f) * 2.f;
 		const FVector LegFrom = bFirstLeg ? ThrowStart : Through;
