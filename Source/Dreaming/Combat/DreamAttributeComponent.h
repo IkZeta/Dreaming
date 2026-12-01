@@ -123,6 +123,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = 0))
 	float DamageTakenMultiplier = 1.f;
 
+	/** Si es true, los golpes lo dejan con 1 de vida como mínimo: solo se le vence tirándolo a un agujero. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
+	bool bCannotDieFromDamage = false;
+
 	/** Mientras sea true (frames de invulnerabilidad de la esquiva) no recibe daño. */
 	UPROPERTY(BlueprintReadWrite, Category = "Dreaming|Attributes")
 	bool bInvulnerable = false;

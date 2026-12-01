@@ -37,6 +37,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	float AggroRange = 1500.f;
 
+	/** Si Kroker se aleja más que esto de su sitio inicial, deja de perseguirlo y vuelve (0 = sin límite). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
+	float LeashDistance = 0.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|AI")
 	float AttackRange = 80.f;
 

@@ -167,6 +167,27 @@ void ADreamEnemyCharacter::TickSimpleAI(float DeltaSeconds)
 		return;
 	}
 
+	// Correa: si Kroker se aleja demasiado de su sitio, deja de perseguirlo y vuelve a casa.
+	if (LeashDistance > 0.f && FVector::Dist2D(Player->GetActorLocation(), HomeTransform.GetLocation()) > LeashDistance)
+	{
+		if (bEngaged)
+		{
+			bEngaged = false;
+			AggroDelayLeft = -1.f;
+			SetStrafing(false);
+		}
+		const FVector ToHome = (HomeTransform.GetLocation() - GetActorLocation()) * FVector(1.f, 1.f, 0.f);
+		if (ToHome.Size2D() > 80.f)
+		{
+			AddMovementInput(ToHome.GetSafeNormal2D());
+		}
+		else
+		{
+			FaceTowards(Dir, DeltaSeconds, TurnRate * 0.5f);
+		}
+		return;
+	}
+
 	// Detección: tarda un momento en reaccionar y deja de perseguir si el jugador se aleja mucho.
 	if (!bEngaged)
 	{

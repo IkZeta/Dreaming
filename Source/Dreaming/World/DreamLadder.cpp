@@ -127,15 +127,20 @@ void ADreamLadder::Interact_Implementation(ADreamPlayerCharacter* Player)
 
 	Path.Reset();
 	SegmentTimes.Reset();
+	// Arriba, el paso entre la escalera y el rellano se hace en dos tramos (vertical y horizontal),
+	// para que los pies no atraviesen el borde del suelo en diagonal.
+	const FVector OverHole(LadderHigh.X, LadderHigh.Y, TopExit.Z);
 	if (bGoingUp)
 	{
-		Path = { Player->GetActorLocation(), LadderLow, LadderHigh, TopExit };
-		SegmentTimes = { 0.25f, ClimbTime, 0.45f };
+		Path = { Player->GetActorLocation(), LadderLow, LadderHigh, OverHole, TopExit };
+		SegmentTimes = { 0.25f, ClimbTime, 0.22f, 0.3f };
 	}
 	else
 	{
-		Path = { Player->GetActorLocation(), LadderHigh, LadderLow, BottomExit };
-		SegmentTimes = { 0.45f, ClimbTime, 0.25f };
+		const FVector Start = Player->GetActorLocation();
+		const FVector OverHoleFromStart(LadderHigh.X, LadderHigh.Y, FMath::Max(Start.Z, TopExit.Z));
+		Path = { Start, OverHoleFromStart, LadderHigh, LadderLow, BottomExit };
+		SegmentTimes = { 0.3f, 0.22f, ClimbTime, 0.25f };
 	}
 
 	Climber = Player;

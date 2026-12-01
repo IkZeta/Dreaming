@@ -119,7 +119,8 @@ float UDreamAttributeComponent::ApplyDamage(float Amount, AActor* DamageInstigat
 		return 0.f;
 	}
 
-	const float Actual = FMath::Min(Amount * DamageTakenMultiplier, Health);
+	const float Floor = bCannotDieFromDamage ? 1.f : 0.f;
+	const float Actual = FMath::Min(Amount * DamageTakenMultiplier, FMath::Max(Health - Floor, 0.f));
 	if (Actual <= 0.f)
 	{
 		return 0.f;

@@ -193,7 +193,14 @@ void ADreamTutorialDirector::UpdateTravelCamera(float Alpha, bool bReturning)
 	const float U = bReturning ? 1.f - T : T;
 	const FVector A = FMath::Lerp(TravelFrom, TravelControl, U);
 	const FVector B = FMath::Lerp(TravelControl, SceneCamLoc, U);
-	const FVector Loc = FMath::Lerp(A, B, U);
+	FVector Loc = FMath::Lerp(A, B, U);
+	// Nunca dentro de una pared: se recorta desde la cámara de la escena (siempre libre) como hace el brazo de la cámara.
+	FHitResult WallHit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DreamCatTravel), false, this);
+	if (GetWorld()->SweepSingleByChannel(WallHit, SceneCamLoc, Loc, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Params))
+	{
+		Loc = WallHit.Location;
+	}
 	const FRotator Rot = FQuat::Slerp(TravelFromRot.Quaternion(), SceneCamRot.Quaternion(), U).Rotator();
 	SceneCamera->SetWorldLocationAndRotation(Loc, Rot);
 }
@@ -246,7 +253,8 @@ void ADreamTutorialDirector::SetSceneLock(ADreamPlayerCharacter* Player, bool bL
 		{
 			Player->EnableInput(PC);
 		}
-		Player->Attributes->bInvulnerable = bWasInvulnerable;
+		// Si la voltereta acabó durante la escena, no se queda invulnerable para siempre.
+		Player->Attributes->bInvulnerable = bWasInvulnerable && Player->IsBusy();
 	}
 	for (TActorIterator<ADreamEnemyCharacter> It(GetWorld()); It; ++It)
 	{

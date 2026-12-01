@@ -167,7 +167,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 		Foox->AggroRange = 750.f;
 		Foox->AttackRange = 70.f; // de borde a borde
 		Foox->PlaceholderColor = FLinearColor(0.9f, 0.5f, 0.15f);
-		Foox->Attributes->MaxHealthScale = 0.3f;
+		Foox->Attributes->MaxHealthScale = 0.5f; // 300: tres golpes de bate; el contraataque sí lo tumba de uno
 		Foox->Attributes->MaxPoise = 20.f;
 		Foox->Attributes->PoiseBrokenDuration = 1.1f;
 		Foox->bFlinchOnHit = true; // cada golpe le corta el ataque
@@ -199,6 +199,8 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->bRespawnsOnReset = false;
 		Bully->PlaceholderColor = FLinearColor(0.5f, 0.15f, 0.15f);
 		Bully->Attributes->MaxHealthScale = 3.5f;
+		Bully->Attributes->bCannotDieFromDamage = true; // «no se le gana pegando»: hay que tirarlo al agujero
+		Bully->LeashDistance = 1100.f; // no sale de su sala persiguiendo a Kroker
 		Bully->Attributes->MaxPoise = 80.f;
 		Bully->Attributes->PoiseBrokenDuration = 3.5f;
 		Bully->UnarmedHitDelay = 0.65f; // golpe lento y muy avisado
