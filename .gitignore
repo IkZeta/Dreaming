@@ -21,3 +21,8 @@ Plugins/**/Intermediate/
 # SO
 .DS_Store
 Thumbs.db
+
+# Tripo: la API key nunca se sube
+tools/tripo/.tripo_key
+.env
+__pycache__/

@@ -53,6 +53,10 @@ tenga malla esquelética, el cilindro se oculta solo.
 
 > En el editor, **Esc** detiene el Play. Para cerrar el menú de la lucecita usa Retroceso o B / Círculo.
 
+## Modelos con IA (Tripo)
+
+Se pueden generar modelos 3D con la API de Tripo e importarlos con un clic: ver [`tools/tripo/README.md`](tools/tripo/README.md).
+
 ## Primeros pasos
 
 1. Instala **Git LFS** (`git lfs install`) antes de clonar o subir assets.
