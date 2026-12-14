@@ -1,0 +1,25 @@
+[
+  {
+    "tipo": "texto",
+    "nombre": "BunnyPlush",
+    "categoria": "Props",
+    "prompt": "worn-out stuffed bunny plush toy with one button eye and stitched patches, soft fabric, children's bedroom, stylized",
+    "altura": 40,
+    "face_limit": 8000
+  },
+  {
+    "tipo": "texto",
+    "nombre": "ToyChest",
+    "categoria": "Props",
+    "prompt": "wooden toy chest painted with faded stars, slightly open lid, stylized cartoon proportions",
+    "altura": 70,
+    "face_limit": 10000
+  },
+  {
+    "tipo": "imagen",
+    "nombre": "Wardrobe",
+    "categoria": "House",
+    "imagenes": ["ruta/a/boceto_armario.png"],
+    "altura": 220
+  }
+]
