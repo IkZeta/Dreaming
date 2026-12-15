@@ -13,6 +13,7 @@
 #include "Misc/Parse.h"
 #include "Save/DreamSaveGame.h"
 #include "TimerManager.h"
+#include "World/DreamBedBossIntro.h"
 #include "World/DreamHole.h"
 #include "World/DreamNightLight.h"
 
@@ -281,6 +282,12 @@ bool UDreamSaveSubsystem::ApplyToWorld(UWorld* World)
 
 	// Agujeros sellados para siempre.
 	for (TActorIterator<ADreamHole> It(World); It; ++It)
+	{
+		It->ApplySavedState();
+	}
+
+	// Escenas que ya se vieron (la Cama lanzando a Kroker al pasillo).
+	for (TActorIterator<ADreamBedBossIntro> It(World); It; ++It)
 	{
 		It->ApplySavedState();
 	}

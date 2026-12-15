@@ -16,6 +16,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "EngineUtils.h"
 #include "Components/LocalLightComponent.h"
+#include "Save/DreamSaveSubsystem.h"
 #include "UI/DreamHUD.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -96,6 +97,8 @@ ADreamBedBossIntro::ADreamBedBossIntro()
 	SceneCamera->SetAutoActivate(false);
 }
 
+const FName ADreamBedBossIntro::IntroDoneFlag(TEXT("Attic.BedBossIntroDone"));
+
 void ADreamBedBossIntro::BeginPlay()
 {
 	Super::BeginPlay();
@@ -149,13 +152,42 @@ void ADreamBedBossIntro::BeginPlay()
 		DoorBlocker->SetActorHiddenInGame(true);
 		DoorBlocker->SetActorEnableCollision(false);
 	}
+
+	// Partida continuada: si la carga ya ocurrió, se aplica aquí; si no, la llamará ApplyToWorld.
+	ApplySavedState();
+}
+
+void ADreamBedBossIntro::ApplySavedState()
+{
+	if (Phase == EIntroPhase::Idle && UDreamSaveSubsystem::HasWorldFlag(this, IntroDoneFlag))
+	{
+		// Ya se vio: la Cama se queda dormida en su sitio y la puerta del pasillo, cerrada.
+		Phase = EIntroPhase::Done;
+		CloseDoor();
+	}
+}
+
+void ADreamBedBossIntro::CloseDoor()
+{
+	if (DoorBlocker)
+	{
+		DoorBlocker->SetActorHiddenInGame(false);
+		DoorBlocker->SetActorEnableCollision(true);
+	}
 }
 
 void ADreamBedBossIntro::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,
 	int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
 	ADreamPlayerCharacter* Player = Cast<ADreamPlayerCharacter>(OtherActor);
-	if (Phase == EIntroPhase::Idle && Player && !Player->IsDead())
+	if (!Player || Player->IsDead())
+	{
+		return;
+	}
+	ApplySavedState(); // por si la partida se cargó después de BeginPlay
+	// La primera vez, la escena. Si ya pasó y Kroker vuelve a bajar del desván (murió sin haber encendido la
+	// lucecita), la Cama lo vuelve a lanzar al pasillo: con la puerta cerrada no habría otra salida.
+	if (Phase == EIntroPhase::Idle || Phase == EIntroPhase::Done)
 	{
 		StartIntro(Player);
 	}
@@ -166,6 +198,12 @@ void ADreamBedBossIntro::StartIntro(ADreamPlayerCharacter* Player)
 	Victim = Player;
 	Phase = EIntroPhase::Reach;
 	PhaseTime = 0.f;
+	if (DoorBlocker)
+	{
+		// la puerta se abre para que Kroker salga volando por ella (al repetirse, ya estaba cerrada)
+		DoorBlocker->SetActorHiddenInGame(true);
+		DoorBlocker->SetActorEnableCollision(false);
+	}
 	StandZ = Player->GetActorLocation().Z;
 
 	// Con animación de agarre en el modelo, la Cama alarga su brazo de verdad (alcance 0,9 s, levanta 0,8 s, lanza 0,55 s).
@@ -372,11 +410,9 @@ void ADreamBedBossIntro::FinishIntro()
 			BedMesh->PlayAnimation(BedIdle, true);
 		}
 	}
-	if (DoorBlocker)
-	{
-		DoorBlocker->SetActorHiddenInGame(false);
-		DoorBlocker->SetActorEnableCollision(true);
-	}
+	CloseDoor();
+	// Se guarda (y se autoguarda) para que al continuar la escena no se repita.
+	UDreamSaveSubsystem::SetWorldFlag(this, IntroDoneFlag);
 
 	if (ADreamPlayerCharacter* Player = Victim.Get())
 	{

@@ -77,6 +77,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "BedBoss", meta = (MultiLine = true))
 	FText CatLineAfter;
 
+	/** Marca de la partida guardada: la escena ya se vio (al continuar no se repite y la puerta sigue cerrada). */
+	static const FName IntroDoneFlag;
+
+	/** Si la partida guardada dice que la escena ya pasó, la deja terminada sin reproducirla. Lo llama la carga. */
+	void ApplySavedState();
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "BedBoss")
 	void OnIntroStarted();
 
@@ -96,6 +102,7 @@ private:
 
 	void StartIntro(ADreamPlayerCharacter* Player);
 	void FinishIntro();
+	void CloseDoor();
 
 	EIntroPhase Phase = EIntroPhase::Idle;
 	float PhaseTime = 0.f;
