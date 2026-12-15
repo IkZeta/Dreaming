@@ -228,19 +228,12 @@ def fix_skeletal_usage():
             base = mat.get_base_material() if mat else None
             if not isinstance(base, unreal.Material):
                 continue
-            needs = False
-            try:
-                needs = not mel.has_material_usage(base, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
-            except Exception:
-                needs = not base.get_editor_property("used_with_skeletal_mesh")
-            if needs:
-                try:
-                    mel.set_material_usage(base, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
-                except Exception:
-                    base.set_editor_property("used_with_skeletal_mesh", True)
-                    mel.recompile_material(base)
-                EAL.save_loaded_asset(base)
-                log("%s: uso en malla esquelética activado" % base.get_name())
+            # No vale preguntar antes (has_material_usage): al cargar la malla, el editor activa el uso solo
+            # en memoria y la pregunta dice que sí, pero en disco sigue sin guardarse. Se pone y se guarda siempre.
+            base.set_editor_property("used_with_skeletal_mesh", True)
+            mel.recompile_material(base)
+            EAL.save_loaded_asset(base, only_if_is_dirty=False)
+            log("%s: uso en malla esquelética guardado" % base.get_name())
 
 
 def fix_cloud_materials():
