@@ -919,7 +919,7 @@ void ADreamPatternEnemy::FireMoveProjectiles(const FDreamEnemyMove& Move, ADream
 }
 
 ADreamProjectile* ADreamPatternEnemy::SpawnMoveProjectile(const FDreamEnemyMove& Move, ADreamPlayerCharacter* Player, const FVector& Start,
-	float YawOffsetDegrees, UStaticMesh* Mesh, const FVector& MeshScale)
+	float YawOffsetDegrees, UStaticMesh* ProjectileMesh, const FVector& MeshScale)
 {
 	UWorld* World = GetWorld();
 	if (!World || !Player)
@@ -956,9 +956,9 @@ ADreamProjectile* ADreamPatternEnemy::SpawnMoveProjectile(const FDreamEnemyMove&
 	Projectile->Movement->MaxSpeed = 0.f; // sin límite
 	Projectile->Movement->Velocity = Velocity;
 	Projectile->Movement->ProjectileGravityScale = Move.ProjectileArc > 0.f ? 1.f : 0.f;
-	if (Mesh)
+	if (ProjectileMesh)
 	{
-		Projectile->Mesh->SetStaticMesh(Mesh);
+		Projectile->Mesh->SetStaticMesh(ProjectileMesh);
 		Projectile->Mesh->SetRelativeScale3D(MeshScale);
 	}
 	Projectile->FinishSpawning(SpawnTransform);
