@@ -26,7 +26,9 @@ namespace DreamAssets
 	inline const TCHAR* Kroker = TEXT("/Game/Dreaming/Tripo/Characters/SK_Kroker.SK_Kroker");
 	inline const TCHAR* KrokerBlender = TEXT("/Game/Dreaming/Characters/SK_Kroker.SK_Kroker");
 	inline const TCHAR* SinisterCat = TEXT("/Game/Dreaming/Characters/SK_SinisterCat.SK_SinisterCat");
-	// Gato de Tripo: dos mallas estáticas con el mismo pivote (centro de la base de la nube).
+	// Gato de Tripo: riggeado en Blender (anims_dreaming.py --rig) y su nube aparte, con el mismo pivote
+	// (centro de la base de la nube). SM_SinisterCat es la versión estática, por si falta la riggeada.
+	inline const TCHAR* SinisterCatTripoRigged = TEXT("/Game/Dreaming/Tripo/Characters/SK_SinisterCat.SK_SinisterCat");
 	inline const TCHAR* SinisterCatTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat.SM_SinisterCat");
 	inline const TCHAR* SinisterCatCloudTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat_Cloud.SM_SinisterCat_Cloud");
 	inline const TCHAR* Foox = TEXT("/Game/Dreaming/Enemies/SK_Foox.SK_Foox");
@@ -72,9 +74,9 @@ namespace DreamAssets
 
 	/**
 	 * Crea en tiempo de ejecución el modelo del gato misterioso bajo Parent (mirando hacia el +X de Parent).
-	 * Usa el gato de Tripo (gato + su nube translúcida, mallas estáticas) si está importado; si no, el SK_SinisterCat
-	 * de Blender con sus animaciones. Devuelve el componente raíz del modelo, o nullptr si no hay ninguno.
-	 * Si OutSkeletal no es nulo, recibe la malla esquelética (solo con el gato de Blender, para sus animaciones).
+	 * Usa el gato de Tripo (animado si está SK_SinisterCat de Tripo, si no estático) con su nube translúcida;
+	 * si no está, el SK_SinisterCat de Blender. Los esqueléticos llevan UDreamAnimInstance (A_SinisterCat_*). Devuelve el componente raíz del modelo, o nullptr si no hay ninguno.
+	 * Si OutSkeletal no es nulo, recibe la malla esquelética del gato (para sus animaciones), o nullptr si es estático.
 	 */
 	DREAMING_API USceneComponent* SpawnCatModel(USceneComponent* Parent, USkeletalMeshComponent** OutSkeletal = nullptr);
 

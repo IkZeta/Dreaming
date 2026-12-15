@@ -63,7 +63,7 @@ void ADreamTutorialDirector::BuildCat()
 	USkeletalMeshComponent* CatSkeletal = nullptr;
 	if (DreamAssets::SpawnCatModel(CatPivot, &CatSkeletal))
 	{
-		CatModel = CatSkeletal; // solo el gato de Blender tiene animaciones; el de Tripo es estático
+		CatModel = CatSkeletal; // nullptr si el gato es estático (sin animaciones)
 		return;
 	}
 

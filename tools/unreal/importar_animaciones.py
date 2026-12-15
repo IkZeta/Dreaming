@@ -19,7 +19,7 @@ GAME = "/Game/Dreaming"
 # exista: Kroker usa el de Tripo (importar_tripo.py) si está, con las animaciones de anims_dreaming.py --rig.
 MESHES = {
     "Kroker": [GAME + "/Tripo/Characters/SK_Kroker", GAME + "/Characters/SK_Kroker"],
-    "SinisterCat": GAME + "/Characters/SK_SinisterCat",
+    "SinisterCat": [GAME + "/Tripo/Characters/SK_SinisterCat", GAME + "/Characters/SK_SinisterCat"],
     "Foox": GAME + "/Enemies/SK_Foox",
     "Maton": GAME + "/Enemies/SK_Maton",
     "Armatoste": GAME + "/Enemies/SK_Armatoste",

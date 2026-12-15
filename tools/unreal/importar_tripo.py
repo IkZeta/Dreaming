@@ -8,7 +8,8 @@ con sus texturas (T_...) y materiales (M_...) al lado, que vienen incrustados en
 Los que empiezan por SK_ (personajes riggeados en Tripo) se importan como Skeletal Mesh, con su esqueleto
 (SK_<Nombre>_Skeleton) y su Physics Asset; si llevan animaciones, también se importan. Al reimportar se actualiza
 la pose de referencia del esqueleto (p. ej. después de pasar a Kroker a pose en A con anims_dreaming.py --rig).
-Los materiales que acaban en _Cloud (la nube del gato) se dejan translúcidos, con el parámetro "Opacity".
+Los materiales que acaban en _Cloud (la nube del gato) se dejan translúcidos, con el parámetro "Opacity", y con
+un World Position Offset que hincha y deshincha la nube poco a poco (parámetros "PuffAmount" y "PuffSpeed").
 Los FBX están en centímetros, igual que los de importar_dreaming.py: escala 1 y sin convertir unidades.
 Se puede volver a ejecutar: reimporta y sobrescribe.
 """
@@ -106,6 +107,54 @@ def make_task(fbx, dest):
 
 
 CLOUD_OPACITY = 0.55
+CLOUD_PUFF_CM = 1.5      # cuánto se hincha la nube (cm, a lo largo de la normal)
+CLOUD_PUFF_SPEED = 1.2   # radianes por segundo
+
+
+def _scalar_param(mel, mat, name, value, x, y):
+    expr = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, x, y)
+    expr.set_editor_property("parameter_name", name)
+    expr.set_editor_property("default_value", value)
+    return expr
+
+
+def add_cloud_motion(mat):
+    """Ondulación de la nube: normal * PuffAmount * sin(Time * PuffSpeed + (X + Y) * 0.04)."""
+    mel = unreal.MaterialEditingLibrary
+    E = unreal
+    t = mel.create_material_expression(mat, E.MaterialExpressionTime, -900, 500)
+    speed = _scalar_param(mel, mat, "PuffSpeed", CLOUD_PUFF_SPEED, -900, 580)
+    t_speed = mel.create_material_expression(mat, E.MaterialExpressionMultiply, -700, 520)
+    mel.connect_material_expressions(t, "", t_speed, "A")
+    mel.connect_material_expressions(speed, "", t_speed, "B")
+    wp = mel.create_material_expression(mat, E.MaterialExpressionWorldPosition, -900, 680)
+    mask_r = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 660)
+    mask_r.set_editor_property("r", True)
+    mask_g = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 740)
+    mask_g.set_editor_property("g", True)
+    mel.connect_material_expressions(wp, "", mask_r, "")
+    mel.connect_material_expressions(wp, "", mask_g, "")
+    xy = mel.create_material_expression(mat, E.MaterialExpressionAdd, -550, 700)
+    mel.connect_material_expressions(mask_r, "", xy, "A")
+    mel.connect_material_expressions(mask_g, "", xy, "B")
+    phase = mel.create_material_expression(mat, E.MaterialExpressionMultiply, -420, 700)
+    mel.connect_material_expressions(xy, "", phase, "A")
+    phase.set_editor_property("const_b", 0.04)
+    arg = mel.create_material_expression(mat, E.MaterialExpressionAdd, -300, 600)
+    mel.connect_material_expressions(t_speed, "", arg, "A")
+    mel.connect_material_expressions(phase, "", arg, "B")
+    sine = mel.create_material_expression(mat, E.MaterialExpressionSine, -180, 600)
+    sine.set_editor_property("period", 6.283185)
+    mel.connect_material_expressions(arg, "", sine, "")
+    normal = mel.create_material_expression(mat, E.MaterialExpressionVertexNormalWS, -180, 700)
+    amount = _scalar_param(mel, mat, "PuffAmount", CLOUD_PUFF_CM, -180, 780)
+    a = mel.create_material_expression(mat, E.MaterialExpressionMultiply, -40, 640)
+    mel.connect_material_expressions(sine, "", a, "A")
+    mel.connect_material_expressions(amount, "", a, "B")
+    wpo = mel.create_material_expression(mat, E.MaterialExpressionMultiply, 80, 660)
+    mel.connect_material_expressions(a, "", wpo, "A")
+    mel.connect_material_expressions(normal, "", wpo, "B")
+    mel.connect_material_property(wpo, "", E.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
 
 def make_translucent(material_path):
@@ -129,6 +178,12 @@ def make_translucent(material_path):
         param.set_editor_property("parameter_name", "Opacity")
     param.set_editor_property("default_value", CLOUD_OPACITY)
     mel.connect_material_property(param, "", unreal.MaterialProperty.MP_OPACITY)
+    if not mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET) \
+            if hasattr(mel, "get_material_property_input_node") else True:
+        try:
+            add_cloud_motion(mat)
+        except Exception as exc:
+            unreal.log_warning("[Dreaming] Sin movimiento en la nube: %s" % exc)
     mel.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     return True

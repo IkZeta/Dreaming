@@ -6,6 +6,9 @@ Uso (desde la raíz del repo, con dreaming_kit.py y assets_characters.py en tool
     blender -b -P tools/blender/anims_dreaming.py -- --preview               # además, tiras de imágenes
     python tools/blender/anims_dreaming.py                                    # con el módulo bpy
     blender -b -P tools/blender/anims_dreaming.py -- --only Kroker --rig Art/FBX/Tripo/Characters/SK_Kroker.fbx
+    blender -b -P tools/blender/anims_dreaming.py -- --only SinisterCat --rig Art/FBX/Tripo/Characters/SM_SinisterCat.fbx
+        (el gato de Tripo no trae esqueleto: se le pone uno con cuerpo, cabeza, patas y la cola en tres huesos
+         y se exporta como SK_SinisterCat.fbx en la misma carpeta)
 
 Con --rig las animaciones se hacen sobre un esqueleto de fuera (p. ej. el Kroker de Tripo, riggeado con los
 nombres del maniquí de UE en pose en T) en vez del de assets_characters.py. Antes de hornear, el script deja ese
@@ -763,11 +766,12 @@ def bed_grab():
 # --------------------------------------------------------------------------------------------
 
 def cat_anims():
-    a = {"@body": (0, 0, 4), "head": (-3, 4, 5), "tail_01": (0, 10, 12)}
-    b = {"@body": (0, 0, -4), "head": (3, -4, -5), "tail_01": (0, -10, -12)}
+    # tail_02/03 solo existen en el gato de Tripo (rig_tripo_cat); en el de Blender se ignoran
+    a = {"@body": (0, 0, 4), "head": (-3, 4, 5), "tail_01": (0, 10, 12), "tail_02": (0, 8, 10), "tail_03": (0, 10, 14)}
+    b = {"@body": (0, 0, -4), "head": (3, -4, -5), "tail_01": (0, -10, -12), "tail_02": (0, -8, -10), "tail_03": (0, -10, -14)}
     idle = Anim("Idle", 72, loop=True, keys=[(0, a), (36, b), (72, a)])
-    t1 = {"@body": (0, 0, 2), "head": (-10, 8, 0), "tail_01": (0, 15, 20)}
-    t2 = {"@body": (0, 0, -2), "head": (6, -6, 0), "tail_01": (0, -5, -10)}
+    t1 = {"@body": (0, 0, 2), "head": (-10, 8, 0), "tail_01": (0, 15, 20), "tail_02": (0, 8, 12), "tail_03": (0, 12, 16)}
+    t2 = {"@body": (0, 0, -2), "head": (6, -6, 0), "tail_01": (0, -5, -10), "tail_02": (0, -6, -8), "tail_03": (0, -8, -12)}
     talk = Anim("Talk", 40, loop=True, keys=[(0, t1), (10, t2), (20, merge(t1, {"head": (-4, -14, 0)})), (30, t2), (40, t1)])
     return [idle, talk]
 
@@ -1035,6 +1039,71 @@ def hand_pose(arm, grip_r=1.15, sign=1.0):
     return out
 
 
+# Esqueleto para el gato de Tripo (malla estática, sin rig): (hueso, padre, cabeza, cola) en metros,
+# medido sobre SM_SinisterCat (mira a -Y, base de la nube en Z = 0).
+TRIPO_CAT_BONES = (
+    ("root", None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.1)),
+    ("body", "root", (0.14, 0.12, 0.30), (-0.08, -0.06, 0.31)),
+    ("head", "body", (-0.08, -0.06, 0.33), (-0.21, -0.17, 0.44)),
+    ("paws", "body", (0.0, -0.05, 0.25), (0.05, -0.36, 0.22)),
+    ("tail_01", "body", (0.17, 0.14, 0.34), (0.22, 0.20, 0.43)),
+    ("tail_02", "tail_01", (0.22, 0.20, 0.43), (0.25, 0.24, 0.52)),
+    ("tail_03", "tail_02", (0.25, 0.24, 0.52), (0.23, 0.27, 0.60)),
+)
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return (p - (a + ab * t)).length
+
+
+def rig_tripo_cat(path):
+    """Importa SM_SinisterCat (estático) y le pone el esqueleto de TRIPO_CAT_BONES. Los pesos van por
+    distancia a cada hueso (los dos más cercanos), que aguanta mejor que el calor de Blender las piezas
+    sueltas de Tripo (ojos, bigotes)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=path)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        raise SystemExit("%s no trae malla" % path)
+    mesh = meshes[0]
+    mesh.parent = None
+    mesh.data.transform(mesh.matrix_world)
+    mesh.matrix_world = Matrix.Identity(4)
+    for o in list(bpy.context.scene.objects):
+        if o is not mesh:
+            bpy.data.objects.remove(o, do_unlink=True)
+    mesh.name = "SK_SinisterCat"
+
+    data = bpy.data.armatures.new("Armature")
+    arm = bpy.data.objects.new("Armature", data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, parent, head, tail in TRIPO_CAT_BONES:
+        eb = data.edit_bones.new(name)
+        eb.head, eb.tail = Vector(head), Vector(tail)
+        if parent:
+            eb.parent = data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    segs = {n: (Vector(h), Vector(t)) for n, _, h, t in TRIPO_CAT_BONES if n != "root"}
+    groups = {n: mesh.vertex_groups.new(name=n) for n in segs}
+    for v in mesh.data.vertices:
+        d = sorted((_seg_dist(v.co, *ab), n) for n, ab in segs.items())[:2]
+        w = [1.0 / max(dist, 0.005) ** 4 for dist, _ in d]
+        total = sum(w)
+        for (dist, n), wi in zip(d, w):
+            if wi / total > 0.02:
+                groups[n].add([v.index], wi / total, "REPLACE")
+    mesh.parent = arm
+    mod = mesh.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    print("Dreaming rig: gato de Tripo con %d huesos, %d vértices" % (len(TRIPO_CAT_BONES), len(mesh.data.vertices)))
+    return arm, mesh
+
+
 def build_from_rig(path, build):
     ref_rot, ref_heads = _rest_reference(build)
     arm, mesh = load_rig(path)
@@ -1054,7 +1123,13 @@ def main():
             continue
         if opt["rig"]:
             rig_path = os.path.abspath(opt["rig"])
-            arm, obj = build_from_rig(rig_path, build)
+            if prefix == "SinisterCat":
+                # el gato de Tripo es estático: se riggea aquí y se exporta como SK_ al lado
+                arm, obj = rig_tripo_cat(rig_path)
+                rig_path = os.path.join(os.path.dirname(rig_path), "SK_SinisterCat.fbx")
+                FIXED_POSE.clear()
+            else:
+                arm, obj = build_from_rig(rig_path, build)
             prepare(arm, obj)
             export_rig(arm, obj, rig_path)
         else:
