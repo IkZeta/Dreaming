@@ -82,4 +82,13 @@ namespace DreamAssets
 
 	/** true si el gato que saldrá es el de Tripo, que trae su propia nube. */
 	DREAMING_API bool CatBringsOwnCloud();
+
+	/**
+	 * Para esqueletos con dedos (el Kroker de Tripo): dónde va un arma (pivote en la empuñadura, hacia +Z)
+	 * para que cruce el puño de HandBone saliendo por el lado del pulgar, como se coge un bate, en vez de
+	 * seguir la dirección del hueso. Se calcula en la pose de referencia con los nudillos (index_01, pinky_01
+	 * y middle_01 del mismo lado). Devuelve false si faltan esos huesos.
+	 * @param OutRelative  transformación relativa al hueso, para el componente del arma.
+	 */
+	DREAMING_API bool FistWeaponTransform(const USkeletalMesh* Mesh, FName HandBone, FTransform& OutRelative);
 }

@@ -193,6 +193,12 @@ void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
 		if (GetMesh()->GetSkeletalMeshAsset())
 		{
 			WeaponMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, NewWeapon->AttachSocket);
+			// Con dedos (Kroker de Tripo) el arma cruza el puño en vez de seguir el hueso de la mano.
+			FTransform InFist;
+			if (DreamAssets::FistWeaponTransform(GetMesh()->GetSkeletalMeshAsset(), NewWeapon->AttachSocket, InFist))
+			{
+				WeaponMesh->SetRelativeLocationAndRotation(InFist.GetLocation(), InFist.GetRotation());
+			}
 		}
 		else
 		{

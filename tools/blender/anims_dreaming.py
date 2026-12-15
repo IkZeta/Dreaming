@@ -192,6 +192,10 @@ def _lagged(anim, frame, name):
 # Con --rig se rellena con los dedos cerrados (ver hand_pose), para que no vayan con la mano plana.
 FIXED_POSE = {}
 
+# Giro sobre su propio eje (grados) que se suma a la pose de algunos huesos. Con --rig, el antebrazo del Kroker
+# de Tripo, que tiene las palmas mirando al frente: así quedan hacia el muslo, con el pulgar delante.
+TWIST = {}
+
 
 def bake(arm_obj, anim, prefix):
     """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
@@ -214,6 +218,8 @@ def bake(arm_obj, anim, prefix):
             else:
                 # huesos que las poses no tocan (p. ej. los dedos del Kroker de Tripo): su pose fija, si tienen
                 e = FIXED_POSE.get(n, Matrix.Identity(3))
+            if n in TWIST:
+                e = e @ Matrix.Rotation(math.radians(TWIST[n]), 3, r.col[1])
             q = (rinv @ e @ r).to_quaternion()
             if n in prev_q and prev_q[n].dot(q) < 0:
                 q.negate()
@@ -471,8 +477,14 @@ def humanoid_anims(arm_down, heavy=False, grip=0.0):
     return [idle, walk, run, attack_l, attack_h, cast_l, cast_h, roll, backstep, hit, die, fall], relax, guard
 
 
+# Muñeca doblada para que un arma que siguiera la dirección del hueso apuntara al frente. El Kroker de
+# Tripo (--rig) no la usa: tiene dedos, así que el bate cruza el puño (ver DreamAssets::FistWeaponTransform)
+# y la mano va recta.
+KROKER_WRIST_GRIP = -75
+
+
 def kroker_anims():
-    anims, relax, guard = humanoid_anims(35, grip=-75)
+    anims, relax, guard = humanoid_anims(35, grip=KROKER_WRIST_GRIP)
 
     # --- Gotas para los ojos (EyeDropUseDuration 0.9 s): mira arriba y se echa las gotas ---
     up = merge(relax, {"upperarm_r": (-150, 20, 40), "lowerarm_r": (-80, 0, 0), "neck_01": (-18, 0, 0),
@@ -1009,33 +1021,40 @@ def export_rig(arm, mesh, path):
     print("Dreaming rig: exportado", os.path.relpath(path, ROOT))
 
 
-# Cuánto se cierra cada falange (grados). La mano derecha agarra el arma, así que va algo más cerrada.
-FINGER_CURL = {"01": 50.0, "02": 60.0, "03": 40.0}
-THUMB_CURL = {"02": 25.0, "03": 30.0}
+# Cuánto se cierra cada falange (grados). En todas las animaciones las manos van en reposo (FINGER_RELAX);
+# el puño de agarre (FINGER_CURL) va aparte en A_Kroker_HandGrip y Unreal lo pone en la mano derecha
+# solo cuando lleva un arma.
+FINGER_RELAX = {"01": 12.0, "02": 18.0, "03": 10.0}
+THUMB_RELAX = {"02": 6.0, "03": 8.0}
+FINGER_CURL = {"01": 70.0, "02": 80.0, "03": 50.0}
+THUMB_CURL = {"02": 35.0, "03": 40.0}
 CURL_SIDE = {"l": -1.0, "r": 1.0}
 
 
-def hand_pose(arm, grip_r=1.15, sign=1.0):
+def hand_pose(arm, curl=None, thumb=None, sides=("l", "r"), sign=1.0):
     """Dedos medio cerrados (puño relajado) para los esqueletos con dedos. Cada falange gira sobre la línea de
     los nudillos (de index_01 a pinky_01), así que las puntas se van hacia la palma sea cual sea la orientación
     de los huesos."""
     bones = arm.data.bones
     out = {}
+    curl = FINGER_RELAX if curl is None else curl
+    thumb = THUMB_RELAX if thumb is None else thumb
     for side, side_sign in CURL_SIDE.items():
+        if side not in sides:
+            continue
         a, b = bones.get("index_01_" + side), bones.get("pinky_01_" + side)
         if a is None or b is None:
             continue
         knuckles = (b.head_local - a.head_local).normalized()
-        k = grip_r if side == "r" else 1.0
         for finger in ("index", "middle", "ring", "pinky"):
-            for joint, deg in FINGER_CURL.items():
+            for joint, deg in curl.items():
                 name = "%s_%s_%s" % (finger, joint, side)
                 if name in bones:
-                    out[name] = Matrix.Rotation(math.radians(deg * k * side_sign * sign), 3, knuckles)
-        for joint, deg in THUMB_CURL.items():
+                    out[name] = Matrix.Rotation(math.radians(deg * side_sign * sign), 3, knuckles)
+        for joint, deg in thumb.items():
             name = "thumb_%s_%s" % (joint, side)
             if name in bones:
-                out[name] = Matrix.Rotation(math.radians(deg * k * side_sign * sign), 3, knuckles)
+                out[name] = Matrix.Rotation(math.radians(deg * side_sign * sign), 3, knuckles)
     return out
 
 
@@ -1113,7 +1132,17 @@ def build_from_rig(path, build):
     return arm, mesh
 
 
+def hand_grip_anim(arm):
+    """A_<Personaje>_HandGrip: solo vale por los dedos de la mano derecha cerrados en puño. Unreal la mezcla
+    encima de cualquier animación, en esos huesos, mientras el personaje lleva un arma."""
+    relaxed = dict(FIXED_POSE)
+    FIXED_POSE.update(hand_pose(arm, FINGER_CURL, THUMB_CURL, sides=("r",)))
+    anim = Anim("HandGrip", 1, loop=True, keys=[(0, {}), (1, {})])
+    return anim, relaxed
+
+
 def main():
+    global KROKER_WRIST_GRIP
     opt = args()
     done = []
     if opt["rig"] and len(opt["only"]) != 1:
@@ -1129,6 +1158,8 @@ def main():
                 rig_path = os.path.join(os.path.dirname(rig_path), "SK_SinisterCat.fbx")
                 FIXED_POSE.clear()
             else:
+                KROKER_WRIST_GRIP = 0
+                TWIST.update({"lowerarm_r": -90.0, "lowerarm_l": 90.0})
                 arm, obj = build_from_rig(rig_path, build)
             prepare(arm, obj)
             export_rig(arm, obj, rig_path)
@@ -1145,6 +1176,15 @@ def main():
             export_anim(arm, action, path, anim.length)
             if opt["preview"]:
                 preview(arm, obj, anim, os.path.join(ROOT, "docs", "anims", "%s_%s.jpg" % (prefix, anim.name)))
+            done.append(path)
+            print("Dreaming anim:", os.path.relpath(path, ROOT))
+        if opt["rig"] and any(n.startswith("index_01_") for n in arm.data.bones.keys()):
+            anim, relaxed = hand_grip_anim(arm)
+            action = bake(arm, anim, prefix)
+            path = os.path.join(opt["out"], prefix, "A_%s_%s.fbx" % (prefix, anim.name))
+            export_anim(arm, action, path, anim.length)
+            FIXED_POSE.clear()
+            FIXED_POSE.update(relaxed)
             done.append(path)
             print("Dreaming anim:", os.path.relpath(path, ROOT))
     print("Dreaming: %d animaciones exportadas" % len(done))

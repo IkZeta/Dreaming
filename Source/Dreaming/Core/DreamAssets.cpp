@@ -9,6 +9,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/PackageName.h"
+#include "AnimationRuntime.h"
 
 namespace
 {
@@ -154,4 +155,50 @@ UMaterialInstanceDynamic* DreamAssets::CreatePlaceholderMID(UPrimitiveComponent*
 		Component->SetMaterial(0, Base);
 	}
 	return Component->CreateAndSetMaterialInstanceDynamic(0);
+}
+
+bool DreamAssets::FistWeaponTransform(const USkeletalMesh* Mesh, FName HandBone, FTransform& OutRelative)
+{
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+	FString Side = HandBone.ToString();
+	if (!Side.StartsWith(TEXT("hand_")))
+	{
+		return false;
+	}
+	Side.RightChopInline(5); // "r" o "l"
+	const int32 Hand = Ref.FindBoneIndex(HandBone);
+	const int32 Index = Ref.FindBoneIndex(*FString::Printf(TEXT("index_01_%s"), *Side));
+	const int32 Pinky = Ref.FindBoneIndex(*FString::Printf(TEXT("pinky_01_%s"), *Side));
+	const int32 Middle = Ref.FindBoneIndex(*FString::Printf(TEXT("middle_01_%s"), *Side));
+	if (Hand == INDEX_NONE || Index == INDEX_NONE || Pinky == INDEX_NONE || Middle == INDEX_NONE)
+	{
+		return false;
+	}
+	const FTransform HandCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Hand);
+	const FVector H = HandCS.GetLocation();
+	const FVector I = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Index).GetLocation();
+	const FVector P = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Pinky).GetLocation();
+	const FVector M = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Middle).GetLocation();
+
+	// k: de meñique a índice (sale por el pulgar); d: de la muñeca a los nudillos, perpendicular a k.
+	const FVector K = (I - P).GetSafeNormal();
+	const FVector D = ((M - H) - K * FVector::DotProduct(M - H, K)).GetSafeNormal();
+	if (K.IsNearlyZero() || D.IsNearlyZero())
+	{
+		return false;
+	}
+	// El arma se inclina un poco hacia la muñeca (arriba con el brazo caído) y deja 5 cm de mango bajo el puño.
+	constexpr float TiltDeg = 20.f;
+	constexpr float GripCm = 5.f;
+	const float Tilt = FMath::DegreesToRadians(TiltDeg);
+	const FVector A = (K * FMath::Cos(Tilt) - D * FMath::Sin(Tilt)).GetSafeNormal();
+	const FVector Center = H + (M - H) * 0.8f;
+	const FTransform WeaponCS(FRotationMatrix::MakeFromZX(A, D).ToQuat(), Center - A * GripCm);
+	OutRelative = WeaponCS.GetRelativeTransform(HandCS);
+	OutRelative.SetScale3D(FVector::OneVector);
+	return true;
 }

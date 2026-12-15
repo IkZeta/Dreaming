@@ -128,10 +128,13 @@ def add_cloud_motion(mat):
     mel.connect_material_expressions(t, "", t_speed, "A")
     mel.connect_material_expressions(speed, "", t_speed, "B")
     wp = mel.create_material_expression(mat, E.MaterialExpressionWorldPosition, -900, 680)
+    # una ComponentMask nueva trae R y G marcados: hay que dejar solo un canal o sale un float2, y al final
+    # float2 * VertexNormalWS (float3) no compila y Unreal pone el material por defecto (gris y opaco)
     mask_r = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 660)
-    mask_r.set_editor_property("r", True)
     mask_g = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 740)
-    mask_g.set_editor_property("g", True)
+    for mask, channel in ((mask_r, "r"), (mask_g, "g")):
+        for c in ("r", "g", "b", "a"):
+            mask.set_editor_property(c, c == channel)
     mel.connect_material_expressions(wp, "", mask_r, "")
     mel.connect_material_expressions(wp, "", mask_g, "")
     xy = mel.create_material_expression(mat, E.MaterialExpressionAdd, -550, 700)
@@ -178,15 +181,66 @@ def make_translucent(material_path):
         param.set_editor_property("parameter_name", "Opacity")
     param.set_editor_property("default_value", CLOUD_OPACITY)
     mel.connect_material_property(param, "", unreal.MaterialProperty.MP_OPACITY)
-    if not mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET) \
-            if hasattr(mel, "get_material_property_input_node") else True:
-        try:
-            add_cloud_motion(mat)
-        except Exception as exc:
-            unreal.log_warning("[Dreaming] Sin movimiento en la nube: %s" % exc)
+    remove_cloud_motion(mat)
+    try:
+        add_cloud_motion(mat)
+    except Exception as exc:
+        unreal.log_warning("[Dreaming] Sin movimiento en la nube: %s" % exc)
     mel.recompile_material(mat)
     EAL.save_loaded_asset(mat)
     return True
+
+
+def remove_cloud_motion(mat):
+    """Quita la ondulación de una importación anterior (por si quedó rota) para volver a montarla."""
+    mel = unreal.MaterialEditingLibrary
+    if not hasattr(mel, "get_material_property_input_node"):
+        return
+    node = mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    if node is None:
+        return
+    # borra el árbol que cuelga de World Position Offset (solo lo crea add_cloud_motion)
+    pending, seen = [node], []
+    while pending:
+        n = pending.pop()
+        if n in seen:
+            continue
+        seen.append(n)
+        try:
+            pending.extend(x for x in mel.get_inputs_for_material_expression(mat, n) if x is not None)
+        except Exception:
+            pass
+    for n in seen:
+        mel.delete_material_expression(mat, n)
+
+
+def fix_skeletal_usage():
+    """Los materiales de las mallas esqueléticas de Tripo necesitan el uso "Skeletal Mesh" guardado; si no,
+    Unreal pone el material por defecto (gris) en el juego. Pasa con M_SinisterCat_0, que comparten el gato
+    estático y el riggeado."""
+    mel = unreal.MaterialEditingLibrary
+    for path in EAL.list_assets(GAME, recursive=True, include_folder=False):
+        asset = EAL.load_asset(path.split(".")[0])
+        if not isinstance(asset, unreal.SkeletalMesh):
+            continue
+        for slot in asset.get_editor_property("materials"):
+            mat = slot.get_editor_property("material_interface")
+            base = mat.get_base_material() if mat else None
+            if not isinstance(base, unreal.Material):
+                continue
+            needs = False
+            try:
+                needs = not mel.has_material_usage(base, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+            except Exception:
+                needs = not base.get_editor_property("used_with_skeletal_mesh")
+            if needs:
+                try:
+                    mel.set_material_usage(base, unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+                except Exception:
+                    base.set_editor_property("used_with_skeletal_mesh", True)
+                    mel.recompile_material(base)
+                EAL.save_loaded_asset(base)
+                log("%s: uso en malla esquelética activado" % base.get_name())
 
 
 def fix_cloud_materials():
@@ -247,6 +301,7 @@ def main():
         except Exception:
             pass
     fix_cloud_materials()
+    fix_skeletal_usage()
     log("%d modelos de Tripo importados en %s" % (count, GAME))
 
 
