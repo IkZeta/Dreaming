@@ -9,7 +9,7 @@ Qué hace:
   2. Crea los materiales maestros M_DreamMaster (color + detalle + relieve + brillo) y M_DreamOutline (contorno).
   3. Importa los FBX de Art/FBX a /Game/Dreaming/<Categoría> (SK_* como Skeletal Mesh con su esqueleto).
   4. Crea una instancia de material por cada material de Blender (colores de Art/materials.json) y la asigna.
-  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan: el desván (pasillo de 72 m y sala del Matón), las escaleras,
+  5. Monta el nivel /Game/Dreaming/Maps/L_Desvan: el desván (pasillo de 92 m con el tramo del Matón y su agujero), las escaleras,
      la habitación de la Cama y el pasillo de la casa, con las medidas de DreamAtticGameMode.
 
 Se puede volver a ejecutar: reimporta, sobrescribe y vuelve a montar el desván. En el nivel solo borra
@@ -605,15 +605,15 @@ def import_fbx(made):
 # Disposición acordada con la base jugable (DreamAtticGameMode.cpp): unidades de Unreal (cm), X a lo largo del
 # recorrido, Z = 0 el suelo del desván. Aquí solo va la geometría, la decoración y las luces: el código coloca
 # a Kroker, el bate, el pijama, el gato, los Foox, el Matón, el agujero jugable, la Cama y la primera lucecita.
-#   Pasillo del desván   X 0..7200,      Y -300..300   (trastos alternando de lado)
-#   Sala del Matón       X 7200..9200,   Y -1200..1200 (agujero de 6 x 6 m en X 8000..8600)
+#   Pasillo del desván   X 0..9200,      Y -300..300   (trastos alternando de lado)
+#   Tramo del Matón      X 7200..9200,   Y -300..300   (agujero de 3,2 m en X 8300, Y -100, pegado a la pared)
 #   Rellano y trampilla  X 9200..9875    trampilla abierta en X 9550..9850; pared al fondo en X 9875
 #   Planta de abajo      X 9200..10200,  Y -350..350, Z -400 (escalera de mano con el pie en X 9570)
 #   Habitación del jefe  X 10200..12400, Y -1200..1200, suelo a Z -400 (puerta al pasillo en X 10600..11000)
 #   Pasillo de la casa   X 9350..13450,  Y 1300..2100,  suelo a Z -400 (allí está la primera lucecita)
 SECTIONS = {
     "spawn": (200, 0, 0), "bat": (900, 150, 0), "pajama": (1650, -150, 0), "foox": (2700, 5400),
-    "maton_room": (7200, 9200, -1200, 1200), "hole": (8300, 0, 0), "landing": (9200, 9550), "trapdoor": (9550, 9750), "ladder_foot": (9570, 0, -400),
+    "maton_stretch": (7200, 9200, -300, 300), "hole": (8300, -100, 0), "landing": (9200, 9550), "trapdoor": (9550, 9750), "ladder_foot": (9570, 0, -400),
     "attic_end_wall": 9875, "lower_floor": (9200, 10200, -350, 350, -400),
     "bedroom": (10200, 12400, -1200, 1200, -400), "bedroom_door": (10600, 11000), "hallway": (9350, 13450, 1300, 2100),
     "first_nightlight": (10800, 2050, -400),
@@ -622,7 +622,7 @@ TILE = 400.0
 CORNER = 12.0  # solape de las paredes en las esquinas
 OVERLAP = 1.01  # techos un 1 % más grandes: sin juntas de luz
 BEDROOM_H = 390.0  # alto de la habitación: la Cama (3,2 m) cabe y el techo queda bajo el suelo del desván
-HOLE_SCALE = 1.875  # SM_Floor_4m_Hole escalado a 7,5 m: el hueco redondo mide 6 m, como el agujero jugable
+MATON_HOLE = (8300.0, -100.0)  # centro del agujero del Matón (SM_Floor_4m_Hole a escala 1: hueco de 3,2 m)
 
 
 def _floor(L, x0, x1, y0, y1, z, skip=None):
@@ -689,7 +689,7 @@ def attic_layout():
     L = []
     # ---- Pasillo del desván: suelo, paredes bajas, faldones del tejado y vigas en la cumbrera ----
     _floor(L, 0, 7200, -300, 300, 0)
-    for k in range(18):
+    for k in range(23):  # 92 m: el tramo del Matón es parte del pasillo
         x = 200 + k * 400
         L.append(("House/SM_Attic_Wall_4m", x, -300, 0, 0, 1))
         L.append(("House/SM_Attic_Roof_4m", x, -280, 140, 180, 1))
@@ -723,32 +723,17 @@ def attic_layout():
     for x in (1600, 3400, 5200):
         L.append(("Props/SM_Garland_4m", x, 0, 355, 0, 1))
 
-    # ---- Sala del Matón, con el suelo roto del agujero ----
-    h = 400 * HOLE_SCALE / 2
-    _floor_around(L, 7200, 9200, -1200, 1200, 0, 8300 - h, 8300 + h, -h, h)
-    L.append(("House/SM_Floor_4m_Hole", 8300, 0, 0, 0, HOLE_SCALE))
-    _wall(L, "x", -1200, 7200, 9200, 0, 1)
-    _wall(L, "x", 1200, 7200, 9200, 0, -1)
-    _ceiling(L, 7200, 9200, -1200, 1200, 300, wood=True)
-    # en los dos pasos a los pasillos del desván, tapar los rincones entre el faldón y el hueco (se veía el cielo)
-    for x, yaw in ((7200, -90), (9200, 90)):
-        for sy in (1, -1):
-            L.append(("House/SM_Wall_4m_Plain", x, sy * 225, 140, yaw, (150 / TILE, 1, 160 / 300)))
-        # dintel por el lado del pasillo: tapa el triángulo entre el techo de la sala (3 m) y la cumbrera
-        L.append(("House/SM_Wall_4m_Plain", x, 0, 300, -yaw, (620 / TILE, 1, 140 / 300)))
-    _wall(L, "y", 7200, -1200, 1200, 0, 1, gaps=[(-300, 300)], zscale=1.45)
-    _wall(L, "y", 9200, -1200, 1200, 0, -1, gaps=[(-300, 300)], zscale=1.45)
+    # ---- Tramo del Matón: el pasillo sigue igual de estrecho; el Matón sale al paso y detrás tiene el agujero ----
+    # El agujero (3,2 m) va pegado a la pared de -Y: se bordea por el lado de +Y (2,2 m libres) hasta la trampilla.
+    hx, hy = MATON_HOLE
+    _floor_around(L, 7200, 9200, -300, 300, 0, hx - 200, hx + 200, hy - 200, hy + 200)
+    L.append(("House/SM_Floor_4m_Hole", hx, hy, 0, 0, 1))
     L += [
-        ("Props/SM_Box_Closed", 7400, -1080, 0, 20, 1), ("Props/SM_Box_Closed", 7500, -1100, 0, -5, 1),
-        ("Props/SM_Trunk", 9050, 1050, 0, 180, 1), ("Props/SM_Box_Closed", 9050, -1060, 0, 35, 1),
-        ("Props/SM_HangingBulb", 7700, 650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, -650, 300, 0, 1),
-        ("Props/SM_HangingBulb", 7700, -650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, 650, 300, 0, 1),
-        ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
-        # muebles viejos tapados con sábanas y el caballito: la sala del Matón como un trastero
-        ("Props/SM_SheetFurniture", 7550, 900, 0, 15, 1), ("Props/SM_SheetFurniture", 8950, -820, 0, -20, 0.9),
-        ("Props/SM_RockingHorse", 9000, 450, 0, -120, 1.1), ("Props/SM_BookStack", 7450, -900, 0, 30, 1),
-        ("Props/SM_ChairOld", 7500, -450, 0, 70, 1), ("Props/SM_FloorLamp", 9020, 950, 0, 0, 1),
-        ("Props/SM_RolledRug", 7700, 1080, 0, -5, 1),
+        ("Props/SM_Box_Closed", 7300, -225, 0, 18, 1), ("Props/SM_Box_Closed", 7290, -150, 0, -6, 0.85),
+        ("Props/SM_BookStack", 7350, 240, 0, 30, 1),
+        ("Props/SM_Box_Closed", 9000, -230, 0, 35, 1), ("Props/SM_FloorLamp", 9080, -245, 0, 0, 1),
+        ("Props/SM_HangingBulb", 7700, 0, 360, 0, 1), ("Props/SM_HangingBulb", 8900, 0, 360, 0, 1),
+        ("Props/SM_Garland_4m", 8300, 0, 355, 0, 1),
     ]
 
     # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
@@ -835,58 +820,15 @@ NO_COLLISION = ("SM_MoonBeam", "SM_Garland_4m", "SM_HangingBulb", "SM_Rug_Stars"
 TAG = "DreamingAuto"
 
 
-def _light(actors, cls, comp_cls, loc, rot=None, **props):
-    a = actors.spawn_actor_from_class(cls, loc, rot or unreal.Rotator(0, 0, 0))
-    c = a.get_component_by_class(comp_cls)
-    for k, v in props.items():
-        try:
-            c.set_editor_property(k, v)
-        except Exception as exc:  # una propiedad que no exista en esta versión no debe parar el montaje
-            unreal.log_warning("[Dreaming] Luz %s.%s: %s" % (cls.__name__, k, exc))
-    return a
-
-
-def _post_process(actors):
-    """Volumen de posproceso global: exposición más estable (sin que el pijama se queme junto a una bombilla),
-    algo de bloom para las bombillas y las lucecitas, viñeta suave y un punto cálido, como un cuento de noche."""
-    a = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(6000, 0, 0), unreal.Rotator(0, 0, 0))
-    a.set_editor_property("unbound", True)
-    s = a.get_editor_property("settings")
-    values = {
-        # luz y reflejos con Lumen (rebote de luz real: las bombillas tiñen paredes y suelo)
-        "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.LUMEN,
-        "reflection_method": unreal.ReflectionMethod.LUMEN,
-        "lumen_scene_lighting_quality": 2.0,
-        "lumen_final_gather_quality": 2.0,
-        "lumen_reflection_quality": 2.0,
-        # exposición estable de interior de noche (sin que el pijama se queme junto a una bombilla)
-        "auto_exposure_bias": 0.3,
-        "auto_exposure_min_brightness": 0.4,
-        "auto_exposure_max_brightness": 2.0,
-        "auto_exposure_speed_up": 2.0,
-        "auto_exposure_speed_down": 1.5,
-        "bloom_intensity": 0.35,
-        "bloom_threshold": 1.5,
-        "vignette_intensity": 0.3,
-        # color neutro (antes todo salía rosado), algo de contraste y un grano muy suave de película
-        "white_temp": 6500.0,
-        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
-        "color_gain": unreal.Vector4(1.0, 1.0, 1.0, 1.0),
-        "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.08),
-        "film_toe": 0.55,
-        "film_grain_intensity": 0.06,
-        "ambient_occlusion_intensity": 0.6,
-        "ambient_occlusion_radius": 80.0,
-    }
-    for k, v in values.items():
-        try:
-            s.set_editor_property(k, v)
-            s.set_editor_property("override_" + k, True)
-        except Exception as exc:
-            unreal.log_warning("[Dreaming] Posproceso %s: %s" % (k, exc))
-    a.set_editor_property("settings", s)
-    a.set_actor_label("PP_Dreaming")
-    return a
+def _luz():
+    """tools/unreal/dreaming_luz.py, junto a este script."""
+    import importlib
+    import sys
+    here = os.path.join(ROOT, "tools", "unreal")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import dreaming_luz
+    return importlib.reload(dreaming_luz)
 
 
 def build_level():
@@ -934,49 +876,8 @@ def build_level():
 
     V = unreal.Vector
     spawned.append(actors.spawn_actor_from_class(unreal.PlayerStart, V(200, 0, 100), unreal.Rotator(0, 0, 0)))
-    # ojo: unreal.Color se construye en orden B, G, R, A; con nombres no hay confusión
-    # bombilla incandescente (~2700 K) y luna fría: el contraste cálido/frío da el ambiente sin teñirlo todo
-    warm = unreal.Color(r=255, g=206, b=160, a=255)  # en el juego 2700 K salía muy naranja: algo más blanca
-    cool = unreal.Color(r=150, g=170, b=215, a=255)
-    # luna azulada que entra por la ventana redonda del principio
-    spawned.append(_light(actors, unreal.DirectionalLight, unreal.DirectionalLightComponent, V(-400, 0, 600),
-                          unreal.Rotator(0, -25, 0), intensity=1.0, light_color=unreal.Color(r=170, g=190, b=255, a=255),
-                          light_source_angle=1.0, volumetric_scattering_intensity=2.0))
-    # una luz cálida dentro de cada bombilla colgada (el cristal queda 1,28 m por debajo del techo):
-    # fuente pequeña pero no puntual, para sombras con borde suave, y algo de dispersión en la niebla
-    for name, x, y, z, yaw, scale in layout:
-        if name.endswith("SM_HangingBulb"):
-            spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(x, y, z - 128),
-                                  intensity=32.0, attenuation_radius=1400.0, source_radius=4.0, soft_source_radius=12.0,
-                                  volumetric_scattering_intensity=0.6, light_color=warm))
-    # relleno frío muy suave a lo largo del recorrido (la noche que entra por las rendijas; sin sombras)
-    # (más fuerte que en la tanda 7: las zonas sin bombilla quedaban negras)
-    for p in ((1500, 0, 300), (3300, 0, 300), (5100, 0, 300), (6900, 0, 300), (7700, -700, 250), (8900, 700, 250),
-              (9700, 0, -150), (10700, -600, -150), (12000, 600, -150), (10200, 1700, -150), (12400, 1700, -150)):
-        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=7.0, attenuation_radius=1600.0, cast_shadows=False, light_color=cool))
-    # la Cama: un brillo rosa muy tenue en el centro de la habitación
-    spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(11300, -300, -200),
-                          intensity=3.0, attenuation_radius=700.0, cast_shadows=False,
-                          light_color=unreal.Color(r=255, g=150, b=170, a=255)))
-    # luz de luna que entra por la ventana de la habitación (rectangular, fría, con haz en la niebla)
-    spawned.append(_light(actors, unreal.RectLight, unreal.RectLightComponent, V(11300, -1150, -150),
-                          unreal.Rotator(0, -25, 90), intensity=15.0, attenuation_radius=1600.0, source_width=160.0,
-                          source_height=130.0, barn_door_angle=40.0, volumetric_scattering_intensity=20.0, cast_volumetric_shadow=True,
-                          light_color=unreal.Color(r=160, g=180, b=255, a=255)))
-    # relleno cálido sin sombras: rincones de la habitación y techo de la sala del Matón (más bajo que antes:
-    # con Lumen el rebote ya ilumina los rincones)
-    for p in ((12000, -850, -180), (11800, 900, -180), (10450, 950, -180)):
-        spawned.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, V(*p),
-                              intensity=8.0, attenuation_radius=1000.0, cast_shadows=False, light_color=warm))
-    spawned.append(_light(actors, unreal.SkyLight, unreal.SkyLightComponent, V(6000, 0, 800), intensity=0.35,
-                          lower_hemisphere_color=unreal.LinearColor(0.03, 0.035, 0.05, 1)))
-    # niebla volumétrica muy ligera: los haces de las bombillas y de la luna se notan sin enturbiar
-    spawned.append(_light(actors, unreal.ExponentialHeightFog, unreal.ExponentialHeightFogComponent, V(6000, 0, -400),
-                          fog_density=0.008, fog_inscattering_luminance=unreal.LinearColor(0.035, 0.04, 0.055, 1),
-                          enable_volumetric_fog=True, volumetric_fog_extinction_scale=0.4, volumetric_fog_scattering_distribution=0.7,
-                          volumetric_fog_albedo=unreal.Color(r=235, g=232, b=225, a=255)))
-    spawned.append(_post_process(actors))
+    # luces, niebla y posproceso: la receta común de tools/unreal/dreaming_luz.py (exposición fija, sin parpadeos)
+    luces = _luz().iluminar(TAG)  # ya llevan la etiqueta
     for a in spawned:
         if a is not None:
             tags = list(a.get_editor_property("tags"))
@@ -994,7 +895,7 @@ def build_level():
     except Exception as exc:
         unreal.log_warning("[Dreaming] No pude poner DreamAtticGameMode (¿falta compilar la base jugable?): %s" % exc)
     les.save_current_level()
-    log("Nivel montado: %s (%d actores)" % (LEVEL, len(spawned)))
+    log("Nivel montado: %s (%d actores y %d luces)" % (LEVEL, len(spawned), len(luces)))
 
 
 def main():
