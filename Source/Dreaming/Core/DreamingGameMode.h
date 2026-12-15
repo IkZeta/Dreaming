@@ -23,4 +23,11 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming")
 	void ResetWorld();
+
+	/**
+	 * Si es true, al empezar se carga la partida guardada (lucecitas, nivel, mancha...) y Kroker aparece
+	 * en su última lucecita. También se puede pedir arrancando con -DreamContinue (ver UDreamSaveSubsystem).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Save")
+	bool bRestoreSaveOnStart = false;
 };

@@ -30,6 +30,7 @@
 #include "World/DreamInteractable.h"
 #include "World/DreamNightLight.h"
 #include "World/DreamRealityPickup.h"
+#include "Save/DreamSaveSubsystem.h"
 
 ADreamPlayerCharacter::ADreamPlayerCharacter()
 {
@@ -87,6 +88,9 @@ void ADreamPlayerCharacter::BeginPlay()
 	EquipPajama(EquippedPajama);
 	LastSafeLocation = GetActorLocation();
 	SafeLocationCandidate = LastSafeLocation;
+
+	// Un frame después, con el nivel ya montado, por si hay que continuar una partida guardada.
+	GetWorldTimerManager().SetTimerForNextTick(this, &ADreamPlayerCharacter::NotifySaveSystemReady);
 }
 
 // --- Input -----------------------------------------------------------------
@@ -618,6 +622,7 @@ bool ADreamPlayerCharacter::RestAtNightLight()
 	}
 
 	RespawnTransform = NightLight->GetRespawnTransform();
+	RespawnNightLight = NightLight;
 	Attributes->RestoreAll();
 	EyeDropCharges = bHasEyeDrops ? MaxEyeDropCharges : 0;
 
@@ -627,6 +632,7 @@ bool ADreamPlayerCharacter::RestAtNightLight()
 	}
 
 	OnRested(NightLight);
+	UDreamSaveSubsystem::RequestAutosave(this);
 	return true;
 }
 
@@ -692,6 +698,7 @@ bool ADreamPlayerCharacter::TryConfirmLevelUp(const FDreamStatBlock& NewStats)
 
 	// La primera vez que sube de nivel, el gato le regala las gotas para los ojos.
 	GrantEyeDrops();
+	UDreamSaveSubsystem::RequestAutosave(this);
 	return true;
 }
 
@@ -1374,6 +1381,9 @@ void ADreamPlayerCharacter::HandleDeath(AActor* Killer, EDreamDeathCause Cause)
 	}
 
 	GetWorldTimerManager().SetTimer(RespawnTimer, this, &ADreamPlayerCharacter::Respawn, RespawnDelay, false);
+
+	// Se guarda ya: salir del juego al morir no salva la realidad perdida.
+	UDreamSaveSubsystem::RequestAutosave(this);
 }
 
 void ADreamPlayerCharacter::Respawn()

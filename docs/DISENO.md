@@ -73,7 +73,11 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
     sistema que Dark Souls: repartes puntos con [-] / [+] en una asignación pendiente, ves el nivel resultante,
     el coste total frente a tu realidad y cómo cambian vida, aguante, lucidez y el daño del arma equipada. Solo al
     **confirmar** se cobra todo de golpe; volver sin confirmar no gasta nada.
+  - **Viajar:** lista de las demás lucecitas encendidas. Fundido a negro y Kroker aparece sentado junto a la
+    elegida, que pasa a ser su punto de reaparición (cuenta como descansar: los enemigos vuelven a su sitio).
+    Solo sale si hay al menos otra lucecita encendida.
   - **Levantarse.**
+- La mancha de realidad late con un brillo turquesa y rosa para verse de lejos.
 - **Gotas para los ojos** (el "estus" de Dreaming, sustituyen a la antigua leche caliente): tras la **primera
   subida de nivel** el gato se las regala a Kroker. Tienen 3 cargas, curan el 40 % de la vida y se recargan cada
   vez que descansas. Hasta entonces no hay forma de curarse.
@@ -157,6 +161,11 @@ Las builds mezclan stats: por ejemplo, "control" (almohada con Fuerza y Aguante 
 - Si un enemigo cae poco después (unos 6 s) de recibir un golpe del jugador, el jugador se lleva la recompensa.
 - El jugador también puede caer, y en ese caso la mancha de realidad se queda en el último suelo seguro.
 - Los personajes con `bImmuneToHoles` (voladores, criaturas del propio sueño) no caen.
+- Los agujeros que se pueden cerrar enseñan una **tapa** (`SM_DreamHole_Lid`, con una costura que brilla) mientras
+  están cerrados. Antes de abrirse en plena partida, la tapa **tiembla** durante `OpenWarningSeconds` (1 s por defecto)
+  y todavía no se cae: da tiempo a apartarse. La IA ya evita pisarlos durante el aviso.
+- Un agujero se puede **sellar** para siempre (`Seal`), por ejemplo al vencer a un jefe o al abrir un atajo.
+  Si tiene `PersistentId`, sigue sellado al cargar la partida.
 
 ### Enemigos y jefes "acorazados"
 
@@ -168,6 +177,22 @@ pero con diseño propio:
   daño a la postura) y, mientras está rota, **empujarlos a un agujero**.
 - Ideas de jefe: un armario-monstruo que se acerca al borde de la cama, un peluche gigante de trapo pesado
   o una sombra que abre agujeros a su alrededor y que hay que hacer caer en uno.
+
+## Partida guardada
+
+Un único hueco, como en el género (`UDreamSaveSubsystem`, `UDreamSaveGame`). Guarda stats y nivel, la realidad
+que llevas, las gotas, las armas y el pijama, todas las lucecitas encendidas, la lucecita en la que reapareces,
+la mancha de realidad (dónde y cuánta) y las **marcas del mundo** (`SetWorldFlag` / `HasWorldFlag`: jefes vencidos,
+agujeros sellados, atajos...).
+
+- **Autoguardado** al encender una lucecita, al descansar o viajar, al subir de nivel, al morir (ya sin la realidad,
+  para que salir del juego no la salve) y al recoger la mancha. Se puede desactivar con `dreaming.Autosave 0`.
+- **Partida nueva** por defecto: empieza limpia y sobrescribe el hueco en el primer autoguardado.
+- **Continuar**: arrancar con `-DreamContinue`, marcar `bRestoreSaveOnStart` en el GameMode, llamar a
+  `RequestContinue()` desde el futuro menú principal, o `Dreaming.Load` en la consola. Kroker aparece de pie
+  delante de su última lucecita, con todo como lo dejó.
+- Consola: `Dreaming.Save`, `Dreaming.Load`, `Dreaming.DeleteSave`.
+- Las lucecitas se reconocen por `LightId` (ponle uno fijo en los mapas) o, si está vacío, por su posición.
 
 ## Controles
 
@@ -188,7 +213,8 @@ Nada de cadenas sueltas en la UI.
 4. ~~Desván (tutorial) y escena del jefe de la cama~~ (por código: `DreamAtticGameMode`). Falta: la casa a explorar,
    la pelea con el jefe de la cama, una cinemática de verdad con Sequencer e inventario para cambiar de pijama.
 5. Pasar la UI a UMG/CommonUI cuando haya arte, manteniendo la navegación con mando.
-5. Guardado de partida (stats, realidad, lucecitas encendidas, jefes vencidos).
+5. ~~Guardado de partida~~ (stats, realidad, lucecitas encendidas, mancha, equipo y marcas del mundo). Falta el menú
+   principal con "Continuar" / "Partida nueva".
 6. Animaciones (montajes de ataque y esquiva) y efectos.
 7. IA de enemigos con StateTree en lugar de la IA simple.
-8. Bloqueo y parry, inventario y equipo, viaje rápido entre lucecitas.
+8. Bloqueo y parry, inventario y equipo. ~~Viaje rápido entre lucecitas~~.

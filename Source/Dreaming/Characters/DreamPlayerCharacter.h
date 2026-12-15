@@ -12,6 +12,7 @@ class UInputMappingContext;
 class ADreamNightLight;
 class ADreamRealityPickup;
 class UDreamPajamaData;
+class UDreamSaveGame;
 struct FInputActionValue;
 
 /** Cuántas veces ha hecho cada cosa el jugador (lo usa el gato del tutorial para saber si ya lo ha aprendido). */
@@ -123,6 +124,36 @@ public:
 	/** Sube un stat pagando realidad. Solo funciona descansando en una lucecita. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
 	bool TryLevelUp(EDreamStat Stat);
+
+	// --- Viaje entre lucecitas (DreamPlayerProgress.cpp) ---------------------
+
+	/**
+	 * Viaja desde la lucecita en la que está sentado a otra ya encendida: fundido a negro,
+	 * aparece sentado junto a la otra y descansa allí (como al descansar: los enemigos vuelven a su sitio).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Rest")
+	bool TravelToNightLight(ADreamNightLight* Target);
+
+	UFUNCTION(BlueprintPure, Category = "Dreaming|Rest")
+	bool IsTravelling() const { return bIsTravelling; }
+
+	/** Segundos del fundido a negro (ida y vuelta) al viajar. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Rest", meta = (ClampMin = 0))
+	float TravelFadeSeconds = 0.6f;
+
+	// --- Partida guardada (DreamPlayerProgress.cpp) ----------------------------
+
+	/** Vuelca stats, realidad, gotas, equipo, lucecita de reaparición y mancha a la partida. */
+	void ExportProgress(UDreamSaveGame* Save) const;
+
+	/** Aplica stats, realidad, gotas y equipo de la partida (no mueve a Kroker). */
+	void ImportProgress(const UDreamSaveGame* Save);
+
+	/** La fija como lucecita de reaparición y pone a Kroker de pie delante de ella. */
+	void PlaceAtNightLight(ADreamNightLight* NightLight);
+
+	/** Vuelve a dejar la mancha de realidad de una partida guardada (sustituye a la que hubiera). */
+	void RestoreDroppedReality(const FVector& Location, int32 Amount);
 
 	// --- Gotas para los ojos (curación con cargas, el "estus" de Dreaming) ---
 	// El gato las regala tras la primera subida de nivel y se recargan al descansar.
@@ -521,4 +552,12 @@ private:
 
 	bool bIsClimbing = false;
 	FTimerHandle RespawnTimer;
+
+	// Viaje entre lucecitas
+	void FinishTravel(TWeakObjectPtr<ADreamNightLight> Target);
+	void NotifySaveSystemReady();
+	bool bIsTravelling = false;
+	FTimerHandle TravelTimer;
+	/** Lucecita de reaparición (la del último descanso), para la partida guardada. */
+	TWeakObjectPtr<ADreamNightLight> RespawnNightLight;
 };

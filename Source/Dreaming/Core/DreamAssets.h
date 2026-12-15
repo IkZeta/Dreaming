@@ -39,6 +39,7 @@ namespace DreamAssets
 	inline const TCHAR* NightLightWall = TEXT("/Game/Dreaming/World/SM_NightLight_Wall.SM_NightLight_Wall");
 	inline const TCHAR* NightLightFloor = TEXT("/Game/Dreaming/World/SM_NightLight_Floor.SM_NightLight_Floor");
 	inline const TCHAR* DreamHole = TEXT("/Game/Dreaming/World/SM_DreamHole.SM_DreamHole");
+	inline const TCHAR* DreamHoleLid = TEXT("/Game/Dreaming/World/SM_DreamHole_Lid.SM_DreamHole_Lid");
 	inline const TCHAR* RealityShard = TEXT("/Game/Dreaming/World/SM_RealityShard.SM_RealityShard");
 	inline const TCHAR* Ladder = TEXT("/Game/Dreaming/World/SM_Ladder.SM_Ladder");
 	inline const TCHAR* BedroomDoor = TEXT("/Game/Dreaming/House/SM_Door_Bedroom.SM_Door_Bedroom");
