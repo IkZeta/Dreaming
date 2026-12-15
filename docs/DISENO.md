@@ -25,12 +25,13 @@ adelante (sabe jugar), los pasos se saltan solos. Orden: moverse, mirar, bate, p
 voltereta, bloquear/parry, fijar objetivo, más Foox, especial contra el Matón, tirarlo al agujero y bajar
 por la escalera de mano.
 
-El desván es un **pasillo largo y estrecho** (unos 72 m de largo por 6 m de ancho, con vigas en el techo y trastos
-alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y lleva al siguiente. Al final se abre
-la sala del Matón (20 x 24 m, con el agujero en el centro) y, tras ella, las escaleras a la habitación.
+El desván es un **pasillo largo y estrecho** (unos 92 m de largo por 6 m de ancho, con vigas en el techo y trastos
+alternando lados) para que el tutorial sea lineal: cada tramo enseña una cosa y lleva al siguiente. En el último
+tramo sale al paso el Matón; detrás tiene el agujero (3,2 m, pegado a una pared), que se bordea por el otro lado
+para llegar a la trampilla con la escalera que baja a la habitación.
 
 Disposición (X a lo largo del pasillo, en cm): despertar 200, bate 900, pijama 1650, primera tanda de Foox 2700-3100,
-segunda tanda 4700-5400, sala del Matón 7200-9200 (agujero en 8000-8600), trampilla con escalera de mano en X 9570 (baja 4 m), habitación del jefe
+segunda tanda 4700-5400, tramo del Matón 7200-9200 (Matón en 7650, agujero en X 8300, Y -100), trampilla con escalera de mano en X 9570 (baja 4 m), habitación del jefe
 10200-12400 (4 m más abajo) y pasillo de la casa al norte, con la primera lucecita en X 10800.
 
 1. Kroker despierta. El **gato misterioso** aparece y explica moverse y mirar.

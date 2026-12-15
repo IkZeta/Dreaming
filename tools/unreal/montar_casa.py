@@ -12,11 +12,11 @@ Qué hace:
     Kroker, el bate, el gato, los Foox, el Matón, el agujero del desván, la Cama y la primera lucecita).
   - Amplía el pasillo de la casa: gira al norte, tiene puertas cerradas (baño, cuarto de los padres, otro
     cuarto y la escalera, atrincherada con muebles) y un agujero del sueño en el suelo que ya funciona.
-  - Ambientación lúgubre: casi todo a oscuras, luna fría por las ventanas, bombillas tenues (algunas
-    parpadean con una función de luz), niebla volumétrica morada y un posproceso más frío y contrastado.
-    La lucecita de enchufe del pasillo queda como el único punto cálido y seguro.
+  - Luz: la receta común de dreaming_luz.py (exposición fija, relleno frío parejo, bombillas cálidas sin
+    parpadeos, luna por las ventanas, niebla ligera y el posproceso propio M_PP_Dreamed), más un brillo
+    rojizo bajo la Cama. La lucecita de enchufe del pasillo queda como el punto cálido y seguro.
   - Pone DreamAtticGameMode como GameMode del nivel. Al ser un mapa "L_...", el código no genera geometría.
-  - Ordena los actores en carpetas del Outliner: Casa/Desvan, Casa/Habitacion, Casa/Pasillo, Casa/Luces.
+  - Ordena los actores en carpetas del Outliner: Casa/Desvan, Casa/Habitacion, Casa/Pasillo y Luces.
 
 Se puede volver a ejecutar: solo borra los actores que puso él (etiqueta DreamingCasa); lo que añadas a mano
 se queda. El plano está en docs/casa/plano_casa.png (lo dibuja tools/unreal/plano_casa.py, sin Unreal).
@@ -36,9 +36,9 @@ TAG = "DreamingCasa"
 
 # ------------------------------------------------------------------------------------------
 # Disposición (cm de Unreal). X a lo largo del recorrido, Z = 0 el suelo del desván.
-# Coincide con DreamAtticGameMode.cpp (R = 7200 es el inicio de la sala del Matón; la planta de abajo está a -400):
-#   Pasillo del desván   X 0..7200,      Y -300..300   (trastos alternando de lado)
-#   Sala del Matón       X 7200..9200,   Y -1200..1200 (agujero de 6 m en X 8000..8600; lo pone el código)
+# Coincide con DreamAtticGameMode.cpp (R = 7200 es el inicio del tramo del Matón; la planta de abajo está a -400):
+#   Pasillo del desván   X 0..9200,      Y -300..300   (trastos alternando de lado)
+#   Tramo del Matón      X 7200..9200,   Y -300..300   (agujero de 3,2 m en X 8300, Y -100; lo pone el código)
 #   Rellano y trampilla  X 9200..9875    (escalera de mano con el pie en X 9570, Z -400; la pone el código)
 #   Planta de abajo      X 9200..10200,  Y -350..350
 #   Habitación del jefe  X 10200..12400, Y -1200..1200 (la Cama en X ~11400; puerta al pasillo en X 10600..11000)
@@ -52,7 +52,7 @@ OVERLAP = 1.01      # techos un 1 % más grandes: sin juntas de luz
 HOUSE_H = 390.0     # alto de la planta de la casa: la Cama (3,2 m) cabe y el techo queda bajo el suelo del desván
 HOUSE_Z = -400.0
 WALL_Z = HOUSE_H / 300.0   # las paredes miden 3 m; en la casa se estiran hasta 3,9 m
-HOLE_SCALE = 1.875  # SM_Floor_4m_Hole a 7,5 m: el hueco redondo mide 6 m, como el agujero jugable del desván
+MATON_HOLE = (8300.0, -100.0)  # centro del agujero del Matón (SM_Floor_4m_Hole a escala 1: hueco de 3,2 m)
 DOOR_HALF = 55.0    # SM_Door mide 1,1 m y tiene el pivote en la bisagra
 
 # Agujero del ala norte: baldosa con hueco de 4 m (el hueco redondo mide 3,2 m) y zona jugable algo menor
@@ -66,11 +66,11 @@ KEEP_CLEAR = {
     "lanzamiento": (10600, 11000, 300, 2100),           # la Cama lanza a Kroker por la puerta hasta la lucecita
     "rellano_lucecita": (10500, 11100, 1700, 2100),
     "agujero_norte": (14050, 14450, 3500, 3900),
+    "agujero_maton": (8100, 8500, -300, 100),
+    "paso_junto_al_agujero": (7900, 8700, 100, 300),     # por aquí se bordea el agujero hacia la trampilla
+    "pelea_maton": (7450, 8050, -250, 250),
 }
 
-# Bombillas que parpadean (por posición) y cuáles quedan más apagadas
-FLICKER = {(2400, 0), (8900, -650), (11600, 1700), (14250, 4700)}
-DIM = {(9900, 1700), (13000, 1700), (14250, 2700), (12000, 700), (10600, -700)}
 
 
 def _floor(L, x0, x1, y0, y1, z, skip=None):
@@ -151,7 +151,7 @@ def desvan():
     L = []
     # ---- Pasillo del desván: suelo, paredes bajas, faldones del tejado y vigas en la cumbrera ----
     _floor(L, 0, 7200, -300, 300, 0)
-    for k in range(18):
+    for k in range(23):  # 92 m: el tramo del Matón es parte del pasillo
         x = 200 + k * 400
         L.append(("House/SM_Attic_Wall_4m", x, -300, 0, 0, 1))
         L.append(("House/SM_Attic_Roof_4m", x, -280, 140, 180, 1))
@@ -185,29 +185,17 @@ def desvan():
     for x in (1600, 3400, 5200):
         L.append(("Props/SM_Garland_4m", x, 0, 355, 0, 1))
 
-    # ---- Sala del Matón, con el suelo roto del agujero ----
-    h = 400 * HOLE_SCALE / 2
-    _floor_around(L, 7200, 9200, -1200, 1200, 0, 8300 - h, 8300 + h, -h, h)
-    L.append(("House/SM_Floor_4m_Hole", 8300, 0, 0, 0, HOLE_SCALE))
-    _wall(L, "x", -1200, 7200, 9200, 0, 1)
-    _wall(L, "x", 1200, 7200, 9200, 0, -1)
-    _ceiling(L, 7200, 9200, -1200, 1200, 300, wood=True)
-    for x, yaw in ((7200, -90), (9200, 90)):
-        for sy in (1, -1):
-            L.append(("House/SM_Wall_4m_Plain", x, sy * 225, 140, yaw, (150 / TILE, 1, 160 / 300)))
-        L.append(("House/SM_Wall_4m_Plain", x, 0, 300, -yaw, (620 / TILE, 1, 140 / 300)))
-    _wall(L, "y", 7200, -1200, 1200, 0, 1, gaps=[(-300, 300)], zscale=1.45)
-    _wall(L, "y", 9200, -1200, 1200, 0, -1, gaps=[(-300, 300)], zscale=1.45)
+    # ---- Tramo del Matón: el pasillo sigue igual de estrecho; el Matón sale al paso y detrás tiene el agujero ----
+    # El agujero (3,2 m) va pegado a la pared de -Y: se bordea por el lado de +Y (2,2 m libres) hasta la trampilla.
+    hx, hy = MATON_HOLE
+    _floor_around(L, 7200, 9200, -300, 300, 0, hx - 200, hx + 200, hy - 200, hy + 200)
+    L.append(("House/SM_Floor_4m_Hole", hx, hy, 0, 0, 1))
     L += [
-        ("Props/SM_Box_Closed", 7400, -1080, 0, 20, 1), ("Props/SM_Box_Closed", 7500, -1100, 0, -5, 1),
-        ("Props/SM_Trunk", 9050, 1050, 0, 180, 1), ("Props/SM_Box_Closed", 9050, -1060, 0, 35, 1),
-        ("Props/SM_HangingBulb", 7700, 650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, -650, 300, 0, 1),
-        ("Props/SM_HangingBulb", 7700, -650, 300, 0, 1), ("Props/SM_HangingBulb", 8900, 650, 300, 0, 1),
-        ("Props/SM_Garland_4m", 8200, -1170, 280, 0, 1), ("Props/SM_Garland_4m", 8200, 1170, 280, 180, 1),
-        ("Props/SM_SheetFurniture", 7550, 900, 0, 15, 1), ("Props/SM_SheetFurniture", 8950, -820, 0, -20, 0.9),
-        ("Props/SM_RockingHorse", 9000, 450, 0, -120, 1.1), ("Props/SM_BookStack", 7450, -900, 0, 30, 1),
-        ("Props/SM_ChairOld", 7500, -450, 0, 70, 1), ("Props/SM_FloorLamp", 9020, 950, 0, 0, 1),
-        ("Props/SM_RolledRug", 7700, 1080, 0, -5, 1),
+        ("Props/SM_Box_Closed", 7300, -225, 0, 18, 1), ("Props/SM_Box_Closed", 7290, -150, 0, -6, 0.85),
+        ("Props/SM_BookStack", 7350, 240, 0, 30, 1),
+        ("Props/SM_Box_Closed", 9000, -230, 0, 35, 1), ("Props/SM_FloorLamp", 9080, -245, 0, 0, 1),
+        ("Props/SM_HangingBulb", 7700, 0, 360, 0, 1), ("Props/SM_HangingBulb", 8900, 0, 360, 0, 1),
+        ("Props/SM_Garland_4m", 8300, 0, 355, 0, 1),
     ]
 
     # ---- Rellano y trampilla: se baja a la planta de abajo por una escalera de mano ----
@@ -370,42 +358,11 @@ def casa():
     return [("Casa/Desvan", desvan()), ("Casa/Habitacion", habitacion()), ("Casa/Pasillo", pasillo())]
 
 
-# ------------------------------------------------------------------------------------------
-# Luces (lúgubre: la casa a oscuras, la luna fría y alguna bombilla que falla)
+# Luz propia de la casa, además de la receta común de dreaming_luz.py (bombillas, relleno, luna, posproceso)
 # ------------------------------------------------------------------------------------------
 
-def luces(layout):
-    """Lista de luces: (tipo, x, y, z, ajustes). tipo: point, rect, directional, sky, fog."""
-    warm = (255, 196, 150)
-    cold = (130, 150, 210)
-    moon = (150, 172, 255)
-    out = []
-    for name, x, y, z, yaw, scale in layout:
-        if not name.endswith("SM_HangingBulb"):
-            continue
-        key = (round(x), round(y))
-        inten = 6.0 if key in DIM else 14.0
-        out.append(("point", x, y, z - 128, dict(intensity=inten, attenuation_radius=1200.0, source_radius=4.0,
-                                                  soft_source_radius=12.0, volumetric_scattering_intensity=1.0,
-                                                  color=warm, flicker=key in FLICKER)))
-    # relleno frío muy suave, sin sombras: lo justo para leer el suelo donde no llega ninguna bombilla
-    for p in ((1500, 0, 300), (3300, 0, 300), (5100, 0, 300), (6900, 0, 300), (7700, -700, 250), (8900, 700, 250),
-              (9700, 0, -150), (10700, -600, -150), (12000, 600, -150), (10200, 1700, -150), (12400, 1700, -150),
-              (14250, 3000, -150), (14250, 4500, -150)):
-        out.append(("point", p[0], p[1], p[2], dict(intensity=2.5, attenuation_radius=1500.0, cast_shadows=False, color=cold)))
-    # la Cama: un brillo rojizo muy tenue bajo el somier, como si respirase
-    out.append(("point", 11400, 0, -330, dict(intensity=4.0, attenuation_radius=650.0, cast_shadows=False,
-                                              color=(255, 90, 110))))
-    # luna por las ventanas (rectangulares, frías, con haz en la niebla)
-    for x, y, rot in ((11300, -1150, (0, -25, 90)), (9400, 1700, (0, -25, 0)), (13800, 1350, (0, -25, 90))):
-        out.append(("rect", x, y, -150, dict(rotation=rot, intensity=18.0, attenuation_radius=1800.0, source_width=160.0,
-                                             source_height=130.0, barn_door_angle=40.0, volumetric_scattering_intensity=25.0,
-                                             cast_volumetric_shadow=True, color=moon)))
-    out.append(("directional", -400, 0, 600, dict(rotation=(0, -25, 0), intensity=0.6, color=(160, 180, 255),
-                                                 light_source_angle=1.0, volumetric_scattering_intensity=2.0)))
-    out.append(("sky", 7000, 0, 800, dict(intensity=0.2)))
-    out.append(("fog", 7000, 0, -400, dict()))
-    return out
+# la Cama: un brillo rojizo muy tenue bajo ella, como si respirase (x, y, z, cd, alcance, color)
+EXTRA_LIGHTS = [(11400, 0, -330, 3.0, 600.0, (255, 90, 110))]
 
 
 # ------------------------------------------------------------------------------------------
@@ -414,143 +371,6 @@ def luces(layout):
 
 def log(msg):
     unreal.log("[Dreaming] " + msg)
-
-
-def _color(rgb):
-    # ojo: unreal.Color se construye en orden B, G, R, A; con nombres no hay confusión
-    return unreal.Color(r=rgb[0], g=rgb[1], b=rgb[2], a=255)
-
-
-def _set(obj, props, what):
-    for k, v in props.items():
-        try:
-            obj.set_editor_property(k, v)
-        except Exception as exc:  # una propiedad que no exista en esta versión no debe parar el montaje
-            unreal.log_warning("[Dreaming] %s.%s: %s" % (what, k, exc))
-
-
-def make_flicker(name, speeds, base):
-    """Función de luz que parpadea: suma de senos a distintas velocidades; casi siempre a tope, con caídas
-    bruscas de vez en cuando (la bombilla que falla). base es lo que queda encendido en la caída."""
-    path = MAT_DIR + "/" + name
-    eal = unreal.EditorAssetLibrary
-    if eal.does_asset_exist(path):
-        return eal.load_asset(path)
-    mel = unreal.MaterialEditingLibrary
-    tools = unreal.AssetToolsHelpers.get_asset_tools()
-    mat = tools.create_asset(name, MAT_DIR, unreal.Material, unreal.MaterialFactoryNew())
-    mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_LIGHT_FUNCTION)
-    time = mel.create_material_expression(mat, unreal.MaterialExpressionTime, -1200, 0)
-    total = None
-    for i, sp in enumerate(speeds):
-        mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1000, i * 120)
-        mul.set_editor_property("const_b", sp)
-        mel.connect_material_expressions(time, "", mul, "A")
-        sn = mel.create_material_expression(mat, unreal.MaterialExpressionSine, -850, i * 120)
-        mel.connect_material_expressions(mul, "", sn, "")
-        if total is None:
-            total = sn
-        else:
-            add = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -700, i * 120)
-            mel.connect_material_expressions(total, "", add, "A")
-            mel.connect_material_expressions(sn, "", add, "B")
-            total = add
-    # (suma + umbral) * 3, recortado a 0..1: encendida casi siempre y caídas secas cuando los senos coinciden
-    shift = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -550, 0)
-    shift.set_editor_property("const_b", len(speeds) * 0.72)
-    mel.connect_material_expressions(total, "", shift, "A")
-    sharp = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -420, 0)
-    sharp.set_editor_property("const_b", 3.0)
-    mel.connect_material_expressions(shift, "", sharp, "A")
-    sat = mel.create_material_expression(mat, unreal.MaterialExpressionSaturate, -300, 0)
-    mel.connect_material_expressions(sharp, "", sat, "")
-    lerp = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -150, 0)
-    lerp.set_editor_property("const_a", base)
-    lerp.set_editor_property("const_b", 1.0)
-    mel.connect_material_expressions(sat, "", lerp, "Alpha")
-    mel.connect_material_property(lerp, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.recompile_material(mat)
-    eal.save_loaded_asset(mat)
-    return mat
-
-
-def _post_process(actors):
-    """Posproceso lúgubre: exposición baja y estable, frío, algo desaturado, viñeta marcada y grano."""
-    a = actors.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(7000, 0, 0), unreal.Rotator(0, 0, 0))
-    a.set_editor_property("unbound", True)
-    s = a.get_editor_property("settings")
-    values = {
-        "dynamic_global_illumination_method": unreal.DynamicGlobalIlluminationMethod.LUMEN,
-        "reflection_method": unreal.ReflectionMethod.LUMEN,
-        "lumen_scene_lighting_quality": 2.0,
-        "lumen_final_gather_quality": 2.0,
-        # que la oscuridad se quede oscura: el ojo no se acostumbra del todo
-        "auto_exposure_bias": -0.4,
-        "auto_exposure_min_brightness": 0.25,
-        "auto_exposure_max_brightness": 1.5,
-        "auto_exposure_speed_up": 1.5,
-        "auto_exposure_speed_down": 0.8,
-        "bloom_intensity": 0.5,
-        "bloom_threshold": 1.2,
-        "vignette_intensity": 0.6,
-        "white_temp": 7400.0,
-        "color_saturation": unreal.Vector4(0.9, 0.9, 1.0, 0.82),
-        "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 1.15),
-        "color_gamma_shadows": unreal.Vector4(0.95, 0.95, 1.05, 1.0),
-        "film_toe": 0.6,
-        "film_grain_intensity": 0.14,
-        "scene_fringe_intensity": 0.6,
-        "ambient_occlusion_intensity": 0.75,
-        "ambient_occlusion_radius": 100.0,
-    }
-    for k, v in values.items():
-        try:
-            s.set_editor_property(k, v)
-            s.set_editor_property("override_" + k, True)
-        except Exception as exc:
-            unreal.log_warning("[Dreaming] Posproceso %s: %s" % (k, exc))
-    a.set_editor_property("settings", s)
-    a.set_actor_label("PP_Casa")
-    return a
-
-
-def _spawn_light(actors, kind, x, y, z, cfg, flicker_mats):
-    V = unreal.Vector
-    cfg = dict(cfg)
-    rot = unreal.Rotator(*cfg.pop("rotation", (0, 0, 0)))
-    color = cfg.pop("color", None)
-    flicker = cfg.pop("flicker", False)
-    if kind == "fog":
-        a = actors.spawn_actor_from_class(unreal.ExponentialHeightFog, V(x, y, z), rot)
-        c = a.get_component_by_class(unreal.ExponentialHeightFogComponent)
-        _set(c, dict(fog_density=0.02, fog_height_falloff=0.15,
-                     fog_inscattering_luminance=unreal.LinearColor(0.028, 0.022, 0.06, 1),
-                     enable_volumetric_fog=True, volumetric_fog_extinction_scale=0.8,
-                     volumetric_fog_scattering_distribution=0.75,
-                     volumetric_fog_albedo=_color((200, 195, 235))), "Niebla")
-        return a
-    if kind == "sky":
-        a = actors.spawn_actor_from_class(unreal.SkyLight, V(x, y, z), rot)
-        c = a.get_component_by_class(unreal.SkyLightComponent)
-        c.set_mobility(unreal.ComponentMobility.MOVABLE)
-        _set(c, dict(intensity=cfg["intensity"], light_color=_color((140, 150, 200)),
-                     lower_hemisphere_color=unreal.LinearColor(0.02, 0.02, 0.035, 1)), "Cielo")
-        return a
-    cls, comp = {
-        "point": (unreal.PointLight, unreal.PointLightComponent),
-        "rect": (unreal.RectLight, unreal.RectLightComponent),
-        "directional": (unreal.DirectionalLight, unreal.DirectionalLightComponent),
-    }[kind]
-    a = actors.spawn_actor_from_class(cls, V(x, y, z), rot)
-    c = a.get_component_by_class(comp)
-    c.set_mobility(unreal.ComponentMobility.MOVABLE)  # todo con Lumen, sin luz precalculada (y el parpadeo)
-    if color:
-        cfg["light_color"] = _color(color)
-    _set(c, cfg, kind)
-    if flicker and flicker_mats:
-        mat = flicker_mats[(int(x) + int(y)) % len(flicker_mats)]
-        _set(c, dict(light_function_material=mat), "Parpadeo")
-    return a
 
 
 def _north_hole(actors):
@@ -570,6 +390,18 @@ def _north_hole(actors):
         visual.set_relative_location(unreal.Vector(0, 0, 100), False, False)  # el embudo, a ras de suelo
     a.set_actor_label("Agujero_AlaNorte")
     return a
+
+
+def _luz():
+    """tools/unreal/dreaming_luz.py, junto a este script."""
+    import importlib
+    import os
+    import sys
+    here = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "tools", "unreal")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import dreaming_luz
+    return importlib.reload(dreaming_luz)
 
 
 def build_level():
@@ -620,20 +452,8 @@ def build_level():
     for name in sorted(missing):
         unreal.log_warning("[Dreaming] Falta %s/%s (¿has ejecutado importar_dreaming.py?)" % (GAME, name))
 
-    flicker_mats = []
-    try:
-        flicker_mats = [make_flicker("M_LightFlicker_A", (1.3, 2.9, 7.7), 0.08),
-                        make_flicker("M_LightFlicker_B", (0.9, 3.7, 11.3), 0.2)]
-    except Exception as exc:
-        unreal.log_warning("[Dreaming] No pude crear el parpadeo de las bombillas: %s" % exc)
-    for kind, x, y, z, cfg in luces(everything):
-        a = _spawn_light(actors, kind, x, y, z, cfg, flicker_mats)
-        if a is not None:
-            a.set_folder_path("Casa/Luces")
-            spawned.append(a)
-    pp = _post_process(actors)
-    pp.set_folder_path("Casa/Luces")
-    spawned.append(pp)
+    # luces, niebla y posproceso: la receta común (exposición fija, relleno parejo, sin parpadeos)
+    luces = _luz().iluminar(TAG, EXTRA_LIGHTS)  # ya llevan la etiqueta
 
     hole = _north_hole(actors)
     if hole:
@@ -654,7 +474,7 @@ def build_level():
     else:
         unreal.log_warning("[Dreaming] DreamAtticGameMode no está compilado: compila el proyecto y vuelve a ejecutar")
     les.save_current_level()
-    log("Casa montada en %s (%d actores, %d mallas que faltan)" % (LEVEL, len(spawned), len(missing)))
+    log("Casa montada en %s (%d actores, %d luces, %d mallas que faltan)" % (LEVEL, len(spawned), len(luces), len(missing)))
 
 
 if __name__ == "__main__" and unreal is not None:

@@ -26,8 +26,8 @@ la geometría, el atrezo, las luces y el agujero nuevo del ala norte.
 
 | Zona | Dónde (cm) | Qué hay |
 |---|---|---|
-| Desván | X 0..7200, Y ±300, Z 0 | Pasillo de 72 m bajo el tejado, trastos alternando de lado y muebles tapados con sábanas al fondo |
-| Sala del Matón | X 7200..9200, Y ±1200 | El suelo roto del agujero en el centro |
+| Desván | X 0..7200, Y ±300, Z 0 | Pasillo bajo el tejado, trastos alternando de lado y muebles tapados con sábanas al fondo |
+| Tramo del Matón | X 7200..9200, Y ±300 | El mismo pasillo: el Matón sale al paso y detrás tiene el agujero (3,2 m) pegado a la pared; se bordea por el otro lado |
 | Rellano y trampilla | X 9200..9875 | La escalera de mano baja 4 m a la casa |
 | Habitación | X 10200..12400, Y ±1200, Z -400 | La Cama en el centro, ventana con luna, estantería, escritorio, juguetes tirados y dos agujeros cerrados en el suelo, como en Dreamed |
 | Pasillo de la casa | X 9350..14650, Y 1300..2100 | La primera lucecita enfrente de la puerta, ventanas al oeste y al sur, la puerta del baño |
@@ -36,20 +36,25 @@ la geometría, el atrezo, las luces y el agujero nuevo del ala norte.
 Las puertas del ala norte y la escalera están cerradas: son los sitios a los que se podrá ir cuando haya más casa.
 El agujero del ala norte deja 2,4 m a cada lado, para cruzar con cuidado o para tirar a alguien dentro.
 
-## Ambientación
+## Luz
 
-- **La casa a oscuras:** bombillas tenues (algunas casi apagadas) y un relleno frío muy suave para leer el suelo.
-- **Bombillas que fallan:** cuatro parpadean con una función de luz (`M_LightFlicker_A` y `_B`, en
-  `Dreaming/Materials`). Están en el desván, en la sala del Matón, en el pasillo y en el ala norte.
-- **Luna fría** por la ventana de la habitación y las dos del pasillo, con haz en la niebla.
-- **La Cama respira:** un brillo rojizo muy tenue bajo ella.
-- **Niebla volumétrica** morada y más densa.
-- **Posproceso:** exposición baja (la oscuridad no se aclara del todo), color frío y algo desaturado, más
-  contraste, viñeta marcada, grano de película y una pizca de aberración cromática.
-- La **lucecita de enchufe** queda como el único punto cálido del pasillo: se ve que es el sitio seguro.
+La luz sale de una receta común, [`tools/unreal/dreaming_luz.py`](../../tools/unreal/dreaming_luz.py), que usan
+`importar_dreaming.py` (L_Desvan) y `montar_casa.py` (L_Casa). Para volver a iluminar un nivel ya montado sin tocar
+nada más: ábrelo y ejecuta `tools/unreal/reiluminar.py`.
 
-Para retocarlo: las intensidades y colores están en `luces()` y `_post_process()`; qué bombillas parpadean o
-quedan tenues, en `FLICKER` y `DIM`.
+- **Exposición fija:** sin autoexposición, la imagen ya no pasa de oscura a quemada al moverse o girar la cámara.
+- **Relleno parejo:** una luz fría, suave y sin sombras cada 6 m de suelo, para que no haya zonas negras entre bombillas.
+- **Bombillas cálidas** con poco alcance y sombras suaves. Ninguna parpadea.
+- **Luna** por cada ventana (las que tienen `SM_MoonBeam`), con un haz discreto.
+- **Sin efectos de demo:** sin destellos de lente, aberración cromática, grano ni desenfoque de movimiento; bloom mínimo
+  y niebla muy ligera.
+- **Color propio:** sombras índigo y luces crema, como la paleta de Dreamed, menos contraste "de película" y el
+  posproceso `M_PP_Dreamed`, que agrupa la luz en bandas suaves, como el sombreado por bloques del pixel art.
+- La **lucecita de enchufe** del pasillo sigue siendo el punto cálido y seguro, y la Cama tiene un brillo rojizo tenue.
+
+Todo se retoca en `AJUSTES`, arriba del todo en `dreaming_luz.py`: `exposicion` (más alto = más claro), la fuerza de
+las bombillas y del relleno, la luna, las bandas (`0` las quita) y la niebla. En el editor también se puede probar en
+vivo en el volumen `PP_Dreaming` (*Exposure > Exposure Compensation*) y en el material `M_PP_Dreamed` (parámetros `Bandas` y `Niveles`).
 
 ## Comprobar la disposición sin Unreal
 
