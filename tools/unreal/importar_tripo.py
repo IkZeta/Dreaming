@@ -5,6 +5,8 @@ Cómo usarlo (con el proyecto abierto en el editor):
 
 Lee Art/FBX/Tripo/<Categoria>/SM_<Nombre>.fbx y crea /Game/Dreaming/Tripo/<Categoria>/SM_<Nombre> como Static Mesh,
 con sus texturas (T_...) y materiales (M_...) al lado, que vienen incrustados en el FBX.
+Los que empiezan por SK_ (personajes riggeados en Tripo) se importan como Skeletal Mesh, con su esqueleto
+(SK_<Nombre>_Skeleton) y su Physics Asset; si llevan animaciones, también se importan.
 Los FBX están en centímetros, igual que los de importar_dreaming.py: escala 1 y sin convertir unidades.
 Se puede volver a ejecutar: reimporta y sobrescribe.
 """
@@ -32,7 +34,40 @@ def _set_cvar(cmd):
         pass
 
 
+def is_skeletal(fbx):
+    return os.path.basename(fbx).upper().startswith("SK_")
+
+
+def make_skeletal_task(fbx, dest):
+    ui = unreal.FbxImportUI()
+    ui.set_editor_property("automated_import_should_detect_type", False)
+    ui.set_editor_property("import_mesh", True)
+    ui.set_editor_property("import_as_skeletal", True)
+    ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    ui.set_editor_property("import_materials", True)
+    ui.set_editor_property("import_textures", True)
+    ui.set_editor_property("import_animations", True)
+    ui.set_editor_property("create_physics_asset", True)
+    sk = ui.skeletal_mesh_import_data
+    sk.set_editor_property("import_morph_targets", True)
+    sk.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    sk.set_editor_property("import_uniform_scale", 1.0)
+    sk.set_editor_property("convert_scene_unit", False)
+    ui.anim_sequence_import_data.set_editor_property("import_uniform_scale", 1.0)
+    ui.anim_sequence_import_data.set_editor_property("convert_scene_unit", False)
+    t = unreal.AssetImportTask()
+    t.filename = fbx
+    t.destination_path = dest
+    t.automated = True
+    t.replace_existing = True
+    t.save = False
+    t.options = ui
+    return t
+
+
 def make_task(fbx, dest):
+    if is_skeletal(fbx):
+        return make_skeletal_task(fbx, dest)
     ui = unreal.FbxImportUI()
     ui.set_editor_property("automated_import_should_detect_type", False)
     ui.set_editor_property("import_mesh", True)
