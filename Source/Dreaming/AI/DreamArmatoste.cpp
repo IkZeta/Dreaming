@@ -277,10 +277,10 @@ void ADreamArmatoste::BuildPlaceholderShelf()
 	const float Radius = Capsule->GetUnscaledCapsuleRadius();
 	const float HalfHeight = Capsule->GetUnscaledCapsuleHalfHeight();
 
-	auto AddPiece = [this, Capsule](UStaticMesh* Mesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color) -> UStaticMeshComponent*
+	auto AddPiece = [this, Capsule](UStaticMesh* PieceMesh, const FVector& Location, const FVector& Scale, const FLinearColor& Color) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this);
-		Piece->SetStaticMesh(Mesh);
+		Piece->SetStaticMesh(PieceMesh);
 		Piece->SetupAttachment(Capsule);
 		Piece->SetRelativeLocation(Location);
 		Piece->SetRelativeScale3D(Scale);

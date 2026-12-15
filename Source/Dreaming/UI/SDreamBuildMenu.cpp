@@ -20,11 +20,11 @@
 
 namespace
 {
-	const FLinearColor MenuText(0.95f, 0.92f, 0.85f);
-	const FLinearColor MenuDim(0.6f, 0.58f, 0.55f);
-	const FLinearColor MenuWarm(1.f, 0.82f, 0.5f);
-	const FLinearColor MenuGood(0.55f, 0.85f, 1.f);
-	const FLinearColor MenuBad(0.9f, 0.4f, 0.4f);
+	const FLinearColor BuildMenuText(0.95f, 0.92f, 0.85f);
+	const FLinearColor BuildMenuDim(0.6f, 0.58f, 0.55f);
+	const FLinearColor BuildMenuWarm(1.f, 0.82f, 0.5f);
+	const FLinearColor BuildMenuGood(0.55f, 0.85f, 1.f);
+	const FLinearColor BuildMenuBad(0.9f, 0.4f, 0.4f);
 
 	FText Pct(float Value)
 	{
@@ -78,7 +78,7 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 
 	auto Header = [HeaderFont](const FText& Text)
 	{
-		return SNew(STextBlock).Font(HeaderFont).ColorAndOpacity(MenuWarm).Text(Text);
+		return SNew(STextBlock).Font(HeaderFont).ColorAndOpacity(BuildMenuWarm).Text(Text);
 	};
 
 	ChildSlot
@@ -102,19 +102,19 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 					SNew(SHorizontalBox)
 					+ SHorizontalBox::Slot().FillWidth(1.f)
 					[
-						SNew(STextBlock).Font(TitleFont).ColorAndOpacity(MenuWarm)
+						SNew(STextBlock).Font(TitleFont).ColorAndOpacity(BuildMenuWarm)
 						.Text(LOCTEXT("Title", "Equipment"))
 					]
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
-						SNew(STextBlock).Font(HeaderFont).ColorAndOpacity(MenuText)
+						SNew(STextBlock).Font(HeaderFont).ColorAndOpacity(BuildMenuText)
 						.Text_Lambda([this]() { return GetLoadText(); })
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 2.f, 0.f, 12.f)
 				[
 					SNew(STextBlock).Font(BodyFont).AutoWrapText(true)
-					.ColorAndOpacity_Lambda([this]() { return FSlateColor(LastMessage.IsEmpty() ? MenuDim : MenuGood); })
+					.ColorAndOpacity_Lambda([this]() { return FSlateColor(LastMessage.IsEmpty() ? BuildMenuDim : BuildMenuGood); })
 					.Text_Lambda([this]()
 					{
 						if (!LastMessage.IsEmpty())
@@ -185,7 +185,7 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 						]
 						+ SScrollBox::Slot().Padding(0.f, 0.f, 0.f, 14.f)
 						[
-							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(MenuText).AutoWrapText(true)
+							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(BuildMenuText).AutoWrapText(true)
 							.Text_Lambda([this]() { return GetWeaponSummaryText(); })
 						]
 						+ SScrollBox::Slot().Padding(0.f, 0.f, 0.f, 6.f)
@@ -194,7 +194,7 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 						]
 						+ SScrollBox::Slot().Padding(0.f, 0.f, 0.f, 14.f)
 						[
-							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(MenuText).AutoWrapText(true)
+							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(BuildMenuText).AutoWrapText(true)
 							.Text_Lambda([this]() { return GetDefenseSummaryText(); })
 						]
 						+ SScrollBox::Slot().Padding(0.f, 0.f, 0.f, 6.f)
@@ -203,7 +203,7 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 						]
 						+ SScrollBox::Slot()
 						[
-							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(MenuText).AutoWrapText(true)
+							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(BuildMenuText).AutoWrapText(true)
 							.Text_Lambda([this]() { return GetEffectsSummaryText(); })
 						]
 					]
@@ -219,7 +219,7 @@ void SDreamBuildMenu::Construct(const FArguments& InArgs)
 					]
 					+ SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center)
 					[
-						SNew(STextBlock).Font(BodyFont).ColorAndOpacity(MenuDim)
+						SNew(STextBlock).Font(BodyFont).ColorAndOpacity(BuildMenuDim)
 						.Text_Lambda([this]()
 						{
 							const ADreamHUD* HUD = OwnerHUD.Get();
@@ -301,7 +301,7 @@ void SDreamBuildMenu::RebuildLists()
 	{
 		WeaponList->AddSlot().AutoHeight().Padding(0.f, 8.f, 0.f, 4.f)
 		[
-			SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15)).ColorAndOpacity(MenuWarm)
+			SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15)).ColorAndOpacity(BuildMenuWarm)
 			.Text(LOCTEXT("ChestTitle", "Toy chest (weighs nothing)"))
 		];
 		for (UDreamWeaponData* Weapon : Build->StoredWeapons)
@@ -340,7 +340,7 @@ void SDreamBuildMenu::RebuildLists()
 	{
 		StickerList->AddSlot().AutoHeight()
 		[
-			SNew(STextBlock).Font(SmallFont).ColorAndOpacity(MenuDim).AutoWrapText(true)
+			SNew(STextBlock).Font(SmallFont).ColorAndOpacity(BuildMenuDim).AutoWrapText(true)
 			.Text(LOCTEXT("NoStickers", "No stickers yet. They are hidden all over the house."))
 		];
 	}
@@ -438,7 +438,7 @@ TSharedRef<SWidget> SDreamBuildMenu::MakeWeaponRow(UDreamWeaponData* Weapon)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(12.f, 2.f, 0.f, 0.f)
 		[
-			SNew(STextBlock).Font(SmallFont).ColorAndOpacity(MenuDim).AutoWrapText(true)
+			SNew(STextBlock).Font(SmallFont).ColorAndOpacity(BuildMenuDim).AutoWrapText(true)
 			.Text(FText::Format(LOCTEXT("WeaponInfoFmt", "{0} · weight {1}"),
 				Weapon->WeaponCategory == EDreamWeaponCategory::Magic ? LOCTEXT("CatMagic", "Magic") : LOCTEXT("CatEnergy", "Energy"),
 				Num(Weapon->Weight)))
@@ -520,12 +520,12 @@ TSharedRef<SWidget> SDreamBuildMenu::MakeStickerRow(UDreamStickerData* Sticker)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 14))
-				.ColorAndOpacity(bEquipped ? MenuGood : MenuText)
+				.ColorAndOpacity(bEquipped ? BuildMenuGood : BuildMenuText)
 				.Text(bEquipped ? FText::Format(LOCTEXT("StickerOnFmt", "* {0}"), Sticker->DisplayName) : Sticker->DisplayName)
 			]
 			+ SVerticalBox::Slot().AutoHeight()
 			[
-				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(MenuDim).AutoWrapText(true)
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular", 12)).ColorAndOpacity(BuildMenuDim).AutoWrapText(true)
 				.Text(FText::Join(FText::FromString(TEXT(", ")), Effects))
 			]
 		];
