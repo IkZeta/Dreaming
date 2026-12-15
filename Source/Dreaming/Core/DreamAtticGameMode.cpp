@@ -1,5 +1,6 @@
 #include "Core/DreamAtticGameMode.h"
 
+#include "AI/DreamFoox.h"
 #include "Characters/DreamEnemyCharacter.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
@@ -156,7 +157,7 @@ void ADreamAtticGameMode::BuildGeometry()
 ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, float Yaw)
 {
 	FTransform T(FRotator(0.f, Yaw, 0.f), Location, FVector(0.75f));
-	ADreamEnemyCharacter* Foox = GetWorld()->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	ADreamEnemyCharacter* Foox = GetWorld()->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamFoox::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (Foox)
 	{
 		SetupEnemyModel(Foox, DreamAssets::Foox, 40.f, 52.f, T);

@@ -106,6 +106,12 @@ bool ADreamEnemyCharacter::CanTakeAttackSlot() const
 	return Attacking < MaxSimultaneousAttackers;
 }
 
+void ADreamEnemyCharacter::MarkGroupAttack()
+{
+	GLastGroupAttackWorld = GetWorld();
+	GLastGroupAttackTime = GetWorld()->GetTimeSeconds();
+}
+
 void ADreamEnemyCharacter::FaceTowards(const FVector& Direction, float DeltaSeconds, float DegreesPerSecond)
 {
 	if (Direction.IsNearlyZero())
