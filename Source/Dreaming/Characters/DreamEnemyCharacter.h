@@ -96,7 +96,7 @@ public:
 	float CorpseDuration = 4.f;
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Enemy")
-	void ResetEnemy();
+	virtual void ResetEnemy();
 
 	/** Está peleando con el jugador (lo ha visto y no ha perdido su rastro). */
 	UFUNCTION(BlueprintPure, Category = "Dreaming|AI")
@@ -119,7 +119,14 @@ private:
 	void HandleWorldReset();
 
 	void HideCorpse();
-	void TickSimpleAI(float DeltaSeconds);
+
+protected:
+	// --- Piezas de la IA que reutilizan los enemigos con patrones (AI/DreamPatternEnemy) ---
+
+	virtual void TickSimpleAI(float DeltaSeconds);
+
+	/** Apunta que este enemigo acaba de atacar: así el resto del grupo espera un poco antes de atacar. */
+	void MarkGroupAttack();
 
 	void FaceTowards(const FVector& Direction, float DeltaSeconds, float DegreesPerSecond);
 	bool IsOutsideLeash(const FVector& PlayerLocation) const;

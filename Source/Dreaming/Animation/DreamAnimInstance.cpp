@@ -39,6 +39,7 @@ namespace
 		case EDreamAnim::ClimbLadder: return TEXT("ClimbLadder");
 		case EDreamAnim::Appear: return TEXT("Appear");
 		case EDreamAnim::Vanish: return TEXT("Vanish");
+		case EDreamAnim::Grab: return TEXT("Grab");
 		default: return TEXT("");
 		}
 	}

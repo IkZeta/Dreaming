@@ -40,6 +40,8 @@ enum class EDreamAnim : uint8
 	/** El gato sale de su nube / se mete en ella. */
 	Appear,
 	Vanish,
+	/** Agarrar con un brazo (la Cama: estira la pinza, levanta y lanza). */
+	Grab,
 	/** Ninguna (valor por defecto de NextLoop). */
 	None,
 	MAX UMETA(Hidden)

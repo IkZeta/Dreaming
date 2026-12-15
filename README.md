@@ -28,6 +28,7 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |
 | Arena de pruebas | `ADreamTestArenaGameMode` | Todo a la vez, también por código |
 | Enemigos | `ADreamEnemyCharacter` | IA simple, recompensa (también si caen por un agujero), reaparecen al descansar. Variante acorazada que solo muere en un agujero |
+| IA de enemigos y jefes | `ADreamPatternEnemy` y `ADreamFoox`, `ADreamMaton`, `ADreamArmatoste`, `ADreamBedBoss` | Repertorio de golpes con aviso, combos, fases, súper armadura, esquivas y uso de los agujeros. La Cama abre agujeros y puede caerse en ellos. Ver [`docs/IA_ENEMIGOS.md`](docs/IA_ENEMIGOS.md) y la arena `DreamEnemyArenaGameMode` |
 
 ## Probar ya
 
