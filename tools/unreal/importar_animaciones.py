@@ -53,14 +53,20 @@ def skeleton_of(mesh_paths):
 
 
 def drop_other_skeleton(anim_path, skeleton):
-    """Una animación ya importada sobre otro esqueleto no se puede reimportar encima: se borra antes."""
+    """Una animación ya importada sobre otro esqueleto no se puede reimportar encima: se aparta a
+    /Game/Dreaming/Anims/_OtroEsqueleto/<Personaje> antes de importar la nueva. (Borrarla y volver a crearla en la
+    misma ejecución hace que Unreal intente recargar el paquete borrado y se cuelgue.)"""
     if not EAL.does_asset_exist(anim_path):
         return
     anim = EAL.load_asset(anim_path)
     old = anim.get_editor_property("skeleton") if anim else None
     if old is not None and old.get_path_name() != skeleton.get_path_name():
-        EAL.delete_asset(anim_path)
-        log("%s era de otro esqueleto: se vuelve a importar" % anim_path.split("/")[-1])
+        folder, name = anim_path.rsplit("/", 1)
+        dest = GAME + "/Anims/_OtroEsqueleto/" + folder.rsplit("/", 1)[-1] + "/" + name
+        if EAL.does_asset_exist(dest):
+            EAL.delete_asset(dest)
+        EAL.rename_asset(anim_path, dest)
+        log("%s era de otro esqueleto: apartada en %s" % (name, dest))
 
 
 def make_task(fbx, dest, skeleton):
