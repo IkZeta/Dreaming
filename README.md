@@ -14,12 +14,13 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 |---|---|---|
 | Stats, nivel, vida, estamina, lucidez, postura | `UDreamAttributeComponent` | 6 stats con soft caps; coste de nivel creciente |
 | Realidad fragmentada (las "almas") | `ADreamPlayerCharacter` + `ADreamRealityPickup` | Se pierde al morir y queda una mancha; si mueres otra vez antes de recogerla, desaparece |
-| Lucecitas de enchufe (las "hogueras") | `ADreamNightLight` | Al interactuar sale un menú: Descansar (recupera todo, punto de reaparición, reinicia a los enemigos), Subir de nivel (aparece el gato) y Levantarse |
+| Lucecitas de enchufe (las "hogueras") | `ADreamNightLight` | Al interactuar sale un menú: Descansar (recupera todo, punto de reaparición, reinicia a los enemigos), Subir de nivel (aparece el gato), Viajar (a otra lucecita encendida) y Levantarse |
+| Partida guardada | `UDreamSaveSubsystem` + `UDreamSaveGame` | Autoguardado en lucecitas, al subir de nivel, al morir y al recoger la mancha. Continuar con `-DreamContinue`, `bRestoreSaveOnStart` en el GameMode o `Dreaming.Load` en la consola |
 | Armas mágicas y de energía | `UDreamWeaponData` + `ADreamProjectile` | Daño base, escalado por letras (E–S), requisitos, empuje, postura, coste |
 | Combate | `ADreamCharacterBase`, `ADreamPlayerCharacter` | Ataque ligero/pesado, especial por arma con carga (bate: 2 golpes, barrido con empuje), bloqueo y parry, voltereta con invulnerabilidad, fijar objetivo y cambiar entre enemigos. Sin salto |
 | Escalera de mano | `ADreamLadder` | Se interactúa abajo o arriba y Kroker sube o baja solo (la trampilla del desván) |
 | Empujes | `ADreamCharacterBase::ReceiveDreamHit` | Resistencia al empuje; con la postura rota salen volando |
-| Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate |
+| Agujeros del sueño | `ADreamHole` | Muerte instantánea al caer. Pueden abrirse y cerrarse en combate; cerrados enseñan una tapa que tiembla 1 s antes de abrirse. Se pueden sellar para siempre (se guarda) |
 | Gotas para los ojos (el "estus") | `ADreamPlayerCharacter::TryUseEyeDrops` | Las regala el gato tras la primera subida de nivel. 3 cargas que se rellenan al descansar |
 | Modelos de Blender | `DreamAssets` (Core/DreamAssets.h) | Kroker, Foox, Matón, Armatoste, cama, gato, armas, lucecita, agujero y mancha se cargan por ruta (/Game/Dreaming/...). Si un asset no está, se usan las formas provisionales |
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel del gato a lo Dark Souls (reparto pendiente, previsualización y confirmar), navegable con mando |

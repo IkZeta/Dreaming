@@ -64,6 +64,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "NightLight")
 	FText LightName;
 
+	/**
+	 * Identificador para la partida guardada. Ponle uno fijo (p. ej. "Casa_Pasillo") a las lucecitas de los mapas:
+	 * si se deja vacío se usa su posición, así que moverla haría que una partida vieja no la reconozca.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "NightLight")
+	FName LightId;
+
+	UFUNCTION(BlueprintPure, Category = "NightLight")
+	FName GetLightId() const;
+
+	/** Nombre para los menús: LightName o, si no tiene, "Lucecita". */
+	UFUNCTION(BlueprintPure, Category = "NightLight")
+	FText GetDisplayName() const;
+
+	/** Lucecitas encendidas del mundo, ordenadas por nombre (para el menú de viaje). */
+	UFUNCTION(BlueprintCallable, Category = "NightLight", meta = (WorldContext = "WorldContextObject"))
+	static TArray<ADreamNightLight*> GetLitNightLights(const UObject* WorldContextObject);
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "NightLight")
 	bool bLit = false;
 

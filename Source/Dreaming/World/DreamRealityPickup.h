@@ -6,6 +6,7 @@
 
 class USphereComponent;
 class UStaticMeshComponent;
+class UPointLightComponent;
 
 /**
  * Realidad fragmentada perdida al morir.
@@ -25,6 +26,17 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Reality")
 	TObjectPtr<UStaticMeshComponent> Visual;
 
+	/** Brillo que late para que la mancha se vea de lejos (lo que brilla es lo que importa). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Reality")
+	TObjectPtr<UPointLightComponent> Glow;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reality")
+	float GlowIntensity = 900.f;
+
+	/** Latidos por segundo del brillo. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reality")
+	float PulseRate = 0.8f;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Reality")
 	int32 Amount = 0;
 
@@ -33,6 +45,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION()
 	void HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp,

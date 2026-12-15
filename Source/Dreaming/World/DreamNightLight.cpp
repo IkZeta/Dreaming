@@ -6,6 +6,10 @@
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Save/DreamSaveSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -124,6 +128,48 @@ void ADreamNightLight::Light()
 	bLit = true;
 	UpdateGlow();
 	OnLit();
+	UDreamSaveSubsystem::RequestAutosave(this);
+}
+
+FName ADreamNightLight::GetLightId() const
+{
+	if (!LightId.IsNone())
+	{
+		return LightId;
+	}
+	// Por posición (redondeada a 10 cm): vale igual para las colocadas en el mapa y para las creadas por código.
+	const FVector L = GetActorLocation();
+	return FName(*FString::Printf(TEXT("NL_%d_%d_%d"),
+		FMath::RoundToInt(L.X / 10.f), FMath::RoundToInt(L.Y / 10.f), FMath::RoundToInt(L.Z / 10.f)));
+}
+
+FText ADreamNightLight::GetDisplayName() const
+{
+	return LightName.IsEmpty() ? LOCTEXT("DefaultName", "Night light") : LightName;
+}
+
+TArray<ADreamNightLight*> ADreamNightLight::GetLitNightLights(const UObject* WorldContextObject)
+{
+	TArray<ADreamNightLight*> Result;
+	UWorld* World = (GEngine && WorldContextObject)
+		? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull)
+		: nullptr;
+	if (!World)
+	{
+		return Result;
+	}
+	for (TActorIterator<ADreamNightLight> It(World); It; ++It)
+	{
+		if (It->bLit)
+		{
+			Result.Add(*It);
+		}
+	}
+	Result.Sort([](const ADreamNightLight& A, const ADreamNightLight& B)
+	{
+		return A.GetDisplayName().CompareTo(B.GetDisplayName()) < 0;
+	});
+	return Result;
 }
 
 void ADreamNightLight::UpdateGlow()
