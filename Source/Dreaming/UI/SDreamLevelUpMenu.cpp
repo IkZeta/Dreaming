@@ -2,6 +2,7 @@
 
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamBuildComponent.h"
 #include "Combat/DreamWeaponData.h"
 #include "Styling/CoreStyle.h"
 #include "UI/DreamHUD.h"
@@ -77,6 +78,29 @@ void SDreamLevelUpMenu::Construct(const FArguments& InArgs)
 			[this]() { const UDreamAttributeComponent* A = GetAttributes(); return A ? RoundNumber(A->ComputeMaxLucidity(A->Stats)) : FText::GetEmpty(); },
 			[this]() { const UDreamAttributeComponent* A = GetAttributes(); return A ? RoundNumber(A->ComputeMaxLucidity(PendingStats)) : FText::GetEmpty(); })
 	];
+	// Efectos secundarios de los stats (ver UDreamBuildComponent::GetStatModifier).
+	auto StatEffectRow = [this](const FText& Label, EDreamModifier Modifier)
+	{
+		auto Format = [Modifier](float Value)
+		{
+			return DreamBuild::IsPercentModifier(Modifier)
+				? FText::Format(LOCTEXT("PctFmt", "+{0} %"), FText::AsNumber(FMath::RoundToInt(Value * 100.f)))
+				: FText::Format(LOCTEXT("FlatFmt", "+{0}"), FText::AsNumber(FMath::RoundToFloat(Value * 10.f) / 10.f));
+		};
+		return MakePreviewRow(Label,
+			[this, Modifier, Format]() { const UDreamAttributeComponent* A = GetAttributes(); return A ? Format(UDreamBuildComponent::GetStatModifier(Modifier, A->Stats)) : FText::GetEmpty(); },
+			[this, Modifier, Format]() { return Format(UDreamBuildComponent::GetStatModifier(Modifier, PendingStats)); });
+	};
+	PreviewList->AddSlot().AutoHeight()
+	[
+		MakePreviewRow(LOCTEXT("PrevLoad", "Max equip load"),
+			[this]() { const ADreamPlayerCharacter* P = GetPlayer(); return P && P->Build ? RoundNumber(P->Build->GetMaxEquipLoad()) : FText::GetEmpty(); },
+			[this]() { const ADreamPlayerCharacter* P = GetPlayer(); return P && P->Build ? RoundNumber(P->Build->GetMaxEquipLoadWithStats(PendingStats)) : FText::GetEmpty(); })
+	];
+	PreviewList->AddSlot().AutoHeight()[ StatEffectRow(LOCTEXT("PrevKnock", "Knockback (Str)"), EDreamModifier::KnockbackPct) ];
+	PreviewList->AddSlot().AutoHeight()[ StatEffectRow(LOCTEXT("PrevSpeed", "Attack speed (Dex)"), EDreamModifier::AttackSpeedPct) ];
+	PreviewList->AddSlot().AutoHeight()[ StatEffectRow(LOCTEXT("PrevKnockRes", "Push resistance (End)"), EDreamModifier::KnockbackResistance) ];
+	PreviewList->AddSlot().AutoHeight()[ StatEffectRow(LOCTEXT("PrevLucRegen", "Lucidity / s (Luc)"), EDreamModifier::LucidityRegen) ];
 	PreviewList->AddSlot().AutoHeight()
 	[
 		MakePreviewRow(LOCTEXT("PrevDamage", "Weapon damage"),
@@ -417,7 +441,10 @@ FText SDreamLevelUpMenu::GetWeaponDamageText(bool bPending) const
 	{
 		return FText::FromString(TEXT("-"));
 	}
-	return RoundNumber(Weapon->CalculateDamage(bPending ? PendingStats : A->Stats, false));
+	// Con la mejora, la cera y las pegatinas del arma (lo que pega de verdad).
+	const FDreamStatBlock& Stats = bPending ? PendingStats : A->Stats;
+	const float Damage = Player->Build ? Player->Build->ComputeWeaponHit(Weapon, false, Stats).GetTotalDamage() : Weapon->CalculateDamage(Stats, false);
+	return RoundNumber(Damage);
 }
 
 // --- Entrada ---------------------------------------------------------------------

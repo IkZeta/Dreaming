@@ -3,6 +3,8 @@
 #include "Core/DreamAssets.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamPajamaData.h"
+#include "Combat/DreamBuildComponent.h"
+#include "Combat/DreamStickerData.h"
 #include "Combat/DreamWeaponData.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -83,6 +85,17 @@ void ADreamItemPickup::Interact_Implementation(ADreamPlayerCharacter* Player)
 	{
 		Player->EquipPajama(Pajama);
 	}
+	if (Player->Build)
+	{
+		if (Sticker)
+		{
+			Player->Build->AddSticker(Sticker);
+		}
+		if (Crayon != EDreamInfusion::Standard)
+		{
+			Player->Build->UnlockInfusion(Crayon);
+		}
+	}
 
 	OnPickedUp(Player);
 	Destroy();
@@ -90,7 +103,8 @@ void ADreamItemPickup::Interact_Implementation(ADreamPlayerCharacter* Player)
 
 FText ADreamItemPickup::GetInteractionPrompt_Implementation() const
 {
-	const FText ItemName = Weapon ? Weapon->DisplayName : (Pajama ? Pajama->DisplayName : FText::GetEmpty());
+	const FText ItemName = Weapon ? Weapon->DisplayName : (Pajama ? Pajama->DisplayName
+		: (Sticker ? Sticker->DisplayName : (Crayon != EDreamInfusion::Standard ? DreamBuild::GetInfusionDisplayName(Crayon) : FText::GetEmpty())));
 	return FText::Format(LOCTEXT("PickUpFmt", "Pick up {0}"), ItemName);
 }
 

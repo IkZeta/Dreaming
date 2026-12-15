@@ -1,6 +1,7 @@
 #include "UI/SDreamHUDWidget.h"
 
 #include "Characters/DreamPlayerCharacter.h"
+#include "Combat/DreamBuildComponent.h"
 #include "Combat/DreamAttributeComponent.h"
 #include "Combat/DreamWeaponData.h"
 #include "Styling/CoreStyle.h"
@@ -269,7 +270,16 @@ FText SDreamHUDWidget::GetWeaponText() const
 		return FText::GetEmpty();
 	}
 	const UDreamWeaponData* Weapon = Player->GetEquippedWeapon();
-	const FText WeaponName = Weapon ? Weapon->DisplayName : LOCTEXT("Unarmed", "Bare hands");
+	FText WeaponName = Weapon ? Weapon->DisplayName : LOCTEXT("Unarmed", "Bare hands");
+	// Nivel de mejora del arma (+3...), si tiene.
+	if (Weapon && Player->Build)
+	{
+		const int32 Upgrade = Player->Build->GetWeaponState(Weapon).UpgradeLevel;
+		if (Upgrade > 0)
+		{
+			WeaponName = FText::Format(LOCTEXT("WeaponUpgradeFmt", "{0} +{1}"), WeaponName, FText::AsNumber(Upgrade));
+		}
+	}
 	const FText Kind = !Weapon ? FText::GetEmpty()
 		: (Weapon->WeaponCategory == EDreamWeaponCategory::Magic ? LOCTEXT("MagicTag", "(Magic)") : LOCTEXT("EnergyTag", "(Energy)"));
 

@@ -17,7 +17,9 @@ enum class EDreamLightMenuPage : uint8
 {
 	None,
 	Options,
-	LevelUp
+	LevelUp,
+	/** Equipo: mejorar armas, ceras, pegatinas y baúl (SDreamBuildMenu). */
+	Equipment
 };
 
 /** Estado visual de la barra de cada enemigo: tramo amarillo que se vacía con retraso y daño acumulado. */
@@ -79,6 +81,9 @@ public:
 
 	/** Opción "Subir de nivel": aparece el gato y se abre su menú. */
 	void OpenLevelUpPage();
+
+	/** Opción "Equipo": mejorar y pintar armas, pegatinas y baúl. */
+	void OpenEquipmentPage();
 
 	/** Desde el menú del gato vuelve a las opciones de la lucecita (el gato se va). */
 	void BackToNightLightOptions();

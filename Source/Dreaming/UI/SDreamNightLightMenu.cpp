@@ -76,6 +76,16 @@ void SDreamNightLightMenu::Construct(const FArguments& InArgs)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
 				[
+					MakeOption(LOCTEXT("Equipment", "Equipment"), [this]()
+					{
+						if (ADreamHUD* HUD = OwnerHUD.Get())
+						{
+							HUD->OpenEquipmentPage();
+						}
+					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+				[
 					MakeOption(LOCTEXT("StandUp", "Stand up"), [this]()
 					{
 						if (ADreamHUD* HUD = OwnerHUD.Get())
