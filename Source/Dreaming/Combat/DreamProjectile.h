@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Combat/DreamBuildTypes.h"
 #include "DreamProjectile.generated.h"
 
 class USphereComponent;
@@ -17,8 +18,18 @@ class DREAMING_API ADreamProjectile : public AActor
 public:
 	ADreamProjectile();
 
-	/** Lo rellena el arma al disparar. */
+	/** Lo rellena el arma al disparar (todo el daño cuenta como mágico). */
 	void InitHit(float InDamage, float InPoiseDamage, float InKnockback);
+
+	/** Igual, con el daño ya repartido entre energía y magia (builds, ceras, pegatinas). */
+	void InitTypedHit(const FDreamOutgoingHit& InHit);
+
+	/** Ajusta velocidad (0 = la de la clase) y tamaño del proyectil recién lanzado, según el arma. */
+	void ApplyWeaponShape(float Speed, float Scale);
+
+	/** Golpe completo que lleva el proyectil. Damage es su daño total (para Blueprint y efectos). */
+	UPROPERTY(BlueprintReadOnly, Category = "Projectile")
+	FDreamOutgoingHit HitData;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Projectile")
 	TObjectPtr<USphereComponent> Collision;

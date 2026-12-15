@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/DreamTypes.h"
+#include "Combat/DreamBuildTypes.h"
 #include "Animation/DreamAnimInstance.h"
 #include "DreamCharacterBase.generated.h"
 
@@ -92,7 +93,7 @@ public:
 	// --- Armas -----------------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
-	void EquipWeapon(UDreamWeaponData* NewWeapon);
+	virtual void EquipWeapon(UDreamWeaponData* NewWeapon);
 
 	UFUNCTION(BlueprintPure, Category = "Dreaming|Weapon")
 	UDreamWeaponData* GetEquippedWeapon() const { return EquippedWeapon; }
@@ -108,6 +109,23 @@ public:
 	/** Sin arma: segundos que dura el ataque entero. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon", meta = (ClampMin = 0.05))
 	float UnarmedRecovery = 0.5f;
+
+	/** Tipo del daño a puño o del ataque sin arma (un enemigo hecho de sueño podría pegar con magia). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Weapon")
+	EDreamDamageType UnarmedDamageType = EDreamDamageType::Energy;
+
+	/**
+	 * Golpe que sale con el ataque ligero o pesado: daño de energía y mágico, postura y empuje.
+	 * Por defecto: el arma equipada (+0, sin cera) o el puño. El jugador lo sobrescribe con su build.
+	 */
+	virtual FDreamOutgoingHit BuildAttackHit(bool bHeavy) const;
+
+	/** Estamina y lucidez que cuesta el ataque (el jugador aplica Destreza y pegatinas). */
+	virtual float GetAttackStaminaCost(bool bHeavy) const;
+	virtual float GetAttackLucidityCost(bool bHeavy) const;
+
+	/** Velocidad de ataque: 1 = normal, 1.1 = un 10 % más rápido (acorta el aviso y la recuperación). */
+	virtual float GetAttackSpeedMultiplier() const { return 1.f; }
 
 	/** Ataque ligero o pesado con el arma equipada. Devuelve false si no puede atacar ahora. */
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Combat")

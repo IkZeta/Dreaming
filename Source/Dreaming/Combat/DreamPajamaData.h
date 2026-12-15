@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "Combat/DreamBuildTypes.h"
 #include "DreamPajamaData.generated.h"
 
 /**
@@ -31,6 +32,17 @@ public:
 	/** Resistencia extra al empuje (se suma a la del personaje, hasta 1). Clave cerca de los agujeros. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pajama", meta = (ClampMin = 0, ClampMax = 1))
 	float KnockbackResistanceBonus = 0.f;
+
+	/** Peso para la carga del equipo. Rayas 4, dinosaurio 9, astronauta 15... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pajama", meta = (ClampMin = 0))
+	float Weight = 4.f;
+
+	/**
+	 * Efectos extra del pijama: absorción de energía o de magia, regeneración, empuje...
+	 * Se suman a los de las pegatinas (ver EDreamModifier).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pajama")
+	TArray<FDreamModifier> Modifiers;
 
 	/** Color del cuerpo provisional mientras no haya modelos. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Pajama")

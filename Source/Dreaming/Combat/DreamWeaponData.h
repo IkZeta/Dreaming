@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
 #include "Core/DreamTypes.h"
+#include "Combat/DreamBuildTypes.h"
 #include "DreamWeaponData.generated.h"
 
 class ADreamProjectile;
@@ -54,6 +55,14 @@ public:
 	/** Socket de la malla del personaje donde se engancha el arma. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
 	FName AttachSocket = TEXT("hand_r");
+
+	/** Peso para la carga del equipo (ver UDreamBuildComponent). Bate 6, almohada 3, pistola de dedos 1... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon", meta = (ClampMin = 0))
+	float Weight = 3.f;
+
+	/** Si se puede pintar con ceras (cambiar de afinidad). Las armas únicas de jefe no. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
+	bool bCanBeInfused = true;
 
 	// --- Daño y escalado ----------------------------------------------
 
@@ -122,6 +131,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
 	TSubclassOf<ADreamProjectile> ProjectileClass;
 
+	/** Velocidad del proyectil en cm/s (0 = la de su clase). Burbujas lentas, linterna rapidísima... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (ClampMin = 0, EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
+	float ProjectileSpeed = 0.f;
+
+	/** Tamaño del proyectil (1 = el de su clase). También agranda su colisión. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (ClampMin = 0.1, EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
+	float ProjectileScale = 1.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magic", meta = (EditCondition = "WeaponCategory == EDreamWeaponCategory::Magic"))
 	float LucidityCost = 8.f;
 
@@ -179,9 +196,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	bool MeetsRequirements(const FDreamStatBlock& Stats) const;
 
-	/** Daño final según los stats del portador. */
+	/** Daño final según los stats del portador (arma +0 y sin cera). */
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float CalculateDamage(const FDreamStatBlock& Stats, bool bHeavy) const;
+
+	/**
+	 * Golpe completo con mejora y cera: daño de energía y mágico, postura y empuje.
+	 * Sin pegatinas ni bonus de stats secundarios (eso lo añade UDreamBuildComponent).
+	 */
+	UFUNCTION(BlueprintPure, Category = "Weapon")
+	FDreamOutgoingHit CalculateHit(const FDreamStatBlock& Stats, bool bHeavy, const FDreamWeaponState& State) const;
+
+	/** Letra de escalado con la cera aplicada. */
+	UFUNCTION(BlueprintPure, Category = "Weapon")
+	EDreamScalingGrade GetInfusedScalingGrade(EDreamStat Stat, EDreamInfusion Infusion) const;
+
+	/** Fracción del daño que es mágica sin cera: 1 en las mágicas, 0 en las de energía. */
+	UFUNCTION(BlueprintPure, Category = "Weapon")
+	float GetBaseMagicFraction() const { return WeaponCategory == EDreamWeaponCategory::Magic ? 1.f : 0.f; }
 
 	UFUNCTION(BlueprintPure, Category = "Weapon")
 	float GetMeleeArc(bool bHeavy) const { return FMath::Min(MeleeArcDegrees * (bHeavy ? 1.3f : 1.f), 360.f); }

@@ -127,6 +127,31 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
 	bool bCannotDieFromDamage = false;
 
+	/**
+	 * Absorción de cada tipo de daño (0.2 = recibe un 20 % menos de ese tipo; negativo = débil a él).
+	 * Al jugador se la pone UDreamBuildComponent (pijama, pegatinas y stats); a los enemigos, su diseño.
+	 * La aplica el atacante con FDreamOutgoingHit::ResolveDamageAgainst, antes que DamageTakenMultiplier.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = -1, ClampMax = 0.95))
+	float EnergyAbsorption = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = -1, ClampMax = 0.95))
+	float MagicAbsorption = 0.f;
+
+	/** Bonus de pegatinas a la vida, estamina y lucidez máximas (0.1 = +10 %). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
+	float BonusMaxHealthPct = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
+	float BonusMaxStaminaPct = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
+	float BonusMaxLucidityPct = 0.f;
+
+	/** Tras cambiar bonus o equipo: recorta los valores actuales a los nuevos máximos y avisa a la UI. */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Attributes")
+	void RefreshMaxValues();
+
 	/** Mientras sea true (frames de invulnerabilidad de la esquiva) no recibe daño. */
 	UPROPERTY(BlueprintReadWrite, Category = "Dreaming|Attributes")
 	bool bInvulnerable = false;
@@ -142,6 +167,14 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Attributes")
 	bool ConsumeLucidity(float Amount);
+
+	/** Devuelve lucidez (golpes con la cera azul, pegatinas...). */
+	UFUNCTION(BlueprintCallable, Category = "Dreaming|Attributes")
+	void RestoreLucidity(float Amount);
+
+	/** Lucidez que se recupera sola por segundo (0 = solo al descansar). Depende de la Lucidez y las pegatinas. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes", meta = (ClampMin = 0))
+	float LucidityRegenPerSecond = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Attributes")
 	float StaminaRegenPerSecond = 45.f;

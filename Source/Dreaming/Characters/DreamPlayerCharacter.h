@@ -12,6 +12,7 @@ class UInputMappingContext;
 class ADreamNightLight;
 class ADreamRealityPickup;
 class UDreamPajamaData;
+class UDreamBuildComponent;
 struct FInputActionValue;
 
 /** Cuántas veces ha hecho cada cosa el jugador (lo usa el gato del tutorial para saber si ya lo ha aprendido). */
@@ -165,6 +166,18 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Dreaming|Weapon")
 	void CycleWeapon();
+
+	// --- Build: mejoras, ceras, pegatinas y carga --------------------------------
+
+	/** Mejora y cera de cada arma, pegatinas, efectos de los stats y carga (ver UDreamBuildComponent). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dreaming|Build")
+	TObjectPtr<UDreamBuildComponent> Build;
+
+	virtual void EquipWeapon(UDreamWeaponData* NewWeapon) override;
+	virtual FDreamOutgoingHit BuildAttackHit(bool bHeavy) const override;
+	virtual float GetAttackStaminaCost(bool bHeavy) const override;
+	virtual float GetAttackLucidityCost(bool bHeavy) const override;
+	virtual float GetAttackSpeedMultiplier() const override;
 
 	// --- Pijama (armadura) -----------------------------------------------
 
@@ -470,9 +483,6 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Dreaming|Pajama")
 	TObjectPtr<UDreamPajamaData> EquippedPajama;
 
-	/** Valores sin pijama, para poder cambiarlo sin acumular bonus. */
-	float BaseMaxPoise = -1.f;
-	float BaseKnockbackResistance = -1.f;
 
 	UPROPERTY(SaveGame)
 	int32 EyeDropCharges = 0;

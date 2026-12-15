@@ -8,6 +8,7 @@ class ADreamEnemyCharacter;
 class ADreamHole;
 class UDreamWeaponData;
 class UDreamPajamaData;
+class UDreamStickerData;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -21,6 +22,8 @@ class UStaticMeshComponent;
  * - Un "puente" con vacío a los lados y un enemigo acorazado que solo muere si cae.
  * - El jugador empieza con Bate, Almohada, Libro y Pistola de dedos, y realidad
  *   fragmentada de sobra para probar el menú de subir nivel.
+ * - Builds: todas las pegatinas y ceras desbloqueadas, y un "armero" al suroeste del inicio con
+ *   las armas y pijamas del catálogo (DreamCatalog) para recogerlos.
  */
 UCLASS()
 class DREAMING_API ADreamTestArenaGameMode : public ADreamingGameMode
@@ -47,6 +50,12 @@ protected:
 	void CreateTestWeapons();
 	UDreamPajamaData* GetStarterPajama();
 
+	/** Armas, pegatinas y pijamas del catálogo de builds (DreamCatalog), para probarlas en la arena. */
+	void CreateBuildCatalog();
+
+	/** "Armero" junto al inicio: las armas y pijamas nuevos en el suelo para recogerlos. */
+	void SpawnBuildShowcase();
+
 	/** Actor vacío con raíz para colgar suelo, paredes y luces. */
 	AActor* SpawnGeometryRoot(const TCHAR* Name);
 
@@ -72,6 +81,15 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UDreamPajamaData> StarterPajama;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UDreamWeaponData>> CatalogWeapons;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UDreamStickerData>> CatalogStickers;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UDreamPajamaData>> CatalogPajamas;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> CubeMesh;

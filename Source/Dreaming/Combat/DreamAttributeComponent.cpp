@@ -44,17 +44,17 @@ bool UDreamAttributeComponent::RaiseStat(EDreamStat Stat)
 
 float UDreamAttributeComponent::ComputeMaxHealth(const FDreamStatBlock& InStats) const
 {
-	return (300.f + DreamStats::SoftCapped(InStats.Vitality, 40, 30.f, 8.f)) * MaxHealthScale;
+	return (300.f + DreamStats::SoftCapped(InStats.Vitality, 40, 30.f, 8.f)) * MaxHealthScale * FMath::Max(1.f + BonusMaxHealthPct, 0.1f);
 }
 
 float UDreamAttributeComponent::ComputeMaxStamina(const FDreamStatBlock& InStats) const
 {
-	return 70.f + DreamStats::SoftCapped(InStats.Endurance, 40, 2.5f, 0.6f);
+	return (70.f + DreamStats::SoftCapped(InStats.Endurance, 40, 2.5f, 0.6f)) * FMath::Max(1.f + BonusMaxStaminaPct, 0.1f);
 }
 
 float UDreamAttributeComponent::ComputeMaxLucidity(const FDreamStatBlock& InStats) const
 {
-	return 30.f + DreamStats::SoftCapped(InStats.Lucidity, 40, 4.f, 1.f);
+	return (30.f + DreamStats::SoftCapped(InStats.Lucidity, 40, 4.f, 1.f)) * FMath::Max(1.f + BonusMaxLucidityPct, 0.1f);
 }
 
 float UDreamAttributeComponent::GetMaxHealth() const
@@ -198,6 +198,28 @@ bool UDreamAttributeComponent::ConsumeLucidity(float Amount)
 	return true;
 }
 
+void UDreamAttributeComponent::RestoreLucidity(float Amount)
+{
+	if (bDead || Amount <= 0.f)
+	{
+		return;
+	}
+	LucidityPoints = FMath::Min(LucidityPoints + Amount, GetMaxLucidity());
+	OnLucidityChanged.Broadcast(LucidityPoints, GetMaxLucidity());
+}
+
+void UDreamAttributeComponent::RefreshMaxValues()
+{
+	Health = FMath::Min(Health, GetMaxHealth());
+	Stamina = FMath::Min(Stamina, GetMaxStamina());
+	LucidityPoints = FMath::Min(LucidityPoints, GetMaxLucidity());
+	if (!bPoiseBroken)
+	{
+		Poise = FMath::Min(Poise, MaxPoise);
+	}
+	BroadcastAll();
+}
+
 bool UDreamAttributeComponent::ApplyPoiseDamage(float Amount)
 {
 	if (bDead)
@@ -239,6 +261,14 @@ void UDreamAttributeComponent::TickComponent(float DeltaTime, ELevelTick TickTyp
 	{
 		Stamina = FMath::Min(Stamina + StaminaRegenPerSecond * DeltaTime, MaxSt);
 		OnStaminaChanged.Broadcast(Stamina, MaxSt);
+	}
+
+	// Lucidez (solo si hay regeneración: por defecto, se recupera al descansar)
+	const float MaxLuc = GetMaxLucidity();
+	if (LucidityRegenPerSecond > 0.f && LucidityPoints < MaxLuc)
+	{
+		LucidityPoints = FMath::Min(LucidityPoints + LucidityRegenPerSecond * DeltaTime, MaxLuc);
+		OnLucidityChanged.Broadcast(LucidityPoints, MaxLuc);
 	}
 
 	// Postura
