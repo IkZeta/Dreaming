@@ -26,6 +26,7 @@ El diseño completo está en [`docs/DISENO.md`](docs/DISENO.md).
 | HUD y menú de la lucecita | `ADreamHUD` (Slate + Canvas) | Barras, realidad, avisos con la tecla del dispositivo en uso, barras de vida y postura de enemigos, menú de subir nivel del gato a lo Dark Souls (reparto pendiente, previsualización y confirmar), navegable con mando |
 | Desván (tutorial) y escena del jefe de la cama | `ADreamAtticGameMode`, `ADreamTutorialTrigger`, `ADreamItemPickup`, `ADreamBedBossIntro` | Se genera por código al darle a Play (desván en forma de pasillo largo y lineal). En mapas con geometría propia (nombre `L_...`, como L_Desvan) no genera geometría, solo la parte jugable |
 | Pijamas (armadura) | `UDreamPajamaData` | Reducción de daño, postura y resistencia al empuje |
+| Builds | `UDreamBuildComponent`, `UDreamStickerData`, `DreamCatalog` | Daño de energía y mágico con absorciones, mejoras +10, ceras de colores (afinidades), pegatinas (anillos), carga del equipo que cambia la voltereta y efectos secundarios de cada stat. Menú **Equipo** en la lucecita. Ver [`docs/BUILDS.md`](docs/BUILDS.md) |
 | Arena de pruebas | `ADreamTestArenaGameMode` | Todo a la vez, también por código |
 | Enemigos | `ADreamEnemyCharacter` | IA simple, recompensa (también si caen por un agujero), reaparecen al descansar. Variante acorazada que solo muere en un agujero |
 | IA de enemigos y jefes | `ADreamPatternEnemy` y `ADreamFoox`, `ADreamMaton`, `ADreamArmatoste`, `ADreamBedBoss` | Repertorio de golpes con aviso, combos, fases, súper armadura, esquivas y uso de los agujeros. La Cama abre agujeros y puede caerse en ellos. Ver [`docs/IA_ENEMIGOS.md`](docs/IA_ENEMIGOS.md) y la arena `DreamEnemyArenaGameMode` |
@@ -49,6 +50,8 @@ Para probar todo a la vez, en *World Settings* pon `DreamTestArenaGameMode` como
   así que hay que romperle la postura (barra dorada bajo su vida) y echarlo al vacío. La almohada es ideal.
 - Empiezas con Bate, Almohada, Libro y Pistola de dedos (cámbialas con Tab o la cruceta derecha)
   y 6000 de realidad fragmentada para probar el menú de subir nivel.
+- Todas las pegatinas y ceras desbloqueadas y, al suroeste del inicio, un **armero** con 7 armas y 4 pijamas más
+  para probar builds (en la lucecita: **Equipo**).
 
 Los personajes son cilindros provisionales hasta que haya modelos: en cuanto un Blueprint del personaje
 tenga malla esquelética, el cilindro se oculta solo.

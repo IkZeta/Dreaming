@@ -232,16 +232,17 @@ bool ADreamCharacterBase::TryAttack(bool bHeavy)
 	}
 
 	const UDreamWeaponData* Weapon = EquippedWeapon;
-	const float StaminaCost = Weapon ? Weapon->GetStaminaCost(bHeavy) : 12.f;
+	const float StaminaCost = GetAttackStaminaCost(bHeavy);
 
 	if (Weapon && Weapon->WeaponCategory == EDreamWeaponCategory::Magic)
 	{
 		// La magia necesita lucidez además de estamina.
-		if (Attributes->GetLucidity() < Weapon->GetLucidityCost(bHeavy) || !Attributes->HasStamina())
+		const float LucidityCost = GetAttackLucidityCost(bHeavy);
+		if (Attributes->GetLucidity() < LucidityCost || !Attributes->HasStamina())
 		{
 			return false;
 		}
-		Attributes->ConsumeLucidity(Weapon->GetLucidityCost(bHeavy));
+		Attributes->ConsumeLucidity(LucidityCost);
 	}
 
 	if (!Attributes->ConsumeStamina(StaminaCost))
@@ -252,8 +253,10 @@ bool ADreamCharacterBase::TryAttack(bool bHeavy)
 	bIsAttacking = true;
 
 	UAnimMontage* Montage = Weapon ? (bHeavy ? Weapon->HeavyAttackMontage : Weapon->LightAttackMontage).Get() : nullptr;
-	const float HitDelay = Weapon ? Weapon->HitDelay : UnarmedHitDelay * (bHeavy ? 1.3f : 1.f);
-	const float Recovery = (Weapon ? Weapon->Recovery : UnarmedRecovery) * (bHeavy ? 1.4f : 1.f);
+	// Destreza, cera amarilla y pegatinas aceleran el ataque entero (aviso y recuperación).
+	const float Speed = FMath::Clamp(GetAttackSpeedMultiplier(), 0.5f, 2.f);
+	const float HitDelay = (Weapon ? Weapon->HitDelay : UnarmedHitDelay * (bHeavy ? 1.3f : 1.f)) / Speed;
+	const float Recovery = (Weapon ? Weapon->Recovery : UnarmedRecovery) * (bHeavy ? 1.4f : 1.f) / Speed;
 
 	if (Montage)
 	{
@@ -277,6 +280,30 @@ bool ADreamCharacterBase::TryAttack(bool bHeavy)
 	Timers.SetTimer(AttackHitTimer, FTimerDelegate::CreateUObject(this, &ADreamCharacterBase::ExecuteAttackHit, bHeavy), FMath::Max(HitDelay, 0.01f), false);
 	Timers.SetTimer(AttackRecoveryTimer, this, &ADreamCharacterBase::FinishAttack, FMath::Max(Recovery, HitDelay + 0.05f), false);
 	return true;
+}
+
+FDreamOutgoingHit ADreamCharacterBase::BuildAttackHit(bool bHeavy) const
+{
+	if (const UDreamWeaponData* Weapon = EquippedWeapon)
+	{
+		return Weapon->CalculateHit(Attributes->Stats, bHeavy, FDreamWeaponState());
+	}
+	FDreamOutgoingHit Hit;
+	const float Damage = UnarmedDamage * (bHeavy ? 1.5f : 1.f);
+	(UnarmedDamageType == EDreamDamageType::Magic ? Hit.MagicDamage : Hit.EnergyDamage) = Damage;
+	Hit.Knockback = 300.f;
+	Hit.PoiseDamage = 8.f;
+	return Hit;
+}
+
+float ADreamCharacterBase::GetAttackStaminaCost(bool bHeavy) const
+{
+	return EquippedWeapon ? EquippedWeapon->GetStaminaCost(bHeavy) : 12.f;
+}
+
+float ADreamCharacterBase::GetAttackLucidityCost(bool bHeavy) const
+{
+	return EquippedWeapon ? EquippedWeapon->GetLucidityCost(bHeavy) : 0.f;
 }
 
 void ADreamCharacterBase::ExecuteAttackHit(bool bHeavy)
@@ -307,9 +334,9 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 	const UDreamWeaponData* Weapon = EquippedWeapon;
 	const float Reach = Weapon ? Weapon->MeleeRange : 110.f;
 	const float ArcDegrees = Weapon ? Weapon->GetMeleeArc(bHeavy) : (bHeavy ? 140.f : 110.f);
-	const float Damage = Weapon ? Weapon->CalculateDamage(Attributes->Stats, bHeavy) : UnarmedDamage * (bHeavy ? 1.5f : 1.f);
-	const float Knockback = Weapon ? Weapon->GetKnockback(bHeavy) : 300.f;
-	const float PoiseDmg = Weapon ? Weapon->GetPoiseDamage(bHeavy) : 8.f;
+	const FDreamOutgoingHit Hit = BuildAttackHit(bHeavy);
+	const float Knockback = Hit.Knockback;
+	const float PoiseDmg = Hit.PoiseDamage;
 
 	// Golpe en arco delante del personaje. El alcance se mide de borde a borde de las cápsulas,
 	// así un enemigo grande se golpea desde la misma distancia "visual" que uno pequeño.
@@ -373,8 +400,14 @@ void ADreamCharacterBase::PerformMeleeHit(bool bHeavy)
 			Target->RiposteOpenUntil = -1.f;
 			bLandedRiposte = true;
 		}
+		// El daño se resuelve contra las defensas de energía y magia de cada objetivo.
+		const float Damage = Hit.ResolveDamageAgainst(Target);
 		Target->ReceiveDreamHit(bRiposte ? Damage * RiposteDamageMultiplier : Damage, bRiposte ? PoiseDmg * 2.f : PoiseDmg,
 			ToTarget.GetSafeNormal2D(), bRiposte ? Knockback * 1.5f : Knockback, this);
+		if (Hit.LucidityOnHit > 0.f)
+		{
+			Attributes->RestoreLucidity(Hit.LucidityOnHit);
+		}
 		NotifyHitLanded(Target);
 	}
 
@@ -413,7 +446,8 @@ void ADreamCharacterBase::PerformMagicShot(bool bHeavy)
 
 	if (ADreamProjectile* Projectile = World->SpawnActor<ADreamProjectile>(Weapon->ProjectileClass, SpawnLocation, SpawnRotation, SpawnParams))
 	{
-		Projectile->InitHit(Weapon->CalculateDamage(Attributes->Stats, bHeavy), Weapon->GetPoiseDamage(bHeavy), Weapon->GetKnockback(bHeavy));
+		Projectile->InitTypedHit(BuildAttackHit(bHeavy));
+		Projectile->ApplyWeaponShape(Weapon->ProjectileSpeed, Weapon->ProjectileScale);
 	}
 }
 

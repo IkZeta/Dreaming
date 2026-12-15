@@ -118,6 +118,9 @@ astronauta (mucha postura, pero lento), pijama de superhéroe, bata de abuelo...
 - Vida máxima: `300 + 30/punto de Vitalidad hasta 40 y 8/punto a partir de ahí`.
 - Estamina máxima: `70 + 2.5/punto de Aguante hasta 40 y 0.6/punto a partir de ahí`.
 - Lucidez máxima: `30 + 4/punto de Lucidez hasta 40 y 1/punto a partir de ahí`.
+- Además, cada stat da un efecto secundario: Vitalidad absorbe energía, Aguante da carga y resistencia al empuje,
+  Fuerza **empuja más**, Destreza pega más rápido, Imaginación absorbe magia y Lucidez **regenera lucidez**
+  (detalle en [`BUILDS.md`](BUILDS.md)).
 
 ## Armas
 
@@ -143,6 +146,9 @@ empuje, daño a la postura y costes.
 | Libro | Lanza páginas o cuentos; ataque pesado más lento y potente | Imaginación A | Medio |
 | Pistola de dedos | Disparo rápido y barato, daño bajo | Imaginación B, Destreza D | Bajo |
 | (más por diseñar) | Varita de juguete, burbujas, linterna... | | |
+
+Hay 7 armas más (peluche-maza, regla, zapatilla, espada de cartón, varita, pompero y linterna), mejoras +10,
+ceras de colores que cambian la afinidad, pegatinas y carga del equipo: todo en [`BUILDS.md`](BUILDS.md).
 
 Las builds mezclan stats: por ejemplo, "control" (almohada con Fuerza y Aguante para tirar enemigos al vacío),
 "mago puro" (libro con Imaginación y Lucidez) o "pistolero" (pistola de dedos con Destreza e Imaginación).

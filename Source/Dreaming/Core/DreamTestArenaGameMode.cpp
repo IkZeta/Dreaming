@@ -3,6 +3,9 @@
 #include "Characters/DreamEnemyCharacter.h"
 #include "Characters/DreamPlayerCharacter.h"
 #include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamBuildComponent.h"
+#include "Combat/DreamCatalog.h"
+#include "Combat/DreamStickerData.h"
 #include "Combat/DreamPajamaData.h"
 #include "Combat/DreamProjectile.h"
 #include "Combat/DreamWeaponData.h"
@@ -22,6 +25,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "World/DreamHole.h"
+#include "World/DreamItemPickup.h"
 #include "World/DreamNightLight.h"
 
 #define LOCTEXT_NAMESPACE "DreamTestArena"
@@ -96,6 +100,24 @@ void ADreamTestArenaGameMode::SetPlayerDefaults(APawn* PlayerPawn)
 	}
 	// En la arena de pruebas se empieza con las gotas para los ojos.
 	Player->GrantEyeDrops();
+	// Y con todas las pegatinas y ceras para probar builds (dos pegatinas puestas).
+	CreateBuildCatalog();
+	if (UDreamBuildComponent* Build = Player->Build)
+	{
+		for (UDreamStickerData* Sticker : CatalogStickers)
+		{
+			Build->AddSticker(Sticker);
+		}
+		for (int32 Index = 1; Index < static_cast<int32>(EDreamInfusion::MAX); ++Index)
+		{
+			Build->UnlockInfusion(static_cast<EDreamInfusion>(Index));
+		}
+		if (CatalogStickers.Num() >= 3)
+		{
+			Build->EquipSticker(CatalogStickers[0], 0);	// estrella dorada
+			Build->EquipSticker(CatalogStickers[2], 1);	// elefante
+		}
+	}
 	// El primer pijama de Kroker, el que encuentra en el desván.
 	if (!Player->GetEquippedPajama())
 	{
@@ -295,6 +317,7 @@ UDreamPajamaData* ADreamTestArenaGameMode::GetStarterPajama()
 		StarterPajama->Description = LOCTEXT("StarterPajamaDesc", "Kroker's first pajamas. Soft, a bit too big, and smells like home.");
 		StarterPajama->DamageReduction = 0.1f;
 		StarterPajama->PoiseBonus = 10.f;
+		StarterPajama->Weight = 2.5f;
 		StarterPajama->PlaceholderTint = FLinearColor(0.55f, 0.7f, 1.f);
 	}
 	return StarterPajama;
@@ -381,6 +404,63 @@ void ADreamTestArenaGameMode::SpawnGameplayActors()
 		Armored->StandoffDistance = 240.f;
 		Armored->FinishSpawning(ArmoredTransform);
 	}
+
+	// Armero de builds: armas y pijamas del catálogo para recoger.
+	SpawnBuildShowcase();
+}
+
+void ADreamTestArenaGameMode::CreateBuildCatalog()
+{
+	if (CatalogWeapons.Num() > 0)
+	{
+		return;
+	}
+	FDreamCatalogMeshes Meshes;
+	Meshes.Cube = CubeMesh;
+	Meshes.Cylinder = CylinderMesh;
+	Meshes.Cone = ConeMesh;
+	Meshes.Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+
+	TArray<UDreamWeaponData*> Weapons;
+	DreamCatalog::CreateExtraWeapons(this, Meshes, Weapons);
+	CatalogWeapons.Append(Weapons);
+
+	TArray<UDreamStickerData*> Stickers;
+	DreamCatalog::CreateStickers(this, Stickers);
+	CatalogStickers.Append(Stickers);
+
+	TArray<UDreamPajamaData*> Pajamas;
+	DreamCatalog::CreateExtraPajamas(this, Pajamas);
+	CatalogPajamas.Append(Pajamas);
+}
+
+void ADreamTestArenaGameMode::SpawnBuildShowcase()
+{
+	CreateBuildCatalog();
+	UWorld* World = GetWorld();
+
+	// Se crean en diferido para que el objeto ya tenga arma o pijama al empezar (y ponga su forma y color).
+	auto SpawnPickup = [World](const FVector& Spot, UDreamWeaponData* Weapon, UDreamPajamaData* Pajama)
+	{
+		const FTransform Transform(Spot);
+		if (ADreamItemPickup* Pickup = World->SpawnActorDeferred<ADreamItemPickup>(ADreamItemPickup::StaticClass(), Transform,
+			nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Pickup->Weapon = Weapon;
+			Pickup->Pajama = Pajama;
+			Pickup->FinishSpawning(Transform);
+		}
+	};
+
+	// Armas en una fila y pijamas en otra, al suroeste del inicio (lejos de los enemigos y los agujeros).
+	for (int32 Index = 0; Index < CatalogWeapons.Num(); ++Index)
+	{
+		SpawnPickup(FVector(-2250.f, -2200.f + Index * 230.f, 60.f), CatalogWeapons[Index], nullptr);
+	}
+	for (int32 Index = 0; Index < CatalogPajamas.Num(); ++Index)
+	{
+		SpawnPickup(FVector(-1850.f, -2200.f + Index * 260.f, 60.f), nullptr, CatalogPajamas[Index]);
+	}
 }
 
 void ADreamTestArenaGameMode::CreateTestWeapons()
@@ -417,6 +497,7 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 		Bat->Mesh = Model;
 		Bat->MeshScale = FVector::OneVector;
 	}
+	Bat->Weight = 5.f;
 	Bat->BaseDamage = 110.f;
 	Bat->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::B);
 	Bat->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::E);
@@ -447,6 +528,7 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 		Pillow->Mesh = Model;
 		Pillow->MeshScale = FVector::OneVector;
 	}
+	Pillow->Weight = 1.5f;
 	Pillow->BaseDamage = 45.f;
 	Pillow->Scaling.Add(EDreamStat::Strength, EDreamScalingGrade::C);
 	Pillow->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);
@@ -475,6 +557,7 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 		Book->Mesh = Model;
 		Book->MeshScale = FVector::OneVector;
 	}
+	Book->Weight = 2.f;
 	Book->BaseDamage = 95.f;
 	Book->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::A);
 	Book->Requirements.Add(EDreamStat::Imagination, 10);
@@ -503,6 +586,7 @@ void ADreamTestArenaGameMode::CreateTestWeapons()
 		FingerGun->Mesh = Model;
 		FingerGun->MeshScale = FVector::OneVector;
 	}
+	FingerGun->Weight = 0.5f;
 	FingerGun->BaseDamage = 45.f;
 	FingerGun->Scaling.Add(EDreamStat::Imagination, EDreamScalingGrade::B);
 	FingerGun->Scaling.Add(EDreamStat::Dexterity, EDreamScalingGrade::D);

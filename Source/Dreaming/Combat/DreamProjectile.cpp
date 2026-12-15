@@ -1,6 +1,7 @@
 #include "Combat/DreamProjectile.h"
 
 #include "Characters/DreamCharacterBase.h"
+#include "Combat/DreamAttributeComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
@@ -43,9 +44,33 @@ ADreamProjectile::ADreamProjectile()
 
 void ADreamProjectile::InitHit(float InDamage, float InPoiseDamage, float InKnockback)
 {
-	Damage = InDamage;
-	PoiseDamage = InPoiseDamage;
-	Knockback = InKnockback;
+	FDreamOutgoingHit Hit;
+	Hit.MagicDamage = InDamage;
+	Hit.PoiseDamage = InPoiseDamage;
+	Hit.Knockback = InKnockback;
+	InitTypedHit(Hit);
+}
+
+void ADreamProjectile::InitTypedHit(const FDreamOutgoingHit& InHit)
+{
+	HitData = InHit;
+	Damage = InHit.GetTotalDamage();
+	PoiseDamage = InHit.PoiseDamage;
+	Knockback = InHit.Knockback;
+}
+
+void ADreamProjectile::ApplyWeaponShape(float Speed, float Scale)
+{
+	if (Speed > 0.f && Movement)
+	{
+		Movement->InitialSpeed = Speed;
+		Movement->MaxSpeed = Speed;
+		Movement->Velocity = GetActorForwardVector() * Speed;
+	}
+	if (Scale > 0.f && !FMath::IsNearlyEqual(Scale, 1.f))
+	{
+		SetActorScale3D(GetActorScale3D() * Scale);
+	}
 }
 
 void ADreamProjectile::BeginPlay()
@@ -76,10 +101,15 @@ void ADreamProjectile::HandleOverlap(UPrimitiveComponent* OverlappedComp, AActor
 		Direction = GetActorForwardVector().GetSafeNormal2D();
 	}
 
-	Target->ReceiveDreamHit(Damage, PoiseDamage, Direction, Knockback, Attacker);
+	// Se resuelve contra la absorción de energía y de magia del objetivo.
+	Target->ReceiveDreamHit(HitData.ResolveDamageAgainst(Target), PoiseDamage, Direction, Knockback, Attacker);
 	Target->ApplyHitStop(0.04f);
 	if (Attacker)
 	{
+		if (HitData.LucidityOnHit > 0.f && Attacker->Attributes)
+		{
+			Attacker->Attributes->RestoreLucidity(HitData.LucidityOnHit);
+		}
 		Attacker->NotifyHitLanded(Target);
 	}
 	OnImpact(GetActorLocation());

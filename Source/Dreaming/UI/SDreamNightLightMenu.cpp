@@ -90,6 +90,16 @@ void SDreamNightLightMenu::Construct(const FArguments& InArgs)
 					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
 					[
+						MakeOption(LOCTEXT("Equipment", "Equipment"), [this]()
+						{
+							if (ADreamHUD* HUD = OwnerHUD.Get())
+							{
+								HUD->OpenEquipmentPage();
+							}
+						})
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 3.f)
+					[
 						SAssignNew(TravelButton, SButton)
 						.ContentPadding(FMargin(16.f, 8.f))
 						.IsEnabled_Lambda([this]() { return CanTravel(); })

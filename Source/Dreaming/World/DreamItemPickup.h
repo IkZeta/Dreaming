@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "World/DreamInteractable.h"
+#include "Combat/DreamBuildTypes.h"
 #include "DreamItemPickup.generated.h"
 
 class USphereComponent;
@@ -10,8 +11,9 @@ class UStaticMeshComponent;
 class URotatingMovementComponent;
 class UDreamWeaponData;
 class UDreamPajamaData;
+class UDreamStickerData;
 
-/** Objeto en el suelo que se recoge interactuando: un arma o un pijama. */
+/** Objeto en el suelo que se recoge interactuando: un arma, un pijama, una pegatina o una cera de color. */
 UCLASS(Blueprintable)
 class DREAMING_API ADreamItemPickup : public AActor, public IDreamInteractable
 {
@@ -33,6 +35,14 @@ public:
 	/** Pijama que da (y se pone) al recogerlo. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
 	TObjectPtr<UDreamPajamaData> Pajama;
+
+	/** Pegatina que da al recogerla (se guarda en el álbum; se pega desde Equipo en la lucecita). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
+	TObjectPtr<UDreamStickerData> Sticker;
+
+	/** Cera de color que desbloquea (Standard = ninguna). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Pickup")
+	EDreamInfusion Crayon = EDreamInfusion::Standard;
 
 	virtual void Interact_Implementation(ADreamPlayerCharacter* Player) override;
 	virtual FText GetInteractionPrompt_Implementation() const override;

@@ -13,6 +13,7 @@
 #include "GameFramework/PlayerController.h"
 #include "UI/DreamInputDeviceTracker.h"
 #include "UI/SDreamHUDWidget.h"
+#include "UI/SDreamBuildMenu.h"
 #include "UI/SDreamLevelUpMenu.h"
 #include "UI/SDreamNightLightMenu.h"
 #include "World/DreamNightLight.h"
@@ -173,6 +174,10 @@ void ADreamHUD::ShowLightPage(EDreamLightMenuPage Page)
 	{
 		LightMenuWidget = SNew(SDreamLevelUpMenu).OwnerHUD(this);
 	}
+	else if (Page == EDreamLightMenuPage::Equipment)
+	{
+		LightMenuWidget = SNew(SDreamBuildMenu).OwnerHUD(this);
+	}
 	else
 	{
 		LightMenuWidget = SNew(SDreamNightLightMenu).OwnerHUD(this);
@@ -190,6 +195,11 @@ void ADreamHUD::OpenLevelUpPage()
 {
 	SetCatAtLight(true);
 	ShowLightPage(EDreamLightMenuPage::LevelUp);
+}
+
+void ADreamHUD::OpenEquipmentPage()
+{
+	ShowLightPage(EDreamLightMenuPage::Equipment);
 }
 
 void ADreamHUD::BackToNightLightOptions()

@@ -7,6 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Combat/DreamAttributeComponent.h"
+#include "Combat/DreamBuildComponent.h"
 #include "Combat/DreamPajamaData.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -68,6 +69,8 @@ ADreamPlayerCharacter::ADreamPlayerCharacter()
 	FollowCamera->SetFieldOfView(80.f);
 
 	RealityPickupClass = ADreamRealityPickup::StaticClass();
+
+	Build = CreateDefaultSubobject<UDreamBuildComponent>(TEXT("Build"));
 
 	// Modelo de Kroker importado de Blender (si aún no está, se usan las formas provisionales).
 	ModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::Kroker));
@@ -445,24 +448,47 @@ void ADreamPlayerCharacter::FinishDrinking()
 
 void ADreamPlayerCharacter::EquipPajama(UDreamPajamaData* NewPajama)
 {
-	if (BaseMaxPoise < 0.f)
-	{
-		BaseMaxPoise = Attributes->MaxPoise;
-		BaseKnockbackResistance = KnockbackResistance;
-	}
-
 	EquippedPajama = NewPajama;
 
-	const float Reduction = NewPajama ? NewPajama->DamageReduction : 0.f;
-	Attributes->DamageTakenMultiplier = 1.f - FMath::Clamp(Reduction, 0.f, 0.9f);
-	Attributes->MaxPoise = BaseMaxPoise + (NewPajama ? NewPajama->PoiseBonus : 0.f);
-	KnockbackResistance = FMath::Min(BaseKnockbackResistance + (NewPajama ? NewPajama->KnockbackResistanceBonus : 0.f), 1.f);
+	// Reducción de daño, postura, resistencia al empuje, efectos y peso del pijama: los aplica la build.
+	Build->RefreshDerivedStats();
 
 	if (NewPajama && !(GetMesh() && GetMesh()->GetSkeletalMeshAsset()))
 	{
 		PlaceholderColor = NewPajama->PlaceholderTint;
 		RefreshPlaceholderColor();
 	}
+}
+
+void ADreamPlayerCharacter::EquipWeapon(UDreamWeaponData* NewWeapon)
+{
+	Super::EquipWeapon(NewWeapon);
+	if (Build)
+	{
+		// Cambia la carga (un arma nueva en la mano) y los golpes para cargar el especial.
+		Build->RefreshDerivedStats();
+		SpecialCharge = FMath::Min(SpecialCharge, GetSpecialChargeMax());
+	}
+}
+
+FDreamOutgoingHit ADreamPlayerCharacter::BuildAttackHit(bool bHeavy) const
+{
+	return Build->ComputeWeaponHit(EquippedWeapon, bHeavy, Attributes->Stats);
+}
+
+float ADreamPlayerCharacter::GetAttackStaminaCost(bool bHeavy) const
+{
+	return Super::GetAttackStaminaCost(bHeavy) * Build->GetStaminaCostMultiplier();
+}
+
+float ADreamPlayerCharacter::GetAttackLucidityCost(bool bHeavy) const
+{
+	return Super::GetAttackLucidityCost(bHeavy) * Build->GetLucidityCostMultiplier();
+}
+
+float ADreamPlayerCharacter::GetAttackSpeedMultiplier() const
+{
+	return Build->GetAttackSpeed(EquippedWeapon);
 }
 
 void ADreamPlayerCharacter::CycleWeapon()
@@ -924,8 +950,7 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 	}
 
 	// Bloqueo normal: para parte del daño a cambio de estamina.
-	const UDreamWeaponData* Weapon = EquippedWeapon;
-	const float Reduction = Weapon ? Weapon->BlockDamageReduction : 0.5f;
+	const float Reduction = Build->GetBlockReduction(EquippedWeapon);
 	const float Blocked = Damage * Reduction;
 	const bool bGuardHolds = Attributes->ConsumeStamina(Blocked * BlockStaminaPerDamage);
 	if (!bGuardHolds)
@@ -947,7 +972,7 @@ void ADreamPlayerCharacter::ReceiveDreamHit(float Damage, float PoiseDamage, FVe
 
 int32 ADreamPlayerCharacter::GetSpecialChargeMax() const
 {
-	return EquippedWeapon ? FMath::Max(EquippedWeapon->SpecialChargeHits, 1) : 0;
+	return Build ? Build->GetSpecialChargeHits(EquippedWeapon) : (EquippedWeapon ? FMath::Max(EquippedWeapon->SpecialChargeHits, 1) : 0);
 }
 
 void ADreamPlayerCharacter::NotifyHitLanded(ADreamCharacterBase* Target)
@@ -1002,7 +1027,8 @@ void ADreamPlayerCharacter::ExecuteSpecial()
 		return;
 	}
 
-	const float Damage = Weapon->CalculateDamage(Attributes->Stats, true) * Weapon->SpecialDamageMultiplier;
+	// Daño de energía y mágico del especial, con mejora, cera, pegatinas y stats.
+	const FDreamOutgoingHit Hit = Build->ComputeSpecialHit(Weapon, Attributes->Stats);
 	const FVector Origin = GetActorLocation();
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 
@@ -1033,7 +1059,11 @@ void ADreamPlayerCharacter::ExecuteSpecial()
 				continue;
 			}
 			AlreadyHit.Add(Target);
-			Target->ReceiveDreamHit(Damage, Weapon->SpecialPoiseDamage, ToTarget, Weapon->SpecialKnockback, this);
+			Target->ReceiveDreamHit(Hit.ResolveDamageAgainst(Target), Hit.PoiseDamage, ToTarget, Hit.Knockback, this);
+			if (Hit.LucidityOnHit > 0.f)
+			{
+				Attributes->RestoreLucidity(Hit.LucidityOnHit);
+			}
 			Target->ApplyHitStop(0.12f);
 		}
 		AddCameraShake(AlreadyHit.Num() > 0 ? 7.f : 3.f, 0.3f);
@@ -1061,10 +1091,11 @@ void ADreamPlayerCharacter::ExecuteSpecial()
 			const FVector SpawnLocation = Origin + ShotRotation.Vector() * 80.f + FVector(0.f, 0.f, 40.f);
 			if (ADreamProjectile* Projectile = World->SpawnActor<ADreamProjectile>(Weapon->ProjectileClass, SpawnLocation, ShotRotation, SpawnParams))
 			{
-				Projectile->InitHit(Damage, Weapon->SpecialPoiseDamage, Weapon->SpecialKnockback);
+				Projectile->InitTypedHit(Hit);
+				Projectile->ApplyWeaponShape(Weapon->ProjectileSpeed, Weapon->ProjectileScale);
 				if (Weapon->SpecialAttack == EDreamSpecialAttack::BigShot)
 				{
-					Projectile->SetActorScale3D(FVector(2.5f));
+					Projectile->SetActorScale3D(Projectile->GetActorScale3D() * 2.5f);
 				}
 			}
 		}
