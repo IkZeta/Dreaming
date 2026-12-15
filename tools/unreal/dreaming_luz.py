@@ -25,12 +25,12 @@ GAME = "/Game/Dreaming"
 MAT_DIR = GAME + "/Materials"
 
 AJUSTES = {
-    # Exposición fija. Más alto = más claro (cada punto dobla la luz). Si todo se ve oscuro, súbelo a -0.5 o 0.
-    "exposicion": -1.3,
+    # Exposición fija. Más alto = más claro (cada punto dobla la luz). Si todo se ve oscuro, súbelo a 1 o 1.5; si se quema, bájalo.
+    "exposicion": 0.5,
     # Bombillas (cd), su alcance (cm) y el relleno frío de base (cd) que reparte la luz por todo el suelo
     "bombilla": 9.0,
     "bombilla_alcance": 900.0,
-    "relleno": 2.2,
+    "relleno": 3.0,
     "relleno_alcance": 700.0,
     "relleno_paso": 600.0,          # un relleno cada 6 m de suelo
     "luna": 10.0,                   # luz de luna por cada ventana (rectangular)
