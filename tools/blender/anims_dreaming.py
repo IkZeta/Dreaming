@@ -185,6 +185,11 @@ def _lagged(anim, frame, name):
     return max(f, 0.0)
 
 
+# Giros fijos (espacio de la armadura, como las poses) para huesos que no salen en ninguna animación.
+# Con --rig se rellena con los dedos cerrados (ver hand_pose), para que no vayan con la mano plana.
+FIXED_POSE = {}
+
+
 def bake(arm_obj, anim, prefix):
     """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
     action = bpy.data.actions.new("A_%s_%s" % (prefix, anim.name))
@@ -200,8 +205,12 @@ def bake(arm_obj, anim, prefix):
             n = pb.name
             r = rest[n]
             rinv = r.inverted()
-            rot = sample(anim, n, _lagged(anim, f, n)) if n in used else (0.0, 0.0, 0.0)
-            e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
+            if n in used:
+                rot = sample(anim, n, _lagged(anim, f, n))
+                e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
+            else:
+                # huesos que las poses no tocan (p. ej. los dedos del Kroker de Tripo): su pose fija, si tienen
+                e = FIXED_POSE.get(n, Matrix.Identity(3))
             q = (rinv @ e @ r).to_quaternion()
             if n in prev_q and prev_q[n].dot(q) < 0:
                 q.negate()
@@ -996,10 +1005,42 @@ def export_rig(arm, mesh, path):
     print("Dreaming rig: exportado", os.path.relpath(path, ROOT))
 
 
+# Cuánto se cierra cada falange (grados). La mano derecha agarra el arma, así que va algo más cerrada.
+FINGER_CURL = {"01": 50.0, "02": 60.0, "03": 40.0}
+THUMB_CURL = {"02": 25.0, "03": 30.0}
+CURL_SIDE = {"l": -1.0, "r": 1.0}
+
+
+def hand_pose(arm, grip_r=1.15, sign=1.0):
+    """Dedos medio cerrados (puño relajado) para los esqueletos con dedos. Cada falange gira sobre la línea de
+    los nudillos (de index_01 a pinky_01), así que las puntas se van hacia la palma sea cual sea la orientación
+    de los huesos."""
+    bones = arm.data.bones
+    out = {}
+    for side, side_sign in CURL_SIDE.items():
+        a, b = bones.get("index_01_" + side), bones.get("pinky_01_" + side)
+        if a is None or b is None:
+            continue
+        knuckles = (b.head_local - a.head_local).normalized()
+        k = grip_r if side == "r" else 1.0
+        for finger in ("index", "middle", "ring", "pinky"):
+            for joint, deg in FINGER_CURL.items():
+                name = "%s_%s_%s" % (finger, joint, side)
+                if name in bones:
+                    out[name] = Matrix.Rotation(math.radians(deg * k * side_sign * sign), 3, knuckles)
+        for joint, deg in THUMB_CURL.items():
+            name = "thumb_%s_%s" % (joint, side)
+            if name in bones:
+                out[name] = Matrix.Rotation(math.radians(deg * k * side_sign * sign), 3, knuckles)
+    return out
+
+
 def build_from_rig(path, build):
     ref_rot, ref_heads = _rest_reference(build)
     arm, mesh = load_rig(path)
     match_rest(arm, mesh, ref_rot, ref_heads)
+    FIXED_POSE.clear()
+    FIXED_POSE.update(hand_pose(arm))
     return arm, mesh
 
 
