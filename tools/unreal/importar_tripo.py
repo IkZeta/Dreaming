@@ -6,7 +6,9 @@ Cómo usarlo (con el proyecto abierto en el editor):
 Lee Art/FBX/Tripo/<Categoria>/SM_<Nombre>.fbx y crea /Game/Dreaming/Tripo/<Categoria>/SM_<Nombre> como Static Mesh,
 con sus texturas (T_...) y materiales (M_...) al lado, que vienen incrustados en el FBX.
 Los que empiezan por SK_ (personajes riggeados en Tripo) se importan como Skeletal Mesh, con su esqueleto
-(SK_<Nombre>_Skeleton) y su Physics Asset; si llevan animaciones, también se importan.
+(SK_<Nombre>_Skeleton) y su Physics Asset; si llevan animaciones, también se importan. Al reimportar se actualiza
+la pose de referencia del esqueleto (p. ej. después de pasar a Kroker a pose en A con anims_dreaming.py --rig).
+Los materiales que acaban en _Cloud (la nube del gato) se dejan translúcidos, con el parámetro "Opacity".
 Los FBX están en centímetros, igual que los de importar_dreaming.py: escala 1 y sin convertir unidades.
 Se puede volver a ejecutar: reimporta y sobrescribe.
 """
@@ -40,6 +42,12 @@ def is_skeletal(fbx):
 
 def make_skeletal_task(fbx, dest):
     ui = unreal.FbxImportUI()
+    existing = dest + "/" + os.path.splitext(os.path.basename(fbx))[0]
+    if EAL.does_asset_exist(existing):
+        mesh = EAL.load_asset(existing)
+        skeleton = mesh.get_editor_property("skeleton") if mesh else None
+        if skeleton:
+            ui.set_editor_property("skeleton", skeleton)
     ui.set_editor_property("automated_import_should_detect_type", False)
     ui.set_editor_property("import_mesh", True)
     ui.set_editor_property("import_as_skeletal", True)
@@ -50,6 +58,10 @@ def make_skeletal_task(fbx, dest):
     ui.set_editor_property("create_physics_asset", True)
     sk = ui.skeletal_mesh_import_data
     sk.set_editor_property("import_morph_targets", True)
+    try:
+        sk.set_editor_property("update_skeleton_reference_pose", True)
+    except Exception:
+        pass
     sk.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     sk.set_editor_property("import_uniform_scale", 1.0)
     sk.set_editor_property("convert_scene_unit", False)
@@ -91,6 +103,43 @@ def make_task(fbx, dest):
     t.save = False
     t.options = ui
     return t
+
+
+CLOUD_OPACITY = 0.55
+
+
+def make_translucent(material_path):
+    """Pone un material importado en translúcido, con un parámetro "Opacity" para ajustarlo en las instancias."""
+    mat = EAL.load_asset(material_path)
+    if not isinstance(mat, unreal.Material):
+        return False
+    mel = unreal.MaterialEditingLibrary
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    try:
+        mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    except Exception:
+        pass
+    param = None
+    for expr in mel.get_material_expressions(mat) if hasattr(mel, "get_material_expressions") else []:
+        if isinstance(expr, unreal.MaterialExpressionScalarParameter) and str(expr.get_editor_property("parameter_name")) == "Opacity":
+            param = expr
+    if param is None:
+        param = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -400, 300)
+        param.set_editor_property("parameter_name", "Opacity")
+    param.set_editor_property("default_value", CLOUD_OPACITY)
+    mel.connect_material_property(param, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return True
+
+
+def fix_cloud_materials():
+    for path in EAL.list_assets(GAME, recursive=True, include_folder=False):
+        name = path.split("/")[-1].split(".")[0]
+        if name.startswith("M_") and name.endswith("_Cloud"):
+            if make_translucent(path.split(".")[0]):
+                log("%s translúcido (Opacity %.2f)" % (name, CLOUD_OPACITY))
 
 
 def main():
@@ -142,6 +191,7 @@ def main():
             log("%-28s %7.0f x %7.0f x %7.0f cm" % (name, size.x, size.y, size.z))
         except Exception:
             pass
+    fix_cloud_materials()
     log("%d modelos de Tripo importados en %s" % (count, GAME))
 
 

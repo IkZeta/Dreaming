@@ -5,6 +5,13 @@ Uso (desde la raíz del repo, con dreaming_kit.py y assets_characters.py en tool
     blender -b -P tools/blender/anims_dreaming.py -- --only Kroker Foox      # solo esos personajes
     blender -b -P tools/blender/anims_dreaming.py -- --preview               # además, tiras de imágenes
     python tools/blender/anims_dreaming.py                                    # con el módulo bpy
+    blender -b -P tools/blender/anims_dreaming.py -- --only Kroker --rig Art/FBX/Tripo/Characters/SK_Kroker.fbx
+
+Con --rig las animaciones se hacen sobre un esqueleto de fuera (p. ej. el Kroker de Tripo, riggeado con los
+nombres del maniquí de UE en pose en T) en vez del de assets_characters.py. Antes de hornear, el script deja ese
+esqueleto como el de siempre: baja los brazos a la pose en A del Kroker de Blender, orienta los huesos que tienen
+en común igual que en el original (así las poses, el bate en hand_r y las animaciones casan) y vuelve a exportar
+la malla con su esqueleto en el mismo FBX, listo para tools/unreal/importar_tripo.py.
 
 Salida:
     Art/Anims/<Personaje>/A_<Personaje>_<Accion>.fbx   un FBX por animación, solo el esqueleto
@@ -780,7 +787,8 @@ def args():
     out = os.path.join(ROOT, "Art", "Anims")
     if "--out" in argv:
         out = argv[argv.index("--out") + 1]
-    return {"only": set(only), "preview": "--preview" in argv, "out": out}
+    rig = argv[argv.index("--rig") + 1] if "--rig" in argv else None
+    return {"only": set(only), "preview": "--preview" in argv, "out": out, "rig": rig}
 
 
 def preview(arm_obj, mesh_obj, anim, path):
@@ -836,16 +844,183 @@ def attach_preview_bat(arm_obj):
     bat.rotation_euler = (math.radians(-90.0), 0.0, 0.0)  # +Z del bate a lo largo del hueso
 
 
+# --------------------------------------------------------------------------------------------
+# Esqueletos de fuera (--rig): el Kroker de Tripo
+# --------------------------------------------------------------------------------------------
+
+# Cadenas para medir la pose de los brazos: (hueso que se gira, hueso donde acaba el tramo)
+_ARM_CHAINS = (("upperarm_l", "lowerarm_l"), ("upperarm_r", "lowerarm_r"))
+
+
+def _rest_reference(build):
+    """Orientación de descanso (espacio de la armadura) y puntos clave del esqueleto original de Blender."""
+    K.reset_scene()
+    K.clear_material_cache()
+    arm, _ = build(None)
+    rot = {b.name: b.matrix_local.to_3x3().normalized() for b in arm.data.bones}
+    heads = {b.name: b.head_local.copy() for b in arm.data.bones}
+    return rot, heads
+
+
+def load_rig(path):
+    """Importa un FBX con esqueleto y malla y deja todo en metros, sin transformaciones de objeto."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=path)
+    objs = list(bpy.context.scene.objects)
+    arm = next((o for o in objs if o.type == "ARMATURE"), None)
+    meshes = [o for o in objs if o.type == "MESH"]
+    if arm is None or not meshes:
+        raise SystemExit("%s no trae esqueleto y malla" % path)
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    arm.data.transform(arm.matrix_world)
+    arm.matrix_world = Matrix.Identity(4)
+    for o in meshes:
+        o.parent = arm
+        o.matrix_parent_inverse = Matrix.Identity(4)
+        for m in o.modifiers:
+            if m.type == "ARMATURE":
+                m.object = arm
+    for o in objs:
+        if o is not arm and o not in meshes:
+            bpy.data.objects.remove(o, do_unlink=True)
+    mesh = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = mesh
+        bpy.ops.object.join()
+    return arm, mesh
+
+
+def _arm_angle(heads, upper, lower):
+    d = heads[lower] - heads[upper]
+    return math.degrees(math.atan2(d.z, abs(d.x)))
+
+
+def _apply_pose_as_rest(arm, mesh):
+    """Lo que esté posado pasa a ser el descanso, también en la malla."""
+    view_layer = bpy.context.view_layer
+    bpy.ops.object.select_all(action="DESELECT")
+    view_layer.objects.active = mesh
+    mesh.select_set(True)
+    mod = next((m for m in mesh.modifiers if m.type == "ARMATURE"), None)
+    if mod is None:
+        mod = mesh.modifiers.new("Armature", "ARMATURE")
+        mod.object = arm
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    mesh.select_set(False)
+    view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new = mesh.modifiers.new("Armature", "ARMATURE")
+    new.object = arm
+
+
+def match_rest(arm, mesh, ref_rot, ref_heads):
+    """Deja el esqueleto de fuera como el original: brazos en la misma pose en A y los huesos comunes
+    orientados igual. La malla se queda donde estaba (solo cambia hacia dónde apuntan los ejes de los huesos)."""
+    heads = {b.name: b.head_local.copy() for b in arm.data.bones}
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    for upper, lower in _ARM_CHAINS:
+        if upper not in heads or lower not in heads or upper not in ref_heads or lower not in ref_heads:
+            continue
+        down = _arm_angle(heads, upper, lower) - _arm_angle(ref_heads, upper, lower)
+        # +Y baja el brazo izquierdo (que está en +X); el derecho, al revés
+        rot_y = down if upper.endswith("_l") else -down
+        r = arm.data.bones[upper].matrix_local.to_3x3()
+        e = Euler((0.0, math.radians(rot_y), 0.0), "XYZ").to_matrix()
+        arm.pose.bones[upper].rotation_quaternion = (r.inverted() @ e @ r).to_quaternion()
+        print("Dreaming rig: %s bajado %.1f grados" % (upper, down))
+    bpy.context.view_layer.update()
+    _apply_pose_as_rest(arm, mesh)
+
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        eb.use_connect = False
+    aligned = 0
+    for eb in arm.data.edit_bones:
+        rot = ref_rot.get(eb.name)
+        if rot is None:
+            continue
+        length = eb.length
+        m = rot.to_4x4()
+        m.translation = eb.head.copy()
+        eb.matrix = m
+        eb.length = length
+        aligned += 1
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("Dreaming rig: %d huesos orientados como el original" % aligned)
+
+
+def export_rig(arm, mesh, path):
+    """Malla + esqueleto (ya en centímetros, ver prepare) con los mismos ejes que las animaciones."""
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    arm.name = "Armature"
+    arm.select_set(True)
+    mesh.select_set(True)
+    view_layer.objects.active = arm
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={"ARMATURE", "MESH"},
+        global_scale=0.01,
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_NONE",
+        bake_space_transform=False,
+        use_mesh_modifiers=False,
+        mesh_smooth_type="FACE",
+        use_tspace=True,
+        add_leaf_bones=False,
+        primary_bone_axis="Y",
+        secondary_bone_axis="X",
+        use_armature_deform_only=False,
+        armature_nodetype="NULL",
+        bake_anim=False,
+        path_mode="COPY",
+        embed_textures=True,
+        axis_forward="-Z",
+        axis_up="Y",
+    )
+    print("Dreaming rig: exportado", os.path.relpath(path, ROOT))
+
+
+def build_from_rig(path, build):
+    ref_rot, ref_heads = _rest_reference(build)
+    arm, mesh = load_rig(path)
+    match_rest(arm, mesh, ref_rot, ref_heads)
+    return arm, mesh
+
+
 def main():
     opt = args()
     done = []
+    if opt["rig"] and len(opt["only"]) != 1:
+        raise SystemExit("--rig va con un solo personaje: --only Kroker --rig ruta/SK_Kroker.fbx")
     for prefix, build, make in CHARACTERS:
         if opt["only"] and prefix not in opt["only"]:
             continue
-        K.reset_scene()
-        K.clear_material_cache()
-        arm, obj = build(None)
-        prepare(arm, obj)
+        if opt["rig"]:
+            rig_path = os.path.abspath(opt["rig"])
+            arm, obj = build_from_rig(rig_path, build)
+            prepare(arm, obj)
+            export_rig(arm, obj, rig_path)
+        else:
+            K.reset_scene()
+            K.clear_material_cache()
+            arm, obj = build(None)
+            prepare(arm, obj)
         if opt["preview"] and prefix == "Kroker":
             attach_preview_bat(arm)
         for anim in make():

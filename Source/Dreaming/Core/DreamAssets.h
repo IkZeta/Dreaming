@@ -22,8 +22,13 @@ class UPrimitiveComponent;
 namespace DreamAssets
 {
 	// Personajes
-	inline const TCHAR* Kroker = TEXT("/Game/Dreaming/Characters/SK_Kroker.SK_Kroker");
+	// Kroker de Tripo (tools/unreal/importar_tripo.py); si no está, el de Blender (KrokerBlender).
+	inline const TCHAR* Kroker = TEXT("/Game/Dreaming/Tripo/Characters/SK_Kroker.SK_Kroker");
+	inline const TCHAR* KrokerBlender = TEXT("/Game/Dreaming/Characters/SK_Kroker.SK_Kroker");
 	inline const TCHAR* SinisterCat = TEXT("/Game/Dreaming/Characters/SK_SinisterCat.SK_SinisterCat");
+	// Gato de Tripo: dos mallas estáticas con el mismo pivote (centro de la base de la nube).
+	inline const TCHAR* SinisterCatTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat.SM_SinisterCat");
+	inline const TCHAR* SinisterCatCloudTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat_Cloud.SM_SinisterCat_Cloud");
 	inline const TCHAR* Foox = TEXT("/Game/Dreaming/Enemies/SK_Foox.SK_Foox");
 	inline const TCHAR* Maton = TEXT("/Game/Dreaming/Enemies/SK_Maton.SK_Maton");
 	inline const TCHAR* Armatoste = TEXT("/Game/Dreaming/Enemies/SK_Armatoste.SK_Armatoste");
@@ -66,8 +71,13 @@ namespace DreamAssets
 	DREAMING_API UAnimSequence* LoadAnim(const FString& Character, const TCHAR* Action);
 
 	/**
-	 * Crea en tiempo de ejecución un componente con el modelo del gato misterioso bajo Parent
-	 * (mirando hacia el +X de Parent). Devuelve nullptr si el modelo no está.
+	 * Crea en tiempo de ejecución el modelo del gato misterioso bajo Parent (mirando hacia el +X de Parent).
+	 * Usa el gato de Tripo (gato + su nube translúcida, mallas estáticas) si está importado; si no, el SK_SinisterCat
+	 * de Blender con sus animaciones. Devuelve el componente raíz del modelo, o nullptr si no hay ninguno.
+	 * Si OutSkeletal no es nulo, recibe la malla esquelética (solo con el gato de Blender, para sus animaciones).
 	 */
-	DREAMING_API USkeletalMeshComponent* SpawnCatModel(USceneComponent* Parent);
+	DREAMING_API USceneComponent* SpawnCatModel(USceneComponent* Parent, USkeletalMeshComponent** OutSkeletal = nullptr);
+
+	/** true si el gato que saldrá es el de Tripo, que trae su propia nube. */
+	DREAMING_API bool CatBringsOwnCloud();
 }

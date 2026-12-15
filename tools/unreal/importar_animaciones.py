@@ -15,9 +15,10 @@ import unreal
 ROOT = os.path.normpath(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 ANIMS = os.path.join(ROOT, "Art", "Anims")
 GAME = "/Game/Dreaming"
-# Dónde está la malla de cada personaje (lo que hace importar_dreaming.py)
+# Dónde está la malla de cada personaje (lo que hace importar_dreaming.py). Si hay varias, vale la primera que
+# exista: Kroker usa el de Tripo (importar_tripo.py) si está, con las animaciones de anims_dreaming.py --rig.
 MESHES = {
-    "Kroker": GAME + "/Characters/SK_Kroker",
+    "Kroker": [GAME + "/Tripo/Characters/SK_Kroker", GAME + "/Characters/SK_Kroker"],
     "SinisterCat": GAME + "/Characters/SK_SinisterCat",
     "Foox": GAME + "/Enemies/SK_Foox",
     "Maton": GAME + "/Enemies/SK_Maton",
@@ -40,11 +41,26 @@ def _set_cvar(cmd):
         pass
 
 
-def skeleton_of(mesh_path):
-    if not EAL.does_asset_exist(mesh_path):
-        return None
-    mesh = EAL.load_asset(mesh_path)
-    return mesh.get_editor_property("skeleton") if mesh else None
+def skeleton_of(mesh_paths):
+    if isinstance(mesh_paths, str):
+        mesh_paths = [mesh_paths]
+    for mesh_path in mesh_paths:
+        if mesh_path and EAL.does_asset_exist(mesh_path):
+            mesh = EAL.load_asset(mesh_path)
+            if mesh:
+                return mesh.get_editor_property("skeleton")
+    return None
+
+
+def drop_other_skeleton(anim_path, skeleton):
+    """Una animación ya importada sobre otro esqueleto no se puede reimportar encima: se borra antes."""
+    if not EAL.does_asset_exist(anim_path):
+        return
+    anim = EAL.load_asset(anim_path)
+    old = anim.get_editor_property("skeleton") if anim else None
+    if old is not None and old.get_path_name() != skeleton.get_path_name():
+        EAL.delete_asset(anim_path)
+        log("%s era de otro esqueleto: se vuelve a importar" % anim_path.split("/")[-1])
 
 
 def make_task(fbx, dest, skeleton):
@@ -95,6 +111,7 @@ def main():
             continue
         for f in sorted(os.listdir(folder)):
             if f.lower().endswith(".fbx"):
+                drop_other_skeleton(GAME + "/Anims/" + character + "/" + os.path.splitext(f)[0], skeleton)
                 tasks.append(make_task(os.path.join(folder, f), GAME + "/Anims/" + character, skeleton))
     with unreal.ScopedSlowTask(1, "Importando animaciones de Dreaming") as task:
         task.make_dialog(True)

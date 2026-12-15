@@ -51,6 +51,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
 	TSoftObjectPtr<USkeletalMesh> ModelAsset;
 
+	/** Modelo que se usa si ModelAsset no está en el proyecto (p. ej. el Kroker de Blender si falta el de Tripo). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
+	TSoftObjectPtr<USkeletalMesh> FallbackModelAsset;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Model")
 	float ModelCapsuleRadius = 35.f;
 

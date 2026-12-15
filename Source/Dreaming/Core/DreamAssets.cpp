@@ -5,6 +5,7 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/DreamAnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/PackageName.h"
@@ -45,9 +46,47 @@ UAnimSequence* DreamAssets::LoadAnim(const FString& Character, const TCHAR* Acti
 	return LoadIfExists<UAnimSequence>(*Path);
 }
 
-USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
+bool DreamAssets::CatBringsOwnCloud()
 {
-	USkeletalMesh* CatMesh = Parent ? LoadSkeletal(SinisterCat) : nullptr;
+	return LoadStatic(SinisterCatTripo) != nullptr;
+}
+
+USceneComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent, USkeletalMeshComponent** OutSkeletal)
+{
+	if (OutSkeletal)
+	{
+		*OutSkeletal = nullptr;
+	}
+	if (!Parent)
+	{
+		return nullptr;
+	}
+
+	// Gato de Tripo: el gato y su nube son mallas aparte con el mismo pivote, para que la nube lleve
+	// su propio material translúcido (M_SinisterCat_Cloud, lo deja así importar_tripo.py).
+	if (UStaticMesh* CatTripo = LoadStatic(SinisterCatTripo))
+	{
+		UStaticMeshComponent* Cat = NewObject<UStaticMeshComponent>(Parent->GetOwner(), TEXT("CatModel"));
+		Cat->SetStaticMesh(CatTripo);
+		Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Cat->SetupAttachment(Parent);
+		Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		const float LowestZ = CatTripo->GetBoundingBox().Min.Z;
+		Cat->SetRelativeLocation(FVector(0.f, 0.f, -LowestZ));
+		Cat->RegisterComponent();
+		if (UStaticMesh* CloudTripo = LoadStatic(SinisterCatCloudTripo))
+		{
+			UStaticMeshComponent* Cloud = NewObject<UStaticMeshComponent>(Parent->GetOwner(), TEXT("CatCloudModel"));
+			Cloud->SetStaticMesh(CloudTripo);
+			Cloud->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Cloud->SetCastShadow(false);
+			Cloud->SetupAttachment(Cat);
+			Cloud->RegisterComponent();
+		}
+		return Cat;
+	}
+
+	USkeletalMesh* CatMesh = LoadSkeletal(SinisterCat);
 	if (!CatMesh)
 	{
 		return nullptr;
@@ -66,6 +105,10 @@ USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
 	Cat->RegisterComponent();
 	// Las animaciones (Idle, Talk, Appear, Vanish) las lleva UDreamAnimInstance; no usar PlayAnimation,
 	// que la sustituiría por un nodo simple y el gato no podría hablar ni salir de la nube.
+	if (OutSkeletal)
+	{
+		*OutSkeletal = Cat;
+	}
 	return Cat;
 }
 
