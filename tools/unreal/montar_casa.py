@@ -431,7 +431,9 @@ def build_level():
         everything += layout
         for name, x, y, z, yaw, scale in layout:
             if name not in cache:
-                cache[name] = eal.load_asset(GAME + "/" + name)
+                # si hay versión de Tripo (tools/tripo/assets_tripo.py + importar_tripo.py), va esa
+                tripo = GAME + "/Tripo/" + name
+                cache[name] = eal.load_asset(tripo) if eal.does_asset_exist(tripo) else eal.load_asset(GAME + "/" + name)
             asset = cache[name]
             if not asset:
                 missing.add(name)
