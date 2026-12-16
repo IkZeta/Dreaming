@@ -778,13 +778,41 @@ def bed_grab():
 # --------------------------------------------------------------------------------------------
 
 def cat_anims():
-    # tail_02/03 solo existen en el gato de Tripo (rig_tripo_cat); en el de Blender se ignoran
-    a = {"@body": (0, 0, 4), "head": (-3, 4, 5), "tail_01": (0, 10, 12), "tail_02": (0, 8, 10), "tail_03": (0, 10, 14)}
-    b = {"@body": (0, 0, -4), "head": (3, -4, -5), "tail_01": (0, -10, -12), "tail_02": (0, -8, -10), "tail_03": (0, -10, -14)}
-    idle = Anim("Idle", 72, loop=True, keys=[(0, a), (36, b), (72, a)])
-    t1 = {"@body": (0, 0, 2), "head": (-10, 8, 0), "tail_01": (0, 15, 20), "tail_02": (0, 8, 12), "tail_03": (0, 12, 16)}
-    t2 = {"@body": (0, 0, -2), "head": (6, -6, 0), "tail_01": (0, -5, -10), "tail_02": (0, -6, -8), "tail_03": (0, -8, -12)}
-    talk = Anim("Talk", 40, loop=True, keys=[(0, t1), (10, t2), (20, merge(t1, {"head": (-4, -14, 0)})), (30, t2), (40, t1)])
+    """El gato amasa la nube como un gato de verdad: una pata empuja y se recoge mientras la otra sube,
+    con el cuerpo casi quieto (solo respira) y la cola meciéndose despacio. Al hablar sigue amasando,
+    más despacio, y mueve la cabeza. tail_02/03 y paw_r solo existen en el gato de Tripo."""
+    def knead(push, curl):
+        # la pata que cuelga amasa el borde de la nube: +X la empuja hacia la nube (baja la punta, que mira
+        # a -Y) y la mano se dobla al recogerse, como un gato haciendo pan
+        return {"paw_r": (push, 0, 0), "paw_r_tip": (curl, 0, 0)}
+
+    def pose(push, curl, breath, tail, head):
+        return merge(knead(push, curl), {
+            "@body": (0, 0, breath), "body": (breath * 0.6, 0, 0),
+            "head": head,
+            "tail_01": (0, tail * 0.6, tail), "tail_02": (0, tail * 0.5, tail * 0.9), "tail_03": (0, tail * 0.7, tail * 1.2),
+        })
+
+    press, lift = (6, 18), (-8, -22)
+    idle = Anim("Idle", 96, loop=True, keys=[
+        (0, pose(*press, 0.4, 8, (2, 3, 2))),
+        (12, pose(0, 0, 0.0, 4, (2, 2, 2))),
+        (24, pose(*lift, -0.4, -2, (0, 0, 0))),
+        (36, pose(0, 0, 0.0, -6, (-1, -1, -1))),
+        (48, pose(*press, 0.4, -8, (-2, -3, -2))),
+        (60, pose(0, 0, 0.0, -4, (-1, -2, -1))),
+        (72, pose(*lift, -0.4, 2, (0, 0, 0))),
+        (84, pose(0, 0, 0.0, 6, (1, 2, 1))),
+        (96, pose(*press, 0.4, 8, (2, 3, 2))),
+    ])
+    idle.lag_scale = 0.5
+    talk = Anim("Talk", 60, loop=True, keys=[
+        (0, pose(press[0] * 0.6, press[1] * 0.6, 0.3, 10, (-8, 8, 4))),
+        (15, pose(0, 0, 0.0, 4, (4, -6, -2))),
+        (30, pose(lift[0] * 0.6, lift[1] * 0.6, -0.3, -6, (-6, -12, 0))),
+        (45, pose(0, 0, 0.0, 0, (4, 4, 2))),
+        (60, pose(press[0] * 0.6, press[1] * 0.6, 0.3, 10, (-8, 8, 4))),
+    ])
     return [idle, talk]
 
 
@@ -1064,7 +1092,9 @@ TRIPO_CAT_BONES = (
     ("root", None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.1)),
     ("body", "root", (0.14, 0.12, 0.30), (-0.08, -0.06, 0.31)),
     ("head", "body", (-0.08, -0.06, 0.33), (-0.21, -0.17, 0.44)),
-    ("paws", "body", (0.0, -0.05, 0.25), (0.05, -0.36, 0.22)),
+    # la pata que cuelga por delante de la nube (la otra está bajo la barbilla, pegada a la cara: no se mueve)
+    ("paw_r", "body", (0.14, -0.15, 0.28), (0.07, -0.40, 0.21)),
+    ("paw_r_tip", "paw_r", (0.07, -0.40, 0.21), (0.05, -0.47, 0.17)),
     ("tail_01", "body", (0.17, 0.14, 0.34), (0.22, 0.20, 0.43)),
     ("tail_02", "tail_01", (0.22, 0.20, 0.43), (0.25, 0.24, 0.52)),
     ("tail_03", "tail_02", (0.25, 0.24, 0.52), (0.23, 0.27, 0.60)),
