@@ -72,8 +72,9 @@ ADreamPlayerCharacter::ADreamPlayerCharacter()
 
 	Build = CreateDefaultSubobject<UDreamBuildComponent>(TEXT("Build"));
 
-	// Modelo de Kroker importado de Blender (si aún no está, se usan las formas provisionales).
+	// Modelo de Kroker: el de Tripo y, si aún no está, el de Blender (sin ninguno, las formas provisionales).
 	ModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::Kroker));
+	FallbackModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::KrokerBlender));
 	ModelCapsuleRadius = 35.f;
 	ModelCapsuleHalfHeight = 78.f;
 }

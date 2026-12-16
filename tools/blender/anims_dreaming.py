@@ -5,6 +5,16 @@ Uso (desde la raíz del repo, con dreaming_kit.py y assets_characters.py en tool
     blender -b -P tools/blender/anims_dreaming.py -- --only Kroker Foox      # solo esos personajes
     blender -b -P tools/blender/anims_dreaming.py -- --preview               # además, tiras de imágenes
     python tools/blender/anims_dreaming.py                                    # con el módulo bpy
+    blender -b -P tools/blender/anims_dreaming.py -- --only Kroker --rig Art/FBX/Tripo/Characters/SK_Kroker.fbx
+    blender -b -P tools/blender/anims_dreaming.py -- --only SinisterCat --rig Art/FBX/Tripo/Characters/SM_SinisterCat.fbx
+        (el gato de Tripo no trae esqueleto: se le pone uno con cuerpo, cabeza, patas y la cola en tres huesos
+         y se exporta como SK_SinisterCat.fbx en la misma carpeta)
+
+Con --rig las animaciones se hacen sobre un esqueleto de fuera (p. ej. el Kroker de Tripo, riggeado con los
+nombres del maniquí de UE en pose en T) en vez del de assets_characters.py. Antes de hornear, el script deja ese
+esqueleto como el de siempre: baja los brazos a la pose en A del Kroker de Blender, orienta los huesos que tienen
+en común igual que en el original (así las poses, el bate en hand_r y las animaciones casan) y vuelve a exportar
+la malla con su esqueleto en el mismo FBX, listo para tools/unreal/importar_tripo.py.
 
 Salida:
     Art/Anims/<Personaje>/A_<Personaje>_<Accion>.fbx   un FBX por animación, solo el esqueleto
@@ -178,6 +188,15 @@ def _lagged(anim, frame, name):
     return max(f, 0.0)
 
 
+# Giros fijos (espacio de la armadura, como las poses) para huesos que no salen en ninguna animación.
+# Con --rig se rellena con los dedos cerrados (ver hand_pose), para que no vayan con la mano plana.
+FIXED_POSE = {}
+
+# Giro sobre su propio eje (grados) que se suma a la pose de algunos huesos. Con --rig, el antebrazo del Kroker
+# de Tripo, que tiene las palmas mirando al frente: así quedan hacia el muslo, con el pulgar delante.
+TWIST = {}
+
+
 def bake(arm_obj, anim, prefix):
     """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
     action = bpy.data.actions.new("A_%s_%s" % (prefix, anim.name))
@@ -193,8 +212,14 @@ def bake(arm_obj, anim, prefix):
             n = pb.name
             r = rest[n]
             rinv = r.inverted()
-            rot = sample(anim, n, _lagged(anim, f, n)) if n in used else (0.0, 0.0, 0.0)
-            e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
+            if n in used:
+                rot = sample(anim, n, _lagged(anim, f, n))
+                e = Euler([math.radians(a) for a in rot], "XYZ").to_matrix()
+            else:
+                # huesos que las poses no tocan (p. ej. los dedos del Kroker de Tripo): su pose fija, si tienen
+                e = FIXED_POSE.get(n, Matrix.Identity(3))
+            if n in TWIST:
+                e = e @ Matrix.Rotation(math.radians(TWIST[n]), 3, r.col[1])
             q = (rinv @ e @ r).to_quaternion()
             if n in prev_q and prev_q[n].dot(q) < 0:
                 q.negate()
@@ -452,8 +477,14 @@ def humanoid_anims(arm_down, heavy=False, grip=0.0):
     return [idle, walk, run, attack_l, attack_h, cast_l, cast_h, roll, backstep, hit, die, fall], relax, guard
 
 
+# Muñeca doblada para que un arma que siguiera la dirección del hueso apuntara al frente. El Kroker de
+# Tripo (--rig) no la usa: tiene dedos, así que el bate cruza el puño (ver DreamAssets::FistWeaponTransform)
+# y la mano va recta.
+KROKER_WRIST_GRIP = -75
+
+
 def kroker_anims():
-    anims, relax, guard = humanoid_anims(35, grip=-75)
+    anims, relax, guard = humanoid_anims(35, grip=KROKER_WRIST_GRIP)
 
     # --- Gotas para los ojos (EyeDropUseDuration 0.9 s): mira arriba y se echa las gotas ---
     up = merge(relax, {"upperarm_r": (-150, 20, 40), "lowerarm_r": (-80, 0, 0), "neck_01": (-18, 0, 0),
@@ -747,12 +778,41 @@ def bed_grab():
 # --------------------------------------------------------------------------------------------
 
 def cat_anims():
-    a = {"@body": (0, 0, 4), "head": (-3, 4, 5), "tail_01": (0, 10, 12)}
-    b = {"@body": (0, 0, -4), "head": (3, -4, -5), "tail_01": (0, -10, -12)}
-    idle = Anim("Idle", 72, loop=True, keys=[(0, a), (36, b), (72, a)])
-    t1 = {"@body": (0, 0, 2), "head": (-10, 8, 0), "tail_01": (0, 15, 20)}
-    t2 = {"@body": (0, 0, -2), "head": (6, -6, 0), "tail_01": (0, -5, -10)}
-    talk = Anim("Talk", 40, loop=True, keys=[(0, t1), (10, t2), (20, merge(t1, {"head": (-4, -14, 0)})), (30, t2), (40, t1)])
+    """El gato amasa la nube como un gato de verdad: una pata empuja y se recoge mientras la otra sube,
+    con el cuerpo casi quieto (solo respira) y la cola meciéndose despacio. Al hablar sigue amasando,
+    más despacio, y mueve la cabeza. tail_02/03 y paw_r solo existen en el gato de Tripo."""
+    def knead(push, curl):
+        # la pata que cuelga amasa el borde de la nube: +X la empuja hacia la nube (baja la punta, que mira
+        # a -Y) y la mano se dobla al recogerse, como un gato haciendo pan
+        return {"paw_r": (push, 0, 0), "paw_r_tip": (curl, 0, 0)}
+
+    def pose(push, curl, breath, tail, head):
+        return merge(knead(push, curl), {
+            "@body": (0, 0, breath), "body": (breath * 0.6, 0, 0),
+            "head": head,
+            "tail_01": (0, tail * 0.6, tail), "tail_02": (0, tail * 0.5, tail * 0.9), "tail_03": (0, tail * 0.7, tail * 1.2),
+        })
+
+    press, lift = (6, 18), (-8, -22)
+    idle = Anim("Idle", 96, loop=True, keys=[
+        (0, pose(*press, 0.4, 8, (2, 3, 2))),
+        (12, pose(0, 0, 0.0, 4, (2, 2, 2))),
+        (24, pose(*lift, -0.4, -2, (0, 0, 0))),
+        (36, pose(0, 0, 0.0, -6, (-1, -1, -1))),
+        (48, pose(*press, 0.4, -8, (-2, -3, -2))),
+        (60, pose(0, 0, 0.0, -4, (-1, -2, -1))),
+        (72, pose(*lift, -0.4, 2, (0, 0, 0))),
+        (84, pose(0, 0, 0.0, 6, (1, 2, 1))),
+        (96, pose(*press, 0.4, 8, (2, 3, 2))),
+    ])
+    idle.lag_scale = 0.5
+    talk = Anim("Talk", 60, loop=True, keys=[
+        (0, pose(press[0] * 0.6, press[1] * 0.6, 0.3, 10, (-8, 8, 4))),
+        (15, pose(0, 0, 0.0, 4, (4, -6, -2))),
+        (30, pose(lift[0] * 0.6, lift[1] * 0.6, -0.3, -6, (-6, -12, 0))),
+        (45, pose(0, 0, 0.0, 0, (4, 4, 2))),
+        (60, pose(press[0] * 0.6, press[1] * 0.6, 0.3, 10, (-8, 8, 4))),
+    ])
     return [idle, talk]
 
 
@@ -780,7 +840,8 @@ def args():
     out = os.path.join(ROOT, "Art", "Anims")
     if "--out" in argv:
         out = argv[argv.index("--out") + 1]
-    return {"only": set(only), "preview": "--preview" in argv, "out": out}
+    rig = argv[argv.index("--rig") + 1] if "--rig" in argv else None
+    return {"only": set(only), "preview": "--preview" in argv, "out": out, "rig": rig}
 
 
 def preview(arm_obj, mesh_obj, anim, path):
@@ -836,16 +897,307 @@ def attach_preview_bat(arm_obj):
     bat.rotation_euler = (math.radians(-90.0), 0.0, 0.0)  # +Z del bate a lo largo del hueso
 
 
+# --------------------------------------------------------------------------------------------
+# Esqueletos de fuera (--rig): el Kroker de Tripo
+# --------------------------------------------------------------------------------------------
+
+# Cadenas para medir la pose de los brazos: (hueso que se gira, hueso donde acaba el tramo)
+_ARM_CHAINS = (("upperarm_l", "lowerarm_l"), ("upperarm_r", "lowerarm_r"))
+
+
+def _rest_reference(build):
+    """Orientación de descanso (espacio de la armadura) y puntos clave del esqueleto original de Blender."""
+    K.reset_scene()
+    K.clear_material_cache()
+    arm, _ = build(None)
+    rot = {b.name: b.matrix_local.to_3x3().normalized() for b in arm.data.bones}
+    heads = {b.name: b.head_local.copy() for b in arm.data.bones}
+    return rot, heads
+
+
+def load_rig(path):
+    """Importa un FBX con esqueleto y malla y deja todo en metros, sin transformaciones de objeto."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=path)
+    objs = list(bpy.context.scene.objects)
+    arm = next((o for o in objs if o.type == "ARMATURE"), None)
+    meshes = [o for o in objs if o.type == "MESH"]
+    if arm is None or not meshes:
+        raise SystemExit("%s no trae esqueleto y malla" % path)
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    arm.data.transform(arm.matrix_world)
+    arm.matrix_world = Matrix.Identity(4)
+    for o in meshes:
+        o.parent = arm
+        o.matrix_parent_inverse = Matrix.Identity(4)
+        for m in o.modifiers:
+            if m.type == "ARMATURE":
+                m.object = arm
+    for o in objs:
+        if o is not arm and o not in meshes:
+            bpy.data.objects.remove(o, do_unlink=True)
+    mesh = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in meshes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = mesh
+        bpy.ops.object.join()
+    return arm, mesh
+
+
+def _arm_angle(heads, upper, lower):
+    d = heads[lower] - heads[upper]
+    return math.degrees(math.atan2(d.z, abs(d.x)))
+
+
+def _apply_pose_as_rest(arm, mesh):
+    """Lo que esté posado pasa a ser el descanso, también en la malla."""
+    view_layer = bpy.context.view_layer
+    bpy.ops.object.select_all(action="DESELECT")
+    view_layer.objects.active = mesh
+    mesh.select_set(True)
+    mod = next((m for m in mesh.modifiers if m.type == "ARMATURE"), None)
+    if mod is None:
+        mod = mesh.modifiers.new("Armature", "ARMATURE")
+        mod.object = arm
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    mesh.select_set(False)
+    view_layer.objects.active = arm
+    arm.select_set(True)
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new = mesh.modifiers.new("Armature", "ARMATURE")
+    new.object = arm
+
+
+def match_rest(arm, mesh, ref_rot, ref_heads):
+    """Deja el esqueleto de fuera como el original: brazos en la misma pose en A y los huesos comunes
+    orientados igual. La malla se queda donde estaba (solo cambia hacia dónde apuntan los ejes de los huesos)."""
+    heads = {b.name: b.head_local.copy() for b in arm.data.bones}
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (1, 0, 0, 0)
+    for upper, lower in _ARM_CHAINS:
+        if upper not in heads or lower not in heads or upper not in ref_heads or lower not in ref_heads:
+            continue
+        down = _arm_angle(heads, upper, lower) - _arm_angle(ref_heads, upper, lower)
+        # +Y baja el brazo izquierdo (que está en +X); el derecho, al revés
+        rot_y = down if upper.endswith("_l") else -down
+        r = arm.data.bones[upper].matrix_local.to_3x3()
+        e = Euler((0.0, math.radians(rot_y), 0.0), "XYZ").to_matrix()
+        arm.pose.bones[upper].rotation_quaternion = (r.inverted() @ e @ r).to_quaternion()
+        print("Dreaming rig: %s bajado %.1f grados" % (upper, down))
+    bpy.context.view_layer.update()
+    _apply_pose_as_rest(arm, mesh)
+
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in arm.data.edit_bones:
+        eb.use_connect = False
+    aligned = 0
+    for eb in arm.data.edit_bones:
+        rot = ref_rot.get(eb.name)
+        if rot is None:
+            continue
+        length = eb.length
+        m = rot.to_4x4()
+        m.translation = eb.head.copy()
+        eb.matrix = m
+        eb.length = length
+        aligned += 1
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("Dreaming rig: %d huesos orientados como el original" % aligned)
+
+
+def export_rig(arm, mesh, path):
+    """Malla + esqueleto (ya en centímetros, ver prepare) con los mismos ejes que las animaciones."""
+    view_layer = bpy.context.view_layer
+    for o in view_layer.objects:
+        o.select_set(False)
+    arm.name = "Armature"
+    arm.select_set(True)
+    mesh.select_set(True)
+    view_layer.objects.active = arm
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={"ARMATURE", "MESH"},
+        global_scale=0.01,
+        apply_unit_scale=True,
+        apply_scale_options="FBX_SCALE_NONE",
+        bake_space_transform=False,
+        use_mesh_modifiers=False,
+        mesh_smooth_type="FACE",
+        use_tspace=True,
+        add_leaf_bones=False,
+        primary_bone_axis="Y",
+        secondary_bone_axis="X",
+        use_armature_deform_only=False,
+        armature_nodetype="NULL",
+        bake_anim=False,
+        path_mode="COPY",
+        embed_textures=True,
+        axis_forward="-Z",
+        axis_up="Y",
+    )
+    print("Dreaming rig: exportado", os.path.relpath(path, ROOT))
+
+
+# Cuánto se cierra cada falange (grados). En todas las animaciones las manos van en reposo (FINGER_RELAX);
+# el puño de agarre (FINGER_CURL) va aparte en A_Kroker_HandGrip y Unreal lo pone en la mano derecha
+# solo cuando lleva un arma.
+FINGER_RELAX = {"01": 12.0, "02": 18.0, "03": 10.0}
+THUMB_RELAX = {"02": 6.0, "03": 8.0}
+FINGER_CURL = {"01": 70.0, "02": 80.0, "03": 50.0}
+THUMB_CURL = {"02": 35.0, "03": 40.0}
+CURL_SIDE = {"l": -1.0, "r": 1.0}
+
+
+def hand_pose(arm, curl=None, thumb=None, sides=("l", "r"), sign=1.0):
+    """Dedos medio cerrados (puño relajado) para los esqueletos con dedos. Cada falange gira sobre la línea de
+    los nudillos (de index_01 a pinky_01), así que las puntas se van hacia la palma sea cual sea la orientación
+    de los huesos."""
+    bones = arm.data.bones
+    out = {}
+    curl = FINGER_RELAX if curl is None else curl
+    thumb = THUMB_RELAX if thumb is None else thumb
+    for side, side_sign in CURL_SIDE.items():
+        if side not in sides:
+            continue
+        a, b = bones.get("index_01_" + side), bones.get("pinky_01_" + side)
+        if a is None or b is None:
+            continue
+        knuckles = (b.head_local - a.head_local).normalized()
+        for finger in ("index", "middle", "ring", "pinky"):
+            for joint, deg in curl.items():
+                name = "%s_%s_%s" % (finger, joint, side)
+                if name in bones:
+                    out[name] = Matrix.Rotation(math.radians(deg * side_sign * sign), 3, knuckles)
+        for joint, deg in thumb.items():
+            name = "thumb_%s_%s" % (joint, side)
+            if name in bones:
+                out[name] = Matrix.Rotation(math.radians(deg * side_sign * sign), 3, knuckles)
+    return out
+
+
+# Esqueleto para el gato de Tripo (malla estática, sin rig): (hueso, padre, cabeza, cola) en metros,
+# medido sobre SM_SinisterCat (mira a -Y, base de la nube en Z = 0).
+TRIPO_CAT_BONES = (
+    ("root", None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.1)),
+    ("body", "root", (0.14, 0.12, 0.30), (-0.08, -0.06, 0.31)),
+    ("head", "body", (-0.08, -0.06, 0.33), (-0.21, -0.17, 0.44)),
+    # la pata que cuelga por delante de la nube (la otra está bajo la barbilla, pegada a la cara: no se mueve)
+    ("paw_r", "body", (0.14, -0.15, 0.28), (0.07, -0.40, 0.21)),
+    ("paw_r_tip", "paw_r", (0.07, -0.40, 0.21), (0.05, -0.47, 0.17)),
+    ("tail_01", "body", (0.17, 0.14, 0.34), (0.22, 0.20, 0.43)),
+    ("tail_02", "tail_01", (0.22, 0.20, 0.43), (0.25, 0.24, 0.52)),
+    ("tail_03", "tail_02", (0.25, 0.24, 0.52), (0.23, 0.27, 0.60)),
+)
+
+
+def _seg_dist(p, a, b):
+    ab = b - a
+    t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return (p - (a + ab * t)).length
+
+
+def rig_tripo_cat(path):
+    """Importa SM_SinisterCat (estático) y le pone el esqueleto de TRIPO_CAT_BONES. Los pesos van por
+    distancia a cada hueso (los dos más cercanos), que aguanta mejor que el calor de Blender las piezas
+    sueltas de Tripo (ojos, bigotes)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=path)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        raise SystemExit("%s no trae malla" % path)
+    mesh = meshes[0]
+    mesh.parent = None
+    mesh.data.transform(mesh.matrix_world)
+    mesh.matrix_world = Matrix.Identity(4)
+    for o in list(bpy.context.scene.objects):
+        if o is not mesh:
+            bpy.data.objects.remove(o, do_unlink=True)
+    mesh.name = "SK_SinisterCat"
+
+    data = bpy.data.armatures.new("Armature")
+    arm = bpy.data.objects.new("Armature", data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, parent, head, tail in TRIPO_CAT_BONES:
+        eb = data.edit_bones.new(name)
+        eb.head, eb.tail = Vector(head), Vector(tail)
+        if parent:
+            eb.parent = data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    segs = {n: (Vector(h), Vector(t)) for n, _, h, t in TRIPO_CAT_BONES if n != "root"}
+    groups = {n: mesh.vertex_groups.new(name=n) for n in segs}
+    for v in mesh.data.vertices:
+        d = sorted((_seg_dist(v.co, *ab), n) for n, ab in segs.items())[:2]
+        w = [1.0 / max(dist, 0.005) ** 4 for dist, _ in d]
+        total = sum(w)
+        for (dist, n), wi in zip(d, w):
+            if wi / total > 0.02:
+                groups[n].add([v.index], wi / total, "REPLACE")
+    mesh.parent = arm
+    mod = mesh.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    print("Dreaming rig: gato de Tripo con %d huesos, %d vértices" % (len(TRIPO_CAT_BONES), len(mesh.data.vertices)))
+    return arm, mesh
+
+
+def build_from_rig(path, build):
+    ref_rot, ref_heads = _rest_reference(build)
+    arm, mesh = load_rig(path)
+    match_rest(arm, mesh, ref_rot, ref_heads)
+    FIXED_POSE.clear()
+    FIXED_POSE.update(hand_pose(arm))
+    return arm, mesh
+
+
+def hand_grip_anim(arm):
+    """A_<Personaje>_HandGrip: solo vale por los dedos de la mano derecha cerrados en puño. Unreal la mezcla
+    encima de cualquier animación, en esos huesos, mientras el personaje lleva un arma."""
+    relaxed = dict(FIXED_POSE)
+    FIXED_POSE.update(hand_pose(arm, FINGER_CURL, THUMB_CURL, sides=("r",)))
+    anim = Anim("HandGrip", 1, loop=True, keys=[(0, {}), (1, {})])
+    return anim, relaxed
+
+
 def main():
+    global KROKER_WRIST_GRIP
     opt = args()
     done = []
+    if opt["rig"] and len(opt["only"]) != 1:
+        raise SystemExit("--rig va con un solo personaje: --only Kroker --rig ruta/SK_Kroker.fbx")
     for prefix, build, make in CHARACTERS:
         if opt["only"] and prefix not in opt["only"]:
             continue
-        K.reset_scene()
-        K.clear_material_cache()
-        arm, obj = build(None)
-        prepare(arm, obj)
+        if opt["rig"]:
+            rig_path = os.path.abspath(opt["rig"])
+            if prefix == "SinisterCat":
+                # el gato de Tripo es estático: se riggea aquí y se exporta como SK_ al lado
+                arm, obj = rig_tripo_cat(rig_path)
+                rig_path = os.path.join(os.path.dirname(rig_path), "SK_SinisterCat.fbx")
+                FIXED_POSE.clear()
+            else:
+                KROKER_WRIST_GRIP = 0
+                TWIST.update({"lowerarm_r": -90.0, "lowerarm_l": 90.0})
+                arm, obj = build_from_rig(rig_path, build)
+            prepare(arm, obj)
+            export_rig(arm, obj, rig_path)
+        else:
+            K.reset_scene()
+            K.clear_material_cache()
+            arm, obj = build(None)
+            prepare(arm, obj)
         if opt["preview"] and prefix == "Kroker":
             attach_preview_bat(arm)
         for anim in make():
@@ -854,6 +1206,15 @@ def main():
             export_anim(arm, action, path, anim.length)
             if opt["preview"]:
                 preview(arm, obj, anim, os.path.join(ROOT, "docs", "anims", "%s_%s.jpg" % (prefix, anim.name)))
+            done.append(path)
+            print("Dreaming anim:", os.path.relpath(path, ROOT))
+        if opt["rig"] and any(n.startswith("index_01_") for n in arm.data.bones.keys()):
+            anim, relaxed = hand_grip_anim(arm)
+            action = bake(arm, anim, prefix)
+            path = os.path.join(opt["out"], prefix, "A_%s_%s.fbx" % (prefix, anim.name))
+            export_anim(arm, action, path, anim.length)
+            FIXED_POSE.clear()
+            FIXED_POSE.update(relaxed)
             done.append(path)
             print("Dreaming anim:", os.path.relpath(path, ROOT))
     print("Dreaming: %d animaciones exportadas" % len(done))

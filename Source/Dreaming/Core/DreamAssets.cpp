@@ -5,9 +5,11 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/DreamAnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/PackageName.h"
+#include "AnimationRuntime.h"
 
 namespace
 {
@@ -45,27 +47,95 @@ UAnimSequence* DreamAssets::LoadAnim(const FString& Character, const TCHAR* Acti
 	return LoadIfExists<UAnimSequence>(*Path);
 }
 
-USkeletalMeshComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent)
+bool DreamAssets::CatBringsOwnCloud()
 {
-	USkeletalMesh* CatMesh = Parent ? LoadSkeletal(SinisterCat) : nullptr;
+	return LoadStatic(SinisterCatCloudTripo) != nullptr
+		&& (LoadSkeletal(SinisterCatTripoRigged) != nullptr || LoadStatic(SinisterCatTripo) != nullptr);
+}
+
+namespace
+{
+	USkeletalMeshComponent* MakeAnimatedCat(USceneComponent* Parent, USkeletalMesh* CatMesh, float GroundZ)
+	{
+		USkeletalMeshComponent* Cat = NewObject<USkeletalMeshComponent>(Parent->GetOwner(), TEXT("CatModel"));
+		Cat->SetSkeletalMesh(CatMesh);
+		Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Cat->SetupAttachment(Parent);
+		Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		// Apoya el punto más bajo del modelo en el suelo del sitio donde lo ponemos (aunque el pivote no esté en las patas).
+		Cat->SetRelativeLocation(FVector(0.f, 0.f, -GroundZ));
+		// Animación nativa (reposo y hablar) si están importadas A_SinisterCat_*.
+		// Las lleva UDreamAnimInstance; no usar PlayAnimation, que la sustituiría por un nodo simple y el gato
+		// no podría hablar ni salir de la nube.
+		Cat->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		Cat->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
+		Cat->RegisterComponent();
+		return Cat;
+	}
+
+	void AddTripoCatCloud(USceneComponent* CatRoot)
+	{
+		// La nube de Tripo comparte pivote con el gato: va pegada a él sin desplazamiento.
+		// Su material (M_SinisterCat_Cloud) es translúcido y se ondula solo (importar_tripo.py).
+		if (UStaticMesh* CloudTripo = DreamAssets::LoadStatic(DreamAssets::SinisterCatCloudTripo))
+		{
+			UStaticMeshComponent* Cloud = NewObject<UStaticMeshComponent>(CatRoot->GetOwner(), TEXT("CatCloudModel"));
+			Cloud->SetStaticMesh(CloudTripo);
+			Cloud->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Cloud->SetCastShadow(false);
+			Cloud->SetupAttachment(CatRoot);
+			Cloud->RegisterComponent();
+		}
+	}
+}
+
+USceneComponent* DreamAssets::SpawnCatModel(USceneComponent* Parent, USkeletalMeshComponent** OutSkeletal)
+{
+	if (OutSkeletal)
+	{
+		*OutSkeletal = nullptr;
+	}
+	if (!Parent)
+	{
+		return nullptr;
+	}
+
+	// 1) Gato de Tripo riggeado, con sus animaciones, sobre su nube.
+	if (USkeletalMesh* CatRigged = LoadSkeletal(SinisterCatTripoRigged))
+	{
+		USkeletalMeshComponent* Cat = MakeAnimatedCat(Parent, CatRigged, 0.f);
+		AddTripoCatCloud(Cat);
+		if (OutSkeletal)
+		{
+			*OutSkeletal = Cat;
+		}
+		return Cat;
+	}
+
+	// 2) Gato de Tripo estático (si aún no se ha importado el riggeado).
+	if (UStaticMesh* CatTripo = LoadStatic(SinisterCatTripo))
+	{
+		UStaticMeshComponent* Cat = NewObject<UStaticMeshComponent>(Parent->GetOwner(), TEXT("CatModel"));
+		Cat->SetStaticMesh(CatTripo);
+		Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Cat->SetupAttachment(Parent);
+		Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		Cat->RegisterComponent();
+		AddTripoCatCloud(Cat);
+		return Cat;
+	}
+
+	// 3) Gato de Blender.
+	USkeletalMesh* CatMesh = LoadSkeletal(SinisterCat);
 	if (!CatMesh)
 	{
 		return nullptr;
 	}
-	USkeletalMeshComponent* Cat = NewObject<USkeletalMeshComponent>(Parent->GetOwner(), TEXT("CatModel"));
-	Cat->SetSkeletalMesh(CatMesh);
-	Cat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Cat->SetupAttachment(Parent);
-	Cat->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
-	// Apoya el punto más bajo del modelo en el suelo del sitio donde lo ponemos (aunque el pivote no esté en las patas).
-	const float LowestZ = CatMesh->GetImportedBounds().GetBox().Min.Z;
-	Cat->SetRelativeLocation(FVector(0.f, 0.f, -LowestZ));
-	// Animación nativa (reposo y hablar) si están importadas A_SinisterCat_*.
-	Cat->SetAnimationMode(EAnimationMode::AnimationBlueprint);
-	Cat->SetAnimInstanceClass(UDreamAnimInstance::StaticClass());
-	Cat->RegisterComponent();
-	// Las animaciones (Idle, Talk, Appear, Vanish) las lleva UDreamAnimInstance; no usar PlayAnimation,
-	// que la sustituiría por un nodo simple y el gato no podría hablar ni salir de la nube.
+	USkeletalMeshComponent* Cat = MakeAnimatedCat(Parent, CatMesh, CatMesh->GetImportedBounds().GetBox().Min.Z);
+	if (OutSkeletal)
+	{
+		*OutSkeletal = Cat;
+	}
 	return Cat;
 }
 
@@ -85,4 +155,50 @@ UMaterialInstanceDynamic* DreamAssets::CreatePlaceholderMID(UPrimitiveComponent*
 		Component->SetMaterial(0, Base);
 	}
 	return Component->CreateAndSetMaterialInstanceDynamic(0);
+}
+
+bool DreamAssets::FistWeaponTransform(const USkeletalMesh* Mesh, FName HandBone, FTransform& OutRelative)
+{
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+	FString Side = HandBone.ToString();
+	if (!Side.StartsWith(TEXT("hand_")))
+	{
+		return false;
+	}
+	Side.RightChopInline(5); // "r" o "l"
+	const int32 Hand = Ref.FindBoneIndex(HandBone);
+	const int32 Index = Ref.FindBoneIndex(*FString::Printf(TEXT("index_01_%s"), *Side));
+	const int32 Pinky = Ref.FindBoneIndex(*FString::Printf(TEXT("pinky_01_%s"), *Side));
+	const int32 Middle = Ref.FindBoneIndex(*FString::Printf(TEXT("middle_01_%s"), *Side));
+	if (Hand == INDEX_NONE || Index == INDEX_NONE || Pinky == INDEX_NONE || Middle == INDEX_NONE)
+	{
+		return false;
+	}
+	const FTransform HandCS = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Hand);
+	const FVector H = HandCS.GetLocation();
+	const FVector I = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Index).GetLocation();
+	const FVector P = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Pinky).GetLocation();
+	const FVector M = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Middle).GetLocation();
+
+	// k: de meñique a índice (sale por el pulgar); d: de la muñeca a los nudillos, perpendicular a k.
+	const FVector K = (I - P).GetSafeNormal();
+	const FVector D = ((M - H) - K * FVector::DotProduct(M - H, K)).GetSafeNormal();
+	if (K.IsNearlyZero() || D.IsNearlyZero())
+	{
+		return false;
+	}
+	// El arma se inclina un poco hacia la muñeca (arriba con el brazo caído) y deja 5 cm de mango bajo el puño.
+	constexpr float TiltDeg = 20.f;
+	constexpr float GripCm = 5.f;
+	const float Tilt = FMath::DegreesToRadians(TiltDeg);
+	const FVector A = (K * FMath::Cos(Tilt) - D * FMath::Sin(Tilt)).GetSafeNormal();
+	const FVector Center = H + (M - H) * 0.8f;
+	const FTransform WeaponCS(FRotationMatrix::MakeFromZX(A, D).ToQuat(), Center - A * GripCm);
+	OutRelative = WeaponCS.GetRelativeTransform(HandCS);
+	OutRelative.SetScale3D(FVector::OneVector);
+	return true;
 }
