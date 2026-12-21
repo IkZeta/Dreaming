@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Save/DreamSaveSubsystem.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -176,7 +177,29 @@ void ADreamNightLight::UpdateGlow()
 {
 	Glow->SetIntensity(bLit ? LitIntensity : UnlitIntensity);
 
-	if (UMaterialInstanceDynamic* MID = bUsingModel ? nullptr : PlugMesh->CreateAndSetMaterialInstanceDynamic(0))
+	if (bUsingModel)
+	{
+		// Lucecita de Tripo: la luna lleva el material *_Glow (importar_tripo.py), cuyo parámetro "Glow" es el brillo.
+		for (int32 Index = 0; Index < PlugMesh->GetNumMaterials(); ++Index)
+		{
+			// Por el material base: tras la primera vez, la ranura ya tiene un MID con otro nombre.
+			const UMaterialInterface* Current = PlugMesh->GetMaterial(Index);
+			const UMaterial* Base = Current ? Current->GetMaterial() : nullptr;
+			if (Base && Base->GetName().EndsWith(TEXT("_Glow")))
+			{
+				UMaterialInstanceDynamic* GlowMID = Cast<UMaterialInstanceDynamic>(PlugMesh->GetMaterial(Index));
+				if (!GlowMID)
+				{
+					GlowMID = PlugMesh->CreateDynamicMaterialInstance(Index);
+				}
+				if (GlowMID)
+				{
+					GlowMID->SetScalarParameterValue(TEXT("Glow"), bLit ? 4.f : 0.6f);
+				}
+			}
+		}
+	}
+	else if (UMaterialInstanceDynamic* MID = PlugMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), bLit ? FLinearColor(1.f, 0.8f, 0.4f) : FLinearColor(0.3f, 0.25f, 0.2f));
 	}

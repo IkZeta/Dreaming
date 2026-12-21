@@ -10,6 +10,7 @@ ADreamFoox::ADreamFoox()
 {
 	EnemyName = LOCTEXT("Foox", "Foox");
 	ModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::Foox));
+	FallbackModelAsset = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(DreamAssets::FooxBlender));
 	ModelCapsuleRadius = 40.f;
 	ModelCapsuleHalfHeight = 52.f;
 	PlaceholderColor = FLinearColor(0.9f, 0.5f, 0.15f);

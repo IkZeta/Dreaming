@@ -53,7 +53,11 @@ namespace EnemyArena
 		{
 			return nullptr;
 		}
-		if (!Enemy->ModelAsset.IsNull() && DreamAssets::LoadSkeletal(*Enemy->ModelAsset.ToSoftObjectPath().ToString()))
+		const auto HasModel = [](const TSoftObjectPtr<USkeletalMesh>& Asset)
+		{
+			return !Asset.IsNull() && DreamAssets::LoadSkeletal(*Asset.ToSoftObjectPath().ToString()) != nullptr;
+		};
+		if (HasModel(Enemy->ModelAsset) || HasModel(Enemy->FallbackModelAsset))
 		{
 			Transform.SetScale3D(FVector::OneVector);
 		}
