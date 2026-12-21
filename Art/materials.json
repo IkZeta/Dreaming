@@ -3714,5 +3714,39 @@
   "metallic": 0.0,
   "outline": false,
   "roughness": 0.1
+ },
+ "M_Wall_Wainscot": {
+  "coat": 0.0,
+  "color": [
+   0.67244,
+   0.62396,
+   0.52712
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.65,
+  "tiles": 1.4
+ },
+ "M_Wall_WainscotPanel": {
+  "coat": 0.0,
+  "color": [
+   0.50888,
+   0.45079,
+   0.37124
+  ],
+  "detail": "wood",
+  "detail_strength": 0.2,
+  "glow": 0.0,
+  "macro": 0.35,
+  "metallic": 0.0,
+  "outline": false,
+  "relief": 0.45,
+  "roughness": 0.7,
+  "tiles": 1.4
  }
 }

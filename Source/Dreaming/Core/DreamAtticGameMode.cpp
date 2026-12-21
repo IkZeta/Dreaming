@@ -11,6 +11,7 @@
 #include "World/DreamHole.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
+#include "Camera/CameraComponent.h"
 #include "World/DreamBedBossIntro.h"
 #include "World/DreamItemPickup.h"
 #include "World/DreamLadder.h"
@@ -350,6 +351,11 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			Intro->ThrowThrough = FVector(R + 3600.f, 1250.f, Z + 130.f); // centro del hueco de la puerta
 			Intro->LandingLookAt = FVector(R + 3600.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
+			// Habitación recogida (X R+3000..R+4500, Y -350..1200): la Cama va pegada a la pared del fondo, hacia la
+			// puerta, y la cámara de la escena se queda dentro del cuarto.
+			Intro->BedRoot->SetRelativeLocation(FVector(800.f, 450.f, -200.f));
+			Intro->SceneCamera->SetRelativeLocation(FVector(-150.f, -450.f, 110.f));
+			Intro->SceneCamera->SetRelativeRotation(FRotator(-6.f, 30.f, 0.f));
 			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Sit by it with {Interact}: you can rest to recover, or call me to grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
 			Intro->FinishSpawning(T);
 		}

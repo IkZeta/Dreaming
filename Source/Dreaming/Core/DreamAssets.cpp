@@ -33,6 +33,18 @@ USkeletalMesh* DreamAssets::LoadSkeletal(const TCHAR* Path)
 
 UStaticMesh* DreamAssets::LoadStatic(const TCHAR* Path)
 {
+	// Si el modelo tiene versión de Tripo (/Game/Dreaming/Tripo/<Carpeta>/SM_X, de tools/tripo/assets_tripo.py),
+	// se usa esa: mismo nombre, pivote y tamaño que el de Blender al que sustituye.
+	static const FString Root = TEXT("/Game/Dreaming/");
+	const FString Original(Path);
+	if (Original.StartsWith(Root) && !Original.StartsWith(Root + TEXT("Tripo/")))
+	{
+		const FString TripoPath = Root + TEXT("Tripo/") + Original.RightChop(Root.Len());
+		if (UStaticMesh* Tripo = LoadIfExists<UStaticMesh>(*TripoPath))
+		{
+			return Tripo;
+		}
+	}
 	return LoadIfExists<UStaticMesh>(Path);
 }
 
