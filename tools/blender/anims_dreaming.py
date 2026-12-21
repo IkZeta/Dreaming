@@ -193,8 +193,14 @@ def _lagged(anim, frame, name):
 FIXED_POSE = {}
 
 # Giro sobre su propio eje (grados) que se suma a la pose de algunos huesos. Con --rig, el antebrazo del Kroker
-# de Tripo, que tiene las palmas mirando al frente: así quedan hacia el muslo, con el pulgar delante.
+# de Tripo, que tiene las palmas mirando al frente: con 45 grados (y WORLD_AXES) la palma queda hacia el muslo con
+# el pulgar delante al andar, y el pulgar arriba con el codo doblado. Más giro retuerce la manga.
 TWIST = {}
+
+# Huesos cuyo giro de las poses se entiende en los ejes de la armadura ya movida por el padre, no en los de
+# reposo. Con --rig van aquí los antebrazos: el Kroker de Tripo está en T y, al bajar el brazo, el eje X del
+# codo acabaría casi vertical y doblar el codo abría el antebrazo hacia fuera en vez de hacia delante.
+WORLD_AXES = set()
 
 # Con --rig, tamaño de la cabeza del Kroker de Tripo (1 = como sale de Tripo, que la trae muy grande).
 # Se encoge la malla, no el hueso, así que las animaciones no cambian.
@@ -231,6 +237,7 @@ def bake(arm_obj, anim, prefix):
         pb.rotation_mode = "QUATERNION"
     prev_q = {}
     for f in range(0, anim.length + 1):
+        delta = {}  # giro acumulado de cada hueso en ejes de la armadura (para WORLD_AXES)
         for pb in arm_obj.pose.bones:
             n = pb.name
             r = rest[n]
@@ -241,6 +248,10 @@ def bake(arm_obj, anim, prefix):
             else:
                 # huesos que las poses no tocan (p. ej. los dedos del Kroker de Tripo): su pose fija, si tienen
                 e = FIXED_POSE.get(n, Matrix.Identity(3))
+            dp = delta.get(pb.parent.name, Matrix.Identity(3)) if pb.parent else Matrix.Identity(3)
+            if n in WORLD_AXES:
+                e = dp.inverted() @ e @ dp
+            delta[n] = dp @ e
             if n in TWIST:
                 e = e @ Matrix.Rotation(math.radians(TWIST[n]), 3, r.col[1])
             q = (rinv @ e @ r).to_quaternion()
@@ -361,7 +372,7 @@ def humanoid_anims(arm_down, heavy=False, grip=0.0):
     ])
 
     # --- Correr ---------------------------------------------------------------------------
-    run_arms = merge(both("upperarm", (0, arm_down - 10, 0)), both("lowerarm", (-70, 0, 0)))
+    run_arms = merge(both("upperarm", (0, arm_down, 0)), both("lowerarm", (-70, 0, 0)))
     if grip:
         run_arms = merge(run_arms, {"hand_r": (grip * 0.4, 0, 0)})
     r_contact = merge(run_arms, {
@@ -1075,8 +1086,8 @@ def export_rig(arm, mesh, path):
 # Cuánto se cierra cada falange (grados). En todas las animaciones las manos van en reposo (FINGER_RELAX);
 # el puño de agarre (FINGER_CURL) va aparte en A_Kroker_HandGrip y Unreal lo pone en la mano derecha
 # solo cuando lleva un arma.
-FINGER_RELAX = {"01": 12.0, "02": 18.0, "03": 10.0}
-THUMB_RELAX = {"02": 6.0, "03": 8.0}
+FINGER_RELAX = {"01": 22.0, "02": 32.0, "03": 20.0}
+THUMB_RELAX = {"02": 12.0, "03": 14.0}
 FINGER_CURL = {"01": 70.0, "02": 80.0, "03": 50.0}
 THUMB_CURL = {"02": 35.0, "03": 40.0}
 CURL_SIDE = {"l": -1.0, "r": 1.0}
@@ -1212,7 +1223,8 @@ def main():
                 FIXED_POSE.clear()
             else:
                 KROKER_WRIST_GRIP = 0
-                TWIST.update({"lowerarm_r": -90.0, "lowerarm_l": 90.0})
+                TWIST.update({"lowerarm_r": -45.0, "lowerarm_l": 45.0})
+                WORLD_AXES.update({"lowerarm_r", "lowerarm_l"})
                 arm, obj = build_from_rig(rig_path, build)
                 shrink_head(arm, obj, KROKER_HEAD_SCALE)
             prepare(arm, obj)
