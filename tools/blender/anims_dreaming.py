@@ -196,6 +196,29 @@ FIXED_POSE = {}
 # de Tripo, que tiene las palmas mirando al frente: así quedan hacia el muslo, con el pulgar delante.
 TWIST = {}
 
+# Con --rig, tamaño de la cabeza del Kroker de Tripo (1 = como sale de Tripo, que la trae muy grande).
+# Se encoge la malla, no el hueso, así que las animaciones no cambian.
+KROKER_HEAD_SCALE = 0.8
+
+
+def shrink_head(arm_obj, mesh_obj, factor, bones=("head",), pivot_bone="neck_02"):
+    """Encoge los vértices que siguen a la cabeza hacia la base del cuello, mezclando por el peso de piel."""
+    if abs(factor - 1.0) < 1e-4:
+        return
+    idx = {g.index for g in mesh_obj.vertex_groups if g.name in bones}
+    if not idx:
+        return
+    pivot = arm_obj.matrix_world @ arm_obj.data.bones[pivot_bone].head_local
+    mw = mesh_obj.matrix_world
+    mwi = mw.inverted()
+    for v in mesh_obj.data.vertices:
+        w = sum(g.weight for g in v.groups if g.group in idx)
+        if w <= 0.0:
+            continue
+        p = mw @ v.co
+        v.co = mwi @ (pivot + (p - pivot) * (1.0 - (1.0 - factor) * min(w, 1.0)))
+    mesh_obj.data.update()
+
 
 def bake(arm_obj, anim, prefix):
     """Crea la acción con una clave por fotograma en todos los huesos del esqueleto."""
@@ -1191,6 +1214,7 @@ def main():
                 KROKER_WRIST_GRIP = 0
                 TWIST.update({"lowerarm_r": -90.0, "lowerarm_l": 90.0})
                 arm, obj = build_from_rig(rig_path, build)
+                shrink_head(arm, obj, KROKER_HEAD_SCALE)
             prepare(arm, obj)
             export_rig(arm, obj, rig_path)
         else:
