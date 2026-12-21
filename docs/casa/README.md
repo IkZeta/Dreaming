@@ -29,7 +29,7 @@ la geometría, el atrezo, las luces y el agujero nuevo del ala norte.
 | Desván | X 0..7200, Y ±300, Z 0 | Pasillo bajo el tejado, trastos alternando de lado y muebles tapados con sábanas al fondo |
 | Tramo del Matón | X 7200..9200, Y ±300 | El mismo pasillo: el Matón sale al paso y detrás tiene el agujero (3,2 m) pegado a la pared; se bordea por el otro lado |
 | Rellano y trampilla | X 9200..9875 | La escalera de mano baja 4 m a la casa |
-| Habitación | X 10200..12200, Y -800..1200, Z -400 | La Cama en el centro, ventana con luna, estantería, escritorio, juguetes tirados y dos agujeros cerrados en el suelo, como en Dreamed |
+| Habitación | X 10200..11700, Y -350..1200, Z -400 | La Cama en el centro, ventana con luna, estantería, escritorio, juguetes tirados y dos agujeros cerrados en el suelo, como en Dreamed |
 | Pasillo de la casa | X 9350..14650, Y 1300..2100 | La primera lucecita enfrente de la puerta, ventanas al oeste y al sur, la puerta del baño |
 | Ala norte | X 13850..14650, Y 2100..5300 | Puertas del cuarto de los padres y de otro cuarto, un **agujero del sueño** en el suelo (funciona: se cae) y la puerta de la escalera, atrincherada con muebles |
 
