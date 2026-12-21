@@ -269,6 +269,48 @@ def fix_cloud_materials():
                 log("%s translúcido (Opacity %.2f)" % (name, CLOUD_OPACITY))
 
 
+GLOW_DEFAULT = 4.0
+
+
+def make_glow(material_path):
+    """Materiales M_*_Glow (tools/tripo/assets_tripo.py): emisivo = su color base x el parámetro "Glow".
+    La lucecita lo cambia en el juego (encendida o apagada); la realidad fragmentada y los anillos de la
+    pistola de dedos se quedan con el valor por defecto."""
+    mat = EAL.load_asset(material_path)
+    if not isinstance(mat, unreal.Material):
+        return False
+    mel = unreal.MaterialEditingLibrary
+    if not hasattr(mel, "get_material_property_input_node"):
+        return False
+    base = mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_BASE_COLOR)
+    if base is None:
+        return False
+    old = mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if old is not None and isinstance(old, unreal.MaterialExpressionMultiply):
+        mel.delete_material_expression(mat, old)
+    glow = None
+    for expr in mel.get_material_expressions(mat) if hasattr(mel, "get_material_expressions") else []:
+        if isinstance(expr, unreal.MaterialExpressionScalarParameter) and str(expr.get_editor_property("parameter_name")) == "Glow":
+            glow = expr
+    if glow is None:
+        glow = _scalar_param(mel, mat, "Glow", GLOW_DEFAULT, -400, 420)
+    mult = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -200, 400)
+    mel.connect_material_expressions(base, "", mult, "A")
+    mel.connect_material_expressions(glow, "", mult, "B")
+    mel.connect_material_property(mult, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.recompile_material(mat)
+    EAL.save_loaded_asset(mat)
+    return True
+
+
+def fix_glow_materials():
+    for path in EAL.list_assets(GAME, recursive=True, include_folder=False):
+        name = path.split("/")[-1].split(".")[0]
+        if name.startswith("M_") and name.endswith("_Glow"):
+            if make_glow(path.split(".")[0]):
+                log("%s brilla (Glow %.1f)" % (name, GLOW_DEFAULT))
+
+
 def main():
     if not os.path.isdir(SRC):
         unreal.log_warning("[Dreaming] No hay Art/FBX/Tripo: genera algo antes con tools/tripo/tripo.py")
@@ -319,6 +361,7 @@ def main():
         except Exception:
             pass
     fix_cloud_materials()
+    fix_glow_materials()
     fix_skeletal_usage()
     log("%d modelos de Tripo importados en %s" % (count, GAME))
 

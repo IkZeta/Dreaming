@@ -41,7 +41,7 @@ TAG = "DreamingCasa"
 #   Tramo del Matón      X 7200..9200,   Y -300..300   (agujero de 3,2 m en X 8300, Y -100; lo pone el código)
 #   Rellano y trampilla  X 9200..9875    (escalera de mano con el pie en X 9570, Z -400; la pone el código)
 #   Planta de abajo      X 9200..10200,  Y -350..350
-#   Habitación del jefe  X 10200..12400, Y -1200..1200 (la Cama en X ~11400; puerta al pasillo en X 10600..11000)
+#   Habitación del jefe  X 10200..11700, Y -350..1200  (la Cama en X ~11300, Y 450; puerta al pasillo en X 10600..11000)
 #   Pasillo de la casa   X 9350..14650,  Y 1300..2100  (primera lucecita en X 10800, Y 2050; la pone el código)
 #   Ala norte            X 13850..14650, Y 2100..5300  (agujero del sueño en X 14250, Y 3700)
 # ------------------------------------------------------------------------------------------
@@ -60,8 +60,11 @@ NORTH_HOLE = (14250.0, 3700.0)
 NORTH_HOLE_HALF = 150.0
 
 # Zonas que el atrezo no debe pisar (lo comprueba plano_casa.py)
+# Habitación: X 10200..11700, Y -350..1200 (empezó en 22 x 24 m: parecía una nave vacía)
+BEDROOM = (10200, 11700, -350, 1200)
+
 KEEP_CLEAR = {
-    "cama": (10850, 11950, -450, 450),                  # la Cama y sus brazos
+    "cama": (10900, 11700, 150, 750),                   # la Cama y sus brazos (pegada a la pared del fondo)
     "entrada_habitacion": (10200, 10850, -350, 350),
     "lanzamiento": (10600, 11000, 300, 2100),           # la Cama lanza a Kroker por la puerta hasta la lucecita
     "rellano_lucecita": (10500, 11100, 1700, 2100),
@@ -234,48 +237,54 @@ def desvan():
 # ------------------------------------------------------------------------------------------
 
 def habitacion():
+    """Habitación de Kroker: un cuarto de niño (15 x 15,5 m) en vez de una nave. La Cama duerme pegada a la pared del
+    fondo (X ~11300, Y 450, la pone el código) y los muebles van a lo largo de las paredes, sin tapar la entrada
+    ni el lanzamiento hasta la puerta del pasillo."""
     L = []
     z = HOUSE_Z
-    _floor(L, 10200, 12400, -1200, 1200, z)
-    _wall(L, "x", -1200, 10200, 12400, z, 1, special={11300: "House/SM_Wall_4m_Window"}, zscale=WALL_Z)
+    x0, x1, y0, y1 = BEDROOM
+    _floor(L, x0, x1, y0, y1, z)
+    _wall(L, "x", y0, x0, x1, z, 1, special={11100: "House/SM_Wall_4m_Window"}, zscale=WALL_Z)
     # hueco de 4 m: la Cama lanza a Kroker a través de él hasta el pasillo (luego el código pone la puerta doble)
-    _wall(L, "x", 1200, 10200, 12400, z, -1, gaps=[(10600, 11000)], zscale=WALL_Z)
-    _wall(L, "y", 10200, -1200, 1200, z, 1, gaps=[(-350, 350)], zscale=WALL_Z)
-    _wall(L, "y", 12400, -1200, 1200, z, -1, zscale=WALL_Z)
-    _ceiling(L, 10200, 12400, -1200, 1200, z + HOUSE_H)
-    L += [("Props/SM_HangingBulb", 10600, -700, z + HOUSE_H, 0, 1), ("Props/SM_HangingBulb", 12000, 700, z + HOUSE_H, 0, 1)]
+    _wall(L, "x", y1, x0, x1, z, -1, gaps=[(10600, 11000)], zscale=WALL_Z)
+    _wall(L, "y", x0, y0, y1, z, 1, gaps=[(-350, 350)], zscale=WALL_Z)
+    _wall(L, "y", x1, y0, y1, z, -1, zscale=WALL_Z)
+    top = z + HOUSE_H
+    _ceiling(L, x0, x1, y0, y1, top)
+    L += [("Props/SM_HangingBulb", 10600, 650, top, 0, 1), ("Props/SM_HangingBulb", 11350, -100, top, 0, 1)]
+    # techo de cuarto de niño: guirnaldas de estrellas cruzadas de esquina a esquina
+    L += [("Props/SM_Garland_4m", 10950, 425, top - 15, 46, 2.0), ("Props/SM_Garland_4m", 10950, 425, top - 15, -46, 2.0)]
     # paso de la puerta entre la habitación (Y 1200) y el pasillo (Y 1300): suelo, techo y jambas
     _floor(L, 10600, 11000, 1190, 1310, z)
-    _ceiling(L, 10600, 11000, 1190, 1310, z + HOUSE_H)
+    _ceiling(L, 10600, 11000, 1190, 1310, top)
     _wall(L, "y", 10600, 1200, 1300, z, 1, zscale=WALL_Z)
     _wall(L, "y", 11000, 1200, 1300, z, -1, zscale=WALL_Z)
     L += [
-        # pared de la ventana (sur): la luna entra entre las cortinas
-        ("House/SM_Window_Curtains", 11300, -1200, z + 100, 0, 1),
-        ("World/SM_MoonBeam", 11300, -1185, z + 165, 0, 1),
-        ("Props/SM_Bookshelf", 12000, -1170, z, 0, 1),
-        ("Props/SM_Nightstand", 10650, -1150, z, 0, 1),
-        ("Props/SM_Garland_4m", 11300, -1175, z + 280, 0, 1),
-        ("Props/SM_KidDrawing", 10700, -1198, z + 190, 0, 1),
-        ("Props/SM_KidDrawing", 11900, -1198, z + 210, 0, 1),
-        # rincón del escritorio (este)
-        ("Props/SM_Desk", 12330, 500, z, 90, 1),
-        ("Props/SM_ChairOld", 12130, 520, z, -80, 1),
-        ("Props/SM_BookStack", 12300, 880, z, 15, 1),
-        ("Props/SM_KidDrawing", 12398, -300, z + 200, 90, 1),
-        ("Props/SM_KidDrawing", 12398, 520, z + 230, 90, 1),
-        ("Props/SM_ToyChest", 12280, -350, z, 90, 1),
-        # la alfombra de estrellas bajo la Cama y juguetes tirados por el suelo
-        ("Props/SM_Rug_Stars", 11300, 0, z, 0, 1),
-        ("Props/SM_ABCBlocks", 10500, 900, z, 10, 1),
-        ("Props/SM_ABCBlocks", 12050, -650, z, -35, 0.9),
-        ("Props/SM_RockingHorse", 12150, 1000, z, -150, 1),
-        ("Props/SM_Box_Open", 10450, -800, z, 25, 0.9),
-        ("Props/SM_BookStack", 11050, -750, z, 70, 0.9),     # cuentos tirados junto a la Cama
-        ("Props/SM_BookStack", 10350, 1050, z, -10, 0.8),
+        # pared de la ventana (sur): la luna entra entre las cortinas; mesilla y estantería
+        ("House/SM_Window_Curtains", 11100, y0, z + 100, 0, 1),
+        ("World/SM_MoonBeam", 11100, y0 + 15, z + 165, 0, 1),
+        ("Props/SM_Nightstand", 10920, y0 + 45, z, 0, 1),
+        ("Props/SM_Bookshelf", 11520, y0 + 30, z, 0, 1),
+        ("Props/SM_KidDrawing", 10450, y0 + 2, z + 200, 0, 1),
+        # pared este (detrás de la Cama): baúl de juguetes y cajas a los lados
+        ("Props/SM_ToyChest", x1 - 60, -150, z, 90, 1),
+        ("Props/SM_Box_Closed", x1 - 60, 1000, z, 10, 1), ("Props/SM_Box_Open", x1 - 130, 1080, z, -20, 0.9),
+        ("Props/SM_KidDrawing", x1 - 2, 950, z + 210, 90, 1),
+        # pared norte (la de la puerta): estantería a un lado y escritorio al otro
+        ("Props/SM_Bookshelf", 10380, y1 - 30, z, 180, 1),
+        ("Props/SM_Desk", 11380, y1 - 40, z, 180, 1),
+        ("Props/SM_ChairOld", 11380, y1 - 180, z, 10, 1),
+        ("Props/SM_KidDrawing", 11250, y1 - 2, z + 210, 180, 1),
+        # pared oeste: el perchero con pijamas
+        ("Props/SM_ClothesRack_Pajama", x0 + 70, 850, z, -90, 1),
+        # la alfombra de estrellas bajo la Cama y juguetes tirados por el suelo (fuera del paso)
+        ("Props/SM_Rug_Stars", 11250, 450, z, 0, 1),
+        ("Props/SM_ABCBlocks", 10400, 1000, z, 10, 1),
+        ("Props/SM_RockingHorse", 11550, 900, z, -130, 0.9),
+        ("Props/SM_BookStack", 11000, -220, z, 70, 0.9),
+        ("Props/SM_ABCBlocks", 11250, -250, z, -35, 0.8),
         # el sueño se está rompiendo: agujeros cerrados con su costura brillante, como en Dreamed
-        ("World/SM_DreamHole_Lid", 12000, -100, z + 1, 20, 0.45),
-        ("World/SM_DreamHole_Lid", 10500, 350, z + 1, -40, 0.35),
+        ("World/SM_DreamHole_Lid", 10700, -120, z + 1, -40, 0.3),
     ]
     return L
 
@@ -318,6 +327,20 @@ def pasillo():
     # ---- Bombillas ----
     for x, y in ((9900, 1700), (11600, 1700), (13000, 1700), (14250, 2700), (14250, 4700)):
         L.append(("Props/SM_HangingBulb", x, y, z + HOUSE_H, 0, 1))
+
+    # ---- Vigas de madera en el techo: rompen el techo liso y marcan el ritmo del pasillo ----
+    bulbs_x, bulbs_y = (9900, 11600, 13000), (2700, 4700)
+    top = z + HOUSE_H - 20
+    x = 9600
+    while x < x_end - 100:
+        if all(abs(x - b) > 150 for b in bulbs_x):
+            L.append(("House/SM_Beam_4m", x, 1700, top, 90, (2.0, 1, 1)))
+        x += 500
+    y = 2600
+    while y < leg_y1 - 100:
+        if all(abs(y - b) > 150 for b in bulbs_y):
+            L.append(("House/SM_Beam_4m", 14250, y, top, 0, (2.0, 1, 1)))
+        y += 500
 
     # ---- Atrezo ----
     L += [
@@ -362,7 +385,7 @@ def casa():
 # ------------------------------------------------------------------------------------------
 
 # la Cama: un brillo rojizo muy tenue bajo ella, como si respirase (x, y, z, cd, alcance, color)
-EXTRA_LIGHTS = [(11400, 0, -330, 3.0, 600.0, (255, 90, 110))]
+EXTRA_LIGHTS = [(11300, 450, -330, 3.0, 600.0, (255, 90, 110))]
 
 
 # ------------------------------------------------------------------------------------------
@@ -431,7 +454,9 @@ def build_level():
         everything += layout
         for name, x, y, z, yaw, scale in layout:
             if name not in cache:
-                cache[name] = eal.load_asset(GAME + "/" + name)
+                # si hay versión de Tripo (tools/tripo/assets_tripo.py + importar_tripo.py), va esa
+                tripo = GAME + "/Tripo/" + name
+                cache[name] = eal.load_asset(tripo) if eal.does_asset_exist(tripo) else eal.load_asset(GAME + "/" + name)
             asset = cache[name]
             if not asset:
                 missing.add(name)

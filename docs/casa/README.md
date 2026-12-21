@@ -29,7 +29,7 @@ la geometría, el atrezo, las luces y el agujero nuevo del ala norte.
 | Desván | X 0..7200, Y ±300, Z 0 | Pasillo bajo el tejado, trastos alternando de lado y muebles tapados con sábanas al fondo |
 | Tramo del Matón | X 7200..9200, Y ±300 | El mismo pasillo: el Matón sale al paso y detrás tiene el agujero (3,2 m) pegado a la pared; se bordea por el otro lado |
 | Rellano y trampilla | X 9200..9875 | La escalera de mano baja 4 m a la casa |
-| Habitación | X 10200..12400, Y ±1200, Z -400 | La Cama en el centro, ventana con luna, estantería, escritorio, juguetes tirados y dos agujeros cerrados en el suelo, como en Dreamed |
+| Habitación | X 10200..11700, Y -350..1200, Z -400 | La Cama en el centro, ventana con luna, estantería, escritorio, juguetes tirados y dos agujeros cerrados en el suelo, como en Dreamed |
 | Pasillo de la casa | X 9350..14650, Y 1300..2100 | La primera lucecita enfrente de la puerta, ventanas al oeste y al sur, la puerta del baño |
 | Ala norte | X 13850..14650, Y 2100..5300 | Puertas del cuarto de los padres y de otro cuarto, un **agujero del sueño** en el suelo (funciona: se cae) y la puerta de la escalera, atrincherada con muebles |
 
@@ -48,8 +48,8 @@ nada más: ábrelo y ejecuta `tools/unreal/reiluminar.py`.
 - **Luna** por cada ventana (las que tienen `SM_MoonBeam`), con un haz discreto.
 - **Sin efectos de demo:** sin destellos de lente, aberración cromática, grano ni desenfoque de movimiento; bloom mínimo
   y niebla muy ligera.
-- **Color propio:** sombras índigo y luces crema, como la paleta de Dreamed, menos contraste "de película" y el
-  posproceso `M_PP_Dreamed`, que agrupa la luz en bandas suaves, como el sombreado por bloques del pixel art.
+- **Color propio:** sombras con un toque índigo y luces crema, como la paleta de Dreamed, y menos contraste
+  "de película". El posproceso de bandas `M_PP_Dreamed` viene apagado (`bandas: 0`): dejaba manchas duras.
 - La **lucecita de enchufe** del pasillo sigue siendo el punto cálido y seguro, y la Cama tiene un brillo rojizo tenue.
 
 Todo se retoca en `AJUSTES`, arriba del todo en `dreaming_luz.py`: `exposicion` (más alto = más claro), la fuerza de

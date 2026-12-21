@@ -36,7 +36,7 @@ SOLID = {"SM_Bookshelf", "SM_Nightstand", "SM_Desk", "SM_ToyChest", "SM_Trunk", 
 CODE = [
     ("Kroker despierta", 200, 0), ("Bate", 900, 150), ("Foox", 3150, 100), ("Foox", 3450, -100),
     ("Foox", 4700, 120), ("Foox", 5050, -120), ("Foox", 5400, 0), ("Matón", 7650, 60),
-    ("Escalera de mano", 9570, 0), ("Cama", 11400, 0), ("Lucecita", 10800, 2050), ("Foox", 12800, 1700),
+    ("Escalera de mano", 9570, 0), ("Cama", 11300, 450), ("Lucecita", 10800, 2050), ("Foox", 12800, 1700),
 ]
 
 

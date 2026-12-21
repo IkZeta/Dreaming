@@ -11,8 +11,8 @@ La idea, para que no parezca "la luz de Unreal de siempre":
   - **Sin efectos de demo**: sin destellos de lente, sin aberración cromática, sin grano, sin desenfoque de
     movimiento, bloom mínimo y niebla volumétrica muy ligera (sin "rayos de Dios" por todas partes).
   - **Color de cuento** con la paleta de Dreamed: sombras índigo, luces color crema, curva de tono más suave
-    (menos contraste "de película") y un posproceso propio, M_PP_Dreamed, que agrupa la luz en bandas suaves,
-    como el sombreado por bloques del pixel art.
+    (menos contraste "de película"). Hay un posproceso opcional, M_PP_Dreamed, que agrupa la luz en bandas
+    (como el sombreado por bloques del pixel art); viene apagado porque en el juego dejaba manchas.
 
 Todo lo que se puede retocar está arriba del todo, en AJUSTES.
 """
@@ -26,22 +26,23 @@ MAT_DIR = GAME + "/Materials"
 
 AJUSTES = {
     # Exposición fija. Más alto = más claro (cada punto dobla la luz). Si todo se ve oscuro, súbelo a 1 o 1.5; si se quema, bájalo.
-    "exposicion": 0.5,
+    "exposicion": 0.8,
     # Bombillas (cd), su alcance (cm) y el relleno frío de base (cd) que reparte la luz por todo el suelo
     "bombilla": 9.0,
     "bombilla_alcance": 900.0,
-    "relleno": 3.0,
-    "relleno_alcance": 700.0,
+    "relleno": 2.0,
+    "relleno_alcance": 1100.0,     # mucho solape entre rellenos: luz pareja, sin círculos en techo y suelo
     "relleno_paso": 600.0,          # un relleno cada 6 m de suelo
     "luna": 10.0,                   # luz de luna por cada ventana (rectangular)
-    # Bandas de luz del posproceso propio: 0 = desactivado, 1 = bloques muy marcados
-    "bandas": 0.35,
+    # Bandas de luz del posproceso propio: 0 = desactivado, 1 = bloques muy marcados. Desactivado: en el juego
+    # dejaba manchas de bordes duros en paredes, suelo y pelo.
+    "bandas": 0.0,
     "bandas_niveles": 5.0,
     "niebla": 0.006,
 }
 
 WARM = (255, 214, 170)      # bombilla, más crema que naranja
-COLD = (120, 118, 200)      # relleno: noche índigo (#1d1a4a aclarado)
+COLD = (165, 162, 200)      # relleno: noche fría pero poco saturada (antes teñía a Kroker de azul eléctrico)
 MOON = (165, 185, 255)
 
 LIGHT_CLASSES = ("PointLight", "SpotLight", "RectLight", "DirectionalLight", "SkyLight", "ExponentialHeightFog",
@@ -177,11 +178,10 @@ def _post_process(actors):
         "film_toe": 0.45,
         "film_shoulder": 0.3,
         "white_temp": 6800.0,
-        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 1.08),
+        "color_saturation": unreal.Vector4(1.0, 1.0, 1.0, 1.0),
         "color_contrast": unreal.Vector4(1.0, 1.0, 1.0, 0.95),
-        "color_gain_shadows": unreal.Vector4(0.92, 0.9, 1.12, 1.0),
-        "color_offset_shadows": unreal.Vector4(0.004, 0.002, 0.014, 0.0),
-        "color_gain_highlights": unreal.Vector4(1.04, 1.0, 0.94, 1.0),
+        "color_gain_shadows": unreal.Vector4(0.98, 0.97, 1.04, 1.0),   # un toque índigo, sin teñir
+        "color_gain_highlights": unreal.Vector4(1.03, 1.0, 0.96, 1.0),
         "ambient_occlusion_intensity": 0.55,
         "ambient_occlusion_radius": 120.0,
     }
@@ -191,7 +191,9 @@ def _post_process(actors):
             s.set_editor_property("override_" + k, True)
         except Exception as exc:
             unreal.log_warning("[Dreaming] Posproceso %s: %s" % (k, exc))
-    if AJUSTES["bandas"] > 0:
+    if AJUSTES["bandas"] <= 0:
+        s.set_editor_property("weighted_blendables", unreal.WeightedBlendables(array=[]))
+    else:
         try:
             mat = make_pp_material()
             blend = unreal.WeightedBlendable(weight=1.0, object=mat)
@@ -246,10 +248,10 @@ def iluminar(tag, extra=()):
     for key, pts in cells.items():
         x = sum(p.x for p in pts) / len(pts)
         y = sum(p.y for p in pts) / len(pts)
-        z = pts[0].z + 250
+        z = pts[0].z + 180   # a media altura: ni círculos de luz en el techo ni en el suelo
         out.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, (x, y, z),
                           intensity=AJUSTES["relleno"], attenuation_radius=AJUSTES["relleno_alcance"],
-                          source_radius=150.0, cast_shadows=False, affects_translucent_lighting=False,
+                          source_radius=150.0, soft_source_radius=300.0, cast_shadows=False,
                           volumetric_scattering_intensity=0.0, light_color=COLD))
     # luna: luz rectangular que entra por cada ventana con haz (hacia dentro de la casa y un poco hacia abajo)
     for loc, rot in moons:
