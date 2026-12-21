@@ -106,7 +106,9 @@ def make_task(fbx, dest):
     return t
 
 
-CLOUD_OPACITY = 0.55
+CLOUD_OPACITY = 0.9        # en el centro de la nube
+CLOUD_OPACITY_EDGE = 0.25  # en los bordes (de perfil)
+CLOUD_GLOW = 0.35          # brillo propio, con la misma textura
 CLOUD_PUFF_CM = 1.5      # cuánto se hincha la nube (cm, a lo largo de la normal)
 CLOUD_PUFF_SPEED = 1.2   # radianes por segundo
 
@@ -119,7 +121,9 @@ def _scalar_param(mel, mat, name, value, x, y):
 
 
 def add_cloud_motion(mat):
-    """Ondulación de la nube: normal * PuffAmount * sin(Time * PuffSpeed + (X + Y) * 0.04)."""
+    """Ondulación de la nube: sube y baja (Z) PuffAmount * sin(Time * PuffSpeed + (X + Y) * 0.04).
+    Solo depende de la posición, no de la normal: la malla de Tripo trae vértices repetidos en las costuras
+    de UV con normales distintas, y empujar por la normal abría grietas."""
     mel = unreal.MaterialEditingLibrary
     E = unreal
     t = mel.create_material_expression(mat, E.MaterialExpressionTime, -900, 500)
@@ -128,8 +132,7 @@ def add_cloud_motion(mat):
     mel.connect_material_expressions(t, "", t_speed, "A")
     mel.connect_material_expressions(speed, "", t_speed, "B")
     wp = mel.create_material_expression(mat, E.MaterialExpressionWorldPosition, -900, 680)
-    # una ComponentMask nueva trae R y G marcados: hay que dejar solo un canal o sale un float2, y al final
-    # float2 * VertexNormalWS (float3) no compila y Unreal pone el material por defecto (gris y opaco)
+    # una ComponentMask nueva trae R y G marcados: hay que dejar solo un canal o sale un float2
     mask_r = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 660)
     mask_g = mel.create_material_expression(mat, E.MaterialExpressionComponentMask, -700, 740)
     for mask, channel in ((mask_r, "r"), (mask_g, "g")):
@@ -149,61 +152,83 @@ def add_cloud_motion(mat):
     sine = mel.create_material_expression(mat, E.MaterialExpressionSine, -180, 600)
     sine.set_editor_property("period", 6.283185)
     mel.connect_material_expressions(arg, "", sine, "")
-    normal = mel.create_material_expression(mat, E.MaterialExpressionVertexNormalWS, -180, 700)
+    up = mel.create_material_expression(mat, E.MaterialExpressionConstant3Vector, -180, 700)
+    up.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 1.0, 0.0))
     amount = _scalar_param(mel, mat, "PuffAmount", CLOUD_PUFF_CM, -180, 780)
     a = mel.create_material_expression(mat, E.MaterialExpressionMultiply, -40, 640)
     mel.connect_material_expressions(sine, "", a, "A")
     mel.connect_material_expressions(amount, "", a, "B")
     wpo = mel.create_material_expression(mat, E.MaterialExpressionMultiply, 80, 660)
     mel.connect_material_expressions(a, "", wpo, "A")
-    mel.connect_material_expressions(normal, "", wpo, "B")
+    mel.connect_material_expressions(up, "", wpo, "B")
     mel.connect_material_property(wpo, "", E.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
 
+def add_cloud_look(mat):
+    """Nube de algodón: más opaca en el centro y casi transparente en los bordes (Fresnel), y un poco de
+    brillo propio con su misma textura para que no salga gris en las zonas sin luz."""
+    mel = unreal.MaterialEditingLibrary
+    E = unreal
+    center = _scalar_param(mel, mat, "Opacity", CLOUD_OPACITY, -700, 300)
+    edge = _scalar_param(mel, mat, "OpacityEdge", CLOUD_OPACITY_EDGE, -700, 380)
+    fres = mel.create_material_expression(mat, E.MaterialExpressionFresnel, -700, 460)
+    fres.set_editor_property("exponent", 2.0)
+    lerp = mel.create_material_expression(mat, E.MaterialExpressionLinearInterpolate, -450, 340)
+    mel.connect_material_expressions(center, "", lerp, "A")
+    mel.connect_material_expressions(edge, "", lerp, "B")
+    mel.connect_material_expressions(fres, "", lerp, "Alpha")
+    mel.connect_material_property(lerp, "", E.MaterialProperty.MP_OPACITY)
+    base = mel.get_material_property_input_node(mat, E.MaterialProperty.MP_BASE_COLOR) \
+        if hasattr(mel, "get_material_property_input_node") else None
+    if base is not None:
+        glow = _scalar_param(mel, mat, "Glow", CLOUD_GLOW, -450, 120)
+        emis = mel.create_material_expression(mat, E.MaterialExpressionMultiply, -250, 100)
+        mel.connect_material_expressions(base, "", emis, "A")
+        mel.connect_material_expressions(glow, "", emis, "B")
+        mel.connect_material_property(emis, "", E.MaterialProperty.MP_EMISSIVE_COLOR)
+
+
 def make_translucent(material_path):
-    """Pone un material importado en translúcido, con un parámetro "Opacity" para ajustarlo en las instancias."""
+    """Pone un material importado en translúcido (nube): opacidad con parámetros "Opacity" (centro) y
+    "OpacityEdge" (bordes), brillo "Glow" y ondulación."""
     mat = EAL.load_asset(material_path)
     if not isinstance(mat, unreal.Material):
         return False
     mel = unreal.MaterialEditingLibrary
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
-    mat.set_editor_property("two_sided", True)
+    # una sola cara: con las dos, la translucidez se ordena mal consigo misma y salen manchas
+    mat.set_editor_property("two_sided", False)
     try:
         mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
     except Exception:
         pass
-    param = None
-    for expr in mel.get_material_expressions(mat) if hasattr(mel, "get_material_expressions") else []:
-        if isinstance(expr, unreal.MaterialExpressionScalarParameter) and str(expr.get_editor_property("parameter_name")) == "Opacity":
-            param = expr
-    if param is None:
-        param = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -400, 300)
-        param.set_editor_property("parameter_name", "Opacity")
-    param.set_editor_property("default_value", CLOUD_OPACITY)
-    mel.connect_material_property(param, "", unreal.MaterialProperty.MP_OPACITY)
-    remove_cloud_motion(mat)
+    for prop in (unreal.MaterialProperty.MP_OPACITY, unreal.MaterialProperty.MP_EMISSIVE_COLOR,
+                 unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET):
+        remove_property_tree(mat, prop)
     try:
+        add_cloud_look(mat)
         add_cloud_motion(mat)
     except Exception as exc:
-        unreal.log_warning("[Dreaming] Sin movimiento en la nube: %s" % exc)
+        unreal.log_warning("[Dreaming] Nube a medias: %s" % exc)
     mel.recompile_material(mat)
-    EAL.save_loaded_asset(mat)
+    EAL.save_loaded_asset(mat, only_if_is_dirty=False)
     return True
 
 
-def remove_cloud_motion(mat):
-    """Quita la ondulación de una importación anterior (por si quedó rota) para volver a montarla."""
+def remove_property_tree(mat, prop):
+    """Quita lo que montó una importación anterior en una entrada del material (por si quedó rota) para
+    volver a montarlo. No toca las texturas, que las comparte con el color base."""
     mel = unreal.MaterialEditingLibrary
     if not hasattr(mel, "get_material_property_input_node"):
         return
-    node = mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    node = mel.get_material_property_input_node(mat, prop)
     if node is None:
         return
-    # borra el árbol que cuelga de World Position Offset (solo lo crea add_cloud_motion)
+    keep = mel.get_material_property_input_node(mat, unreal.MaterialProperty.MP_BASE_COLOR)
     pending, seen = [node], []
     while pending:
         n = pending.pop()
-        if n in seen:
+        if n in seen or n == keep or isinstance(n, unreal.MaterialExpressionTextureBase):
             continue
         seen.append(n)
         try:
