@@ -251,7 +251,7 @@ def iluminar(tag, extra=()):
         z = pts[0].z + 180   # a media altura: ni círculos de luz en el techo ni en el suelo
         out.append(_light(actors, unreal.PointLight, unreal.PointLightComponent, (x, y, z),
                           intensity=AJUSTES["relleno"], attenuation_radius=AJUSTES["relleno_alcance"],
-                          source_radius=150.0, soft_source_radius=300.0, cast_shadows=False, affects_translucent_lighting=False,
+                          source_radius=150.0, soft_source_radius=300.0, cast_shadows=False,
                           volumetric_scattering_intensity=0.0, light_color=COLD))
     # luna: luz rectangular que entra por cada ventana con haz (hacia dentro de la casa y un poco hacia abajo)
     for loc, rot in moons:
