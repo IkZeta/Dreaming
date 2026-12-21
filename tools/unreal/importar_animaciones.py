@@ -20,7 +20,7 @@ GAME = "/Game/Dreaming"
 MESHES = {
     "Kroker": [GAME + "/Tripo/Characters/SK_Kroker", GAME + "/Characters/SK_Kroker"],
     "SinisterCat": [GAME + "/Tripo/Characters/SK_SinisterCat", GAME + "/Characters/SK_SinisterCat"],
-    "Foox": GAME + "/Enemies/SK_Foox",
+    "Foox": [GAME + "/Tripo/Characters/SK_Foox", GAME + "/Enemies/SK_Foox"],
     "Maton": GAME + "/Enemies/SK_Maton",
     "Armatoste": GAME + "/Enemies/SK_Armatoste",
     "BedBoss": GAME + "/Bosses/SK_BedBoss",

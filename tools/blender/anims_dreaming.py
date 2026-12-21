@@ -9,6 +9,11 @@ Uso (desde la raíz del repo, con dreaming_kit.py y assets_characters.py en tool
     blender -b -P tools/blender/anims_dreaming.py -- --only SinisterCat --rig Art/FBX/Tripo/Characters/SM_SinisterCat.fbx
         (el gato de Tripo no trae esqueleto: se le pone uno con cuerpo, cabeza, patas y la cola en tres huesos
          y se exporta como SK_SinisterCat.fbx en la misma carpeta)
+    blender -b -P tools/blender/anims_dreaming.py -- --only Foox --rig /ruta/a/SM_Foox.fbx
+        (igual para el Foox de Tripo, que se deja en 40.000 triángulos: sale SK_Foox.fbx al lado, que va a
+         Art/FBX/Tripo/Characters, y las animaciones de foox_tripo_anims, que sustituyen a las del Foox de Blender.
+         SM_Foox.fbx no se guarda en el repo: es el modelo 01a2996f-a242-7820-91eb-e9b00ce29ff6 de Tripo,
+         exportado en FBX con las texturas dentro)
 
 Con --rig las animaciones se hacen sobre un esqueleto de fuera (p. ej. el Kroker de Tripo, riggeado con los
 nombres del maniquí de UE en pose en T) en vez del de assets_characters.py. Antes de hornear, el script deja ese
@@ -673,6 +678,73 @@ def foox_anims():
     return [idle, walk, run, attack_l, attack_h, hit, die, fall]
 
 
+def foox_tripo_anims():
+    """Foox de Tripo: zorro fantasma flaco y patilargo que anda al trote (patas en diagonal).
+    Mira a -Y: girar en X en positivo echa una pata hacia atrás."""
+    tail = lambda a, up=0: {"tail_01": (up, 0, a), "tail_02": (up * 0.5, 0, a * 1.4), "tail_03": (0, 0, a * 1.8)}
+
+    def trot(s, lift_a, lift_b, k=1.0):
+        """s: adelante (+1) o atrás (-1) la pareja A (delante izq. + detrás der.); lift_*: cuánto dobla al subir."""
+        return {
+            "leg_fl_upper": (-22 * s * k, 0, 0), "leg_br_upper": (-18 * s * k, 0, 0),
+            "leg_fr_upper": (22 * s * k, 0, 0), "leg_bl_upper": (18 * s * k, 0, 0),
+            "leg_fl_lower": (35 * lift_a * k, 0, 0), "leg_br_lower": (-30 * lift_a * k, 0, 0),
+            "leg_fr_lower": (35 * lift_b * k, 0, 0), "leg_bl_lower": (-30 * lift_b * k, 0, 0),
+            "leg_fl_paw": (25 * lift_a * k, 0, 0), "leg_br_paw": (30 * lift_a * k, 0, 0),
+            "leg_fr_paw": (25 * lift_b * k, 0, 0), "leg_bl_paw": (30 * lift_b * k, 0, 0),
+        }
+
+    calm = merge({"neck": (4, 0, 0), "head": (-4, 0, 0)}, tail(10, -6))
+    calm_b = merge({"neck": (2, 0, 3), "head": (-2, 0, -6), "chest": (-1, 0, 0), "@body": (0, 0, 0.6)}, tail(-10, -6))
+    idle = Anim("Idle", 60, loop=True, keys=[(0, calm), (30, calm_b), (60, calm)])
+
+    def gait(name, length, k, bob, lean):
+        q = length // 4
+        a = merge(trot(1, 0, 0, k), {"@body": (0, 0, -bob), "chest": (lean, 0, 0), "head": (-lean, 0, 0)}, tail(14 * k, -4))
+        pa = merge(trot(0, 0, 1, k), {"@body": (0, 0, bob), "chest": (lean, 0, 2), "head": (-lean, 0, -2)}, tail(0, -4))
+        b = merge(trot(-1, 0, 0, k), {"@body": (0, 0, -bob), "chest": (lean, 0, 0), "head": (-lean, 0, 0)}, tail(-14 * k, -4))
+        pb = merge(trot(0, 1, 0, k), {"@body": (0, 0, bob), "chest": (lean, 0, -2), "head": (-lean, 0, 2)}, tail(0, -4))
+        return Anim(name, length, loop=True, keys=[(0, a), (q, pa), (2 * q, b), (3 * q, pb), (length, a)])
+
+    walk = gait("Walk", 28, 1.0, 1.0, 3)
+    run = gait("Run", 16, 1.6, 2.5, 8)
+
+    crouch = merge({"body": (-6, 0, 0), "chest": (14, 0, 0), "neck": (16, 0, 0), "head": (-10, 0, 0),
+                    "leg_fl_upper": (-14, 0, 0), "leg_fr_upper": (-14, 0, 0), "leg_fl_lower": (30, 0, 0),
+                    "leg_fr_lower": (30, 0, 0), "leg_bl_upper": (-20, 0, 0), "leg_br_upper": (-20, 0, 0),
+                    "leg_bl_lower": (-30, 0, 0), "leg_br_lower": (-30, 0, 0), "@body": (0, 8, -6)}, tail(0, 25))
+    bite = merge({"body": (4, 0, 0), "chest": (-4, 0, 0), "neck": (-22, 0, 0), "head": (14, 0, 0),
+                  "leg_fl_upper": (-45, 0, 0), "leg_fr_upper": (-40, 0, 0), "leg_fl_lower": (-10, 0, 0),
+                  "leg_bl_upper": (30, 0, 0), "leg_br_upper": (28, 0, 0), "@body": (0, -38, 4)}, tail(0, -20))
+    attack_l = Anim("AttackLight", 18, keys=[(0, calm), (6, crouch), (8, bite), (11, bite), (18, calm)])
+
+    rear = merge({"body": (-35, 0, 0), "chest": (-10, 0, 0), "neck": (10, 0, 0), "head": (-8, 0, 0),
+                  "leg_fl_upper": (-60, 0, 0), "leg_fr_upper": (-50, 0, 0), "leg_fl_lower": (60, 0, 0),
+                  "leg_fr_lower": (70, 0, 0), "leg_bl_upper": (25, 0, 0), "leg_br_upper": (25, 0, 0),
+                  "@body": (0, 10, 8)}, tail(10, 30))
+    pounce = merge({"body": (14, 0, 0), "chest": (6, 0, 0), "neck": (-10, 0, 0), "head": (8, 0, 0),
+                    "leg_fl_upper": (-35, 0, 0), "leg_fr_upper": (-35, 0, 0), "leg_bl_upper": (40, 0, 0),
+                    "leg_br_upper": (40, 0, 0), "leg_bl_lower": (-20, 0, 0), "leg_br_lower": (-20, 0, 0),
+                    "@body": (0, -55, -6)}, tail(0, -25))
+    attack_h = Anim("AttackHeavy", 26, keys=[(0, calm), (7, rear), (10, rear), (13, pounce), (18, pounce), (26, calm)])
+
+    recoil = merge({"body": (8, 0, 6), "chest": (-10, 0, 0), "neck": (-14, 0, 8), "head": (-10, 0, 10),
+                    "@body": (0, 16, 2)}, tail(25, 15))
+    hit = Anim("Hit", 14, keys=[(0, calm), (3, recoil), (14, calm)])
+
+    slump = merge({"body": (0, 70, 0), "neck": (10, 0, 20), "head": (0, 0, 15),
+                   "leg_fl_upper": (-20, 0, 0), "leg_fr_upper": (10, 0, 0), "leg_bl_upper": (20, 0, 0),
+                   "leg_br_upper": (-10, 0, 0), "@body": (0, 0, -22)}, tail(20, 0))
+    die = Anim("Death", 40, keys=[
+        (0, calm), (4, recoil), (16, slump), (28, merge(slump, {"~body": 0.6, "@body": (0, 0, -10)})),
+        (38, merge(slump, {"~body": 0.02, "@body": (0, 0, 10)})), (40, merge(slump, {"~body": 0.01}))])
+    tumble = lambda a: merge({"body": (a, 0, 0), "neck": (-20, 0, 0), "leg_fl_upper": (-40, 0, 0),
+                              "leg_fr_upper": (-40, 0, 0), "leg_bl_upper": (40, 0, 0), "leg_br_upper": (40, 0, 0)},
+                             tail(30))
+    fall = Anim("FallHole", 24, loop=True, keys=[(0, tumble(0)), (12, tumble(180)), (24, tumble(360))])
+    return [idle, walk, run, attack_l, attack_h, hit, die, fall]
+
+
 # --------------------------------------------------------------------------------------------
 # El Armatoste: armario con puertas y cuatro patitas (body, door_l/r, leg_fl/fr/bl/br)
 # --------------------------------------------------------------------------------------------
@@ -1165,6 +1237,82 @@ def _seg_dist(p, a, b):
     return (p - (a + ab * t)).length
 
 
+# Esqueleto para el Foox de Tripo (zorro patilargo, malla estática): medido sobre SM_Foox (mira a -Y, patas en
+# Z = 0, 1 m de largo). Las patas cuelgan de body (las de atrás) y de chest (las de delante); "ears" no se anima,
+# solo sirve para que las orejas sigan a la cabeza y no al cuello.
+TRIPO_FOOX_BONES = (
+    ("root", None, (0, 0, 0), (0, 0.2, 0)),
+    ("body", "root", (0, 0.15, 0.42), (0, -0.05, 0.44)),
+    ("chest", "body", (0, -0.05, 0.44), (0, -0.22, 0.48)),
+    ("neck", "chest", (0, -0.22, 0.48), (0, -0.31, 0.63)),
+    ("head", "neck", (0, -0.31, 0.63), (0, -0.49, 0.63)),
+    ("ears", "head", (0, -0.36, 0.72), (0, -0.37, 0.93)),
+    ("tail_01", "body", (0, 0.2, 0.38), (0, 0.32, 0.30)),
+    ("tail_02", "tail_01", (0, 0.32, 0.30), (0, 0.41, 0.23)),
+    ("tail_03", "tail_02", (0, 0.41, 0.23), (0, 0.5, 0.17)),
+)
+for _sx, _s in ((1, "l"), (-1, "r")):
+    TRIPO_FOOX_BONES += (
+        ("leg_f%s_upper" % _s, "chest", (_sx * 0.06, -0.21, 0.42), (_sx * 0.08, -0.215, 0.24)),
+        ("leg_f%s_lower" % _s, "leg_f%s_upper" % _s, (_sx * 0.08, -0.215, 0.24), (_sx * 0.115, -0.235, 0.07)),
+        ("leg_f%s_paw" % _s, "leg_f%s_lower" % _s, (_sx * 0.115, -0.235, 0.07), (_sx * 0.125, -0.30, 0.02)),
+        ("leg_b%s_upper" % _s, "body", (_sx * 0.06, 0.13, 0.42), (_sx * 0.095, 0.175, 0.22)),
+        ("leg_b%s_lower" % _s, "leg_b%s_upper" % _s, (_sx * 0.095, 0.175, 0.22), (_sx * 0.145, 0.155, 0.07)),
+        ("leg_b%s_paw" % _s, "leg_b%s_lower" % _s, (_sx * 0.145, 0.155, 0.07), (_sx * 0.165, 0.095, 0.02)),
+    )
+
+
+def rig_tripo_static(path, bones, name, max_tris=0):
+    """Importa una malla estática de Tripo, la deja en max_tris triángulos como mucho (0 = tal cual) y le pone
+    el esqueleto bones, con pesos por distancia a los dos huesos más cercanos (ver rig_tripo_cat)."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=path)
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if not meshes:
+        raise SystemExit("%s no trae malla" % path)
+    mesh = meshes[0]
+    mesh.parent = None
+    mesh.data.transform(mesh.matrix_world)
+    mesh.matrix_world = Matrix.Identity(4)
+    for o in list(bpy.context.scene.objects):
+        if o is not mesh:
+            bpy.data.objects.remove(o, do_unlink=True)
+    mesh.name = name
+    tris = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
+    if max_tris and tris > max_tris:
+        bpy.context.view_layer.objects.active = mesh
+        dec = mesh.modifiers.new("Decimate", "DECIMATE")
+        dec.ratio = max_tris / tris
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+
+    data = bpy.data.armatures.new("Armature")
+    arm = bpy.data.objects.new("Armature", data)
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bname, parent, head, tail in bones:
+        eb = data.edit_bones.new(bname)
+        eb.head, eb.tail = Vector(head), Vector(tail)
+        if parent:
+            eb.parent = data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    segs = {n: (Vector(h), Vector(t)) for n, _, h, t in bones if n != "root"}
+    groups = {n: mesh.vertex_groups.new(name=n) for n in segs}
+    for v in mesh.data.vertices:
+        d = sorted((_seg_dist(v.co, *ab), n) for n, ab in segs.items())[:2]
+        w = [1.0 / max(dist, 0.005) ** 4 for dist, _ in d]
+        total = sum(w)
+        for (dist, n), wi in zip(d, w):
+            if wi / total > 0.02:
+                groups[n].add([v.index], wi / total, "REPLACE")
+    mesh.parent = arm
+    mod = mesh.modifiers.new("Armature", "ARMATURE")
+    mod.object = arm
+    print("Dreaming rig: %s de Tripo con %d huesos, %d vértices" % (name, len(bones), len(mesh.data.vertices)))
+    return arm, mesh
+
+
 def rig_tripo_cat(path):
     """Importa SM_SinisterCat (estático) y le pone el esqueleto de TRIPO_CAT_BONES. Los pesos van por
     distancia a cada hueso (los dos más cercanos), que aguanta mejor que el calor de Blender las piezas
@@ -1240,7 +1388,13 @@ def main():
             continue
         if opt["rig"]:
             rig_path = os.path.abspath(opt["rig"])
-            if prefix == "SinisterCat":
+            if prefix == "Foox":
+                # el Foox de Tripo es estático: se riggea aquí y se exporta como SK_ al lado
+                arm, obj = rig_tripo_static(rig_path, TRIPO_FOOX_BONES, "SK_Foox", max_tris=40000)
+                rig_path = os.path.join(os.path.dirname(rig_path), "SK_Foox.fbx")
+                FIXED_POSE.clear()
+                make = foox_tripo_anims
+            elif prefix == "SinisterCat":
                 # el gato de Tripo es estático: se riggea aquí y se exporta como SK_ al lado
                 arm, obj = rig_tripo_cat(rig_path)
                 rig_path = os.path.join(os.path.dirname(rig_path), "SK_SinisterCat.fbx")

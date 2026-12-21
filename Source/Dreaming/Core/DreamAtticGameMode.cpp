@@ -157,7 +157,8 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnFoox(const FVector& Location, fl
 	ADreamEnemyCharacter* Foox = GetWorld()->SpawnActorDeferred<ADreamEnemyCharacter>(ADreamFoox::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (Foox)
 	{
-		SetupEnemyModel(Foox, DreamAssets::Foox, 40.f, 52.f, T);
+		// El Foox de Tripo si está importado; si no, el de Blender.
+		SetupEnemyModel(Foox, DreamAssets::LoadSkeletal(DreamAssets::Foox) ? DreamAssets::Foox : DreamAssets::FooxBlender, 40.f, 52.f, T);
 		Foox->EnemyName = LOCTEXT("Foox", "Foox");
 		Foox->RealityReward = 60;
 		Foox->UnarmedDamage = 25.f;

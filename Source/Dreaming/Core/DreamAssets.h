@@ -31,7 +31,9 @@ namespace DreamAssets
 	inline const TCHAR* SinisterCatTripoRigged = TEXT("/Game/Dreaming/Tripo/Characters/SK_SinisterCat.SK_SinisterCat");
 	inline const TCHAR* SinisterCatTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat.SM_SinisterCat");
 	inline const TCHAR* SinisterCatCloudTripo = TEXT("/Game/Dreaming/Tripo/Characters/SM_SinisterCat_Cloud.SM_SinisterCat_Cloud");
-	inline const TCHAR* Foox = TEXT("/Game/Dreaming/Enemies/SK_Foox.SK_Foox");
+	// Foox de Tripo: riggeado en Blender (anims_dreaming.py --only Foox --rig SM_Foox.fbx); si no está, el de Blender.
+	inline const TCHAR* Foox = TEXT("/Game/Dreaming/Tripo/Characters/SK_Foox.SK_Foox");
+	inline const TCHAR* FooxBlender = TEXT("/Game/Dreaming/Enemies/SK_Foox.SK_Foox");
 	inline const TCHAR* Maton = TEXT("/Game/Dreaming/Enemies/SK_Maton.SK_Maton");
 	inline const TCHAR* Armatoste = TEXT("/Game/Dreaming/Enemies/SK_Armatoste.SK_Armatoste");
 	inline const TCHAR* BedBoss = TEXT("/Game/Dreaming/Bosses/SK_BedBoss.SK_BedBoss");
