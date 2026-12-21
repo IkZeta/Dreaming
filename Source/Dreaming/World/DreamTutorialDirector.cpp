@@ -60,9 +60,10 @@ void ADreamTutorialDirector::BeginPlay()
 
 void ADreamTutorialDirector::BuildCat()
 {
-	CatModel = DreamAssets::SpawnCatModel(CatPivot);
-	if (CatModel)
+	USkeletalMeshComponent* CatSkeletal = nullptr;
+	if (DreamAssets::SpawnCatModel(CatPivot, &CatSkeletal))
 	{
+		CatModel = CatSkeletal; // nullptr si el gato es estático (sin animaciones)
 		return;
 	}
 
@@ -97,6 +98,11 @@ void ADreamTutorialDirector::BuildCat()
 
 void ADreamTutorialDirector::BuildCloud()
 {
+	// El gato de Tripo ya viene tumbado en su propia nube translúcida: no hace falta otra.
+	if (DreamAssets::CatBringsOwnCloud())
+	{
+		return;
+	}
 	// Nube del sueño: el modelo si existe; si no, un racimo de esferas blanquecinas.
 	if (UStaticMesh* CloudModel = DreamAssets::LoadStatic(DreamAssets::DreamCloud))
 	{

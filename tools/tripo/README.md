@@ -74,3 +74,25 @@ Crea `/Game/Dreaming/Tripo/<Categoria>/SM_<Nombre>` con sus materiales y textura
 
 Los modelos de Tripo son estáticos (`SM_`). Para personajes o enemigos con animaciones hay que riggearlos aparte
 (en Blender o con el rig de Tripo) antes de usarlos como `SK_`.
+
+## 5. Armas, lucecita, realidad y props de Tripo (`assets_tripo.py`)
+
+Las armas, la lucecita de enchufe, la realidad fragmentada y los props grandes tienen versión de Tripo, con el
+**mismo nombre, pivote, tamaño y orientación** que los de Blender a los que sustituyen:
+
+| Asset | Carpeta | Pivote | Brillo (`M_<Nombre>_Glow`) |
+|---|---|---|---|
+| `SM_Bat`, `SM_Pillow`, `SM_StoryBook`, `SM_FingerGun` | `Weapons` | Empuñadura (la almohada, por el asa); se extienden hacia +Z | Anillos de la pistola de dedos |
+| `SM_NightLight_Wall` | `World` | En la pared, centrada; sale hacia -Y | La luna (el juego la enciende y apaga con el parámetro `Glow`) |
+| `SM_RealityShard`, `SM_RealityStain` | `World` | Base | Todo |
+| `SM_RockingHorse`, `SM_ToyChest`, `SM_Trunk`, `SM_Desk` | `Props` | Suelo, frente a -Y | — |
+
+1. Los GLB de Tripo (ya descomprimidos) están en `Art/Tripo/<Categoria>/<Nombre>/<Nombre>.glb`.
+2. `python tools/tripo/assets_tripo.py` (o `blender -b -P tools/tripo/assets_tripo.py`) los coloca y deja
+   `Art/FBX/Tripo/<Categoria>/SM_<Nombre>.fbx`. Las medidas y giros de cada uno están en `ASSETS`, al principio del script.
+3. En Unreal, `tools/unreal/importar_tripo.py` los importa en `/Game/Dreaming/Tripo/<Categoria>/` y monta el brillo
+   de los materiales `*_Glow` (emisivo = textura x `Glow`).
+
+Si existe la versión de Tripo, el juego la usa sola: `DreamAssets::LoadStatic` busca primero
+`/Game/Dreaming/Tripo/<Carpeta>/SM_X` y `montar_casa.py` hace lo mismo al colocar los props. Para volver al modelo
+de Blender basta con borrar el de `/Game/Dreaming/Tripo`.

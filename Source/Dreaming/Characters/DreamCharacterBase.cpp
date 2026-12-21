@@ -97,11 +97,14 @@ bool ADreamCharacterBase::ApplyModel()
 	{
 		return true; // ya tiene modelo (p. ej. puesto en un Blueprint)
 	}
-	if (ModelAsset.IsNull())
+	USkeletalMesh* Model = nullptr;
+	for (const TSoftObjectPtr<USkeletalMesh>* Candidate : { &ModelAsset, &FallbackModelAsset })
 	{
-		return false;
+		if (!Model && !Candidate->IsNull())
+		{
+			Model = DreamAssets::LoadSkeletal(*Candidate->ToSoftObjectPath().ToString());
+		}
 	}
-	USkeletalMesh* Model = DreamAssets::LoadSkeletal(*ModelAsset.ToSoftObjectPath().ToString());
 	if (!Model)
 	{
 		return false;
@@ -190,6 +193,12 @@ void ADreamCharacterBase::EquipWeapon(UDreamWeaponData* NewWeapon)
 		if (GetMesh()->GetSkeletalMeshAsset())
 		{
 			WeaponMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, NewWeapon->AttachSocket);
+			// Con dedos (Kroker de Tripo) el arma cruza el puño en vez de seguir el hueso de la mano.
+			FTransform InFist;
+			if (DreamAssets::FistWeaponTransform(GetMesh()->GetSkeletalMeshAsset(), NewWeapon->AttachSocket, InFist))
+			{
+				WeaponMesh->SetRelativeLocationAndRotation(InFist.GetLocation(), InFist.GetRotation());
+			}
 		}
 		else
 		{
