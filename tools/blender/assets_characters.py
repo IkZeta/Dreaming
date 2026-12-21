@@ -531,9 +531,10 @@ def sinister_cat(collection=None):
 
 def bed_boss(collection=None):
     """La Cama, primer jefe de la habitación: cama de madera morada con barrotes y pomos blancos,
-    almohada mullida, sábana doblada y edredón de estrellas y lunas. Sobre la almohada se abren dos
-    ojos rosas. Se levanta sobre cuatro patas mecánicas y tiene dos brazos mecánicos con pinza
-    (con ellos agarra a Kroker en la cinemática y lo lanza contra la puerta).
+    almohada mullida, sábana doblada y edredón de estrellas y lunas. En la almohada se abren dos
+    ojos rosas. Se levanta sobre cuatro patas mecánicas y tiene cuatro brazos mecánicos con pinza: dos en el
+    cabecero y dos en los postes de los pies (con el izquierdo del cabecero agarra a Kroker en la cinemática y
+    lo lanza contra la puerta).
     Mide 3,2 m de largo; el cabecero está en +Y y los pies de la cama miran hacia -Y."""
     W0, W1, W2, W3 = "#2a2058", "#46388a", "#6553b0", "#8a78d4"
     A = Asset("SK_BedBoss", collection)
@@ -585,10 +586,11 @@ def bed_boss(collection=None):
         x = -Wd / 2 + 0.2 + i * (Wd - 0.4) / 6
         A.box(w0, (0.08, 0.06, 0.62), (x, hy, z0 + 1.38), bevel=0.02, bone="body", outline=False)
     A.box(w2, (Wd, 0.08, 0.45), (0, -L / 2 - 0.03, z0 + 0.75), bevel=0.03, bone="body")
-    # ojos rosas sobre la almohada (en el cabecero)
+    # ojos rosas en la propia almohada, mirando hacia los pies de la cama
+    py = L / 2 - 0.55 - 0.35   # cara delantera de la almohada
     for sx in (1, -1):
-        A.sphere(lid, 0.2, (sx * 0.38, hy - 0.08, z0 + 1.4), scale=(1.2, 0.3, 0.8), segs=14, rings=8, bone="body", outline=False)
-        A.sphere(eye, 0.09, (sx * 0.38, hy - 0.14, z0 + 1.38), scale=(1, 0.4, 1), segs=12, rings=8, bone="body", outline=False)
+        A.sphere(lid, 0.17, (sx * 0.3, py + 0.03, z0 + 0.86), scale=(1.2, 0.3, 0.75), segs=14, rings=8, bone="body", outline=False)
+        A.sphere(eye, 0.08, (sx * 0.3, py - 0.02, z0 + 0.85), scale=(1, 0.4, 1), segs=12, rings=8, bone="body", outline=False)
     # cuatro patas mecánicas, dos a cada lado
     legs = []
     for i, (sx, y) in enumerate(((1, -1.1), (1, 1.1), (-1, -1.1), (-1, 1.1))):
@@ -604,10 +606,15 @@ def bed_boss(collection=None):
         legs.append((s, hip, knee, foot))
     # brazos mecánicos con pinza, que salen del cabecero
     arms = []
-    for s, sx in (("arm_l", 1), ("arm_r", -1)):
-        sh = Vector((sx * (Wd / 2 + 0.05), hy - 0.15, z0 + 1.7))
-        el = sh + Vector((sx * 0.75, -0.55, 0.45))
-        wr = el + Vector((sx * 0.25, -0.95, -0.2))
+    # (dos del cabecero, arm_l/arm_r, y dos de los postes de los pies, farm_l/farm_r, más cortos)
+    foot_y = -L / 2 - 0.03
+    for s, sx, sh, el_d, wr_d in (
+            ("arm_l", 1, Vector((Wd / 2 + 0.05, hy - 0.15, z0 + 1.7)), (0.75, -0.55, 0.45), (0.25, -0.95, -0.2)),
+            ("arm_r", -1, Vector((-(Wd / 2 + 0.05), hy - 0.15, z0 + 1.7)), (0.75, -0.55, 0.45), (0.25, -0.95, -0.2)),
+            ("farm_l", 1, Vector((Wd / 2 + 0.05, foot_y, z0 + 0.95)), (0.55, -0.35, 0.4), (0.15, -0.75, -0.15)),
+            ("farm_r", -1, Vector((-(Wd / 2 + 0.05), foot_y, z0 + 0.95)), (0.55, -0.35, 0.4), (0.15, -0.75, -0.15))):
+        el = sh + Vector((sx * el_d[0], el_d[1], el_d[2]))
+        wr = el + Vector((sx * wr_d[0], wr_d[1], wr_d[2]))
         A.sphere(metal_d, 0.16, sh, segs=14, rings=8, bone=s + "_upper")
         A.limb(metal, sh, el, 0.1, 0.085, 12, s + "_upper")
         # muelles / tubos

@@ -174,6 +174,7 @@ LAG = {
     "lowerarm_l": 1.0, "lowerarm_r": 1.0, "hand_l": 2.0, "hand_r": 2.0,
     "tail_01": 1.5, "tail_02": 3.0, "tail_03": 4.5,
     "arm_l_lower": 1.5, "arm_r_lower": 1.5, "arm_l_claw": 3.0, "arm_r_claw": 3.0,
+    "farm_l_lower": 2.0, "farm_r_lower": 2.0, "farm_l_claw": 3.5, "farm_r_claw": 3.5,
     "door_l": 2.0, "door_r": 2.0,
 }
 
@@ -718,22 +719,41 @@ def armatoste_anims():
 # La Cama: cuatro patas (thigh/shin) y dos brazos con pinza (upper/lower/claw)
 # --------------------------------------------------------------------------------------------
 
+def _foot_arms(pose, f=0.8, swap=False):
+    """Los brazos de los pies de la Cama (farm_*) copian un gesto de los del cabecero (arm_*), más suave.
+    Con swap, el de la izquierda copia al de la derecha y al revés, para que no vayan a la vez."""
+    out = {}
+    for k, v in pose.items():
+        if k.startswith("arm_"):
+            n = "f" + k
+            if swap:
+                n = _mirror_name(n)
+                v = (v[0], -v[1], -v[2])
+            out[n] = tuple(c * f for c in v)
+    return out
+
+
 def bed_anims():
     rest_arms = {"arm_l_claw": (0, 0, -10), "arm_r_claw": (0, 0, 10)}
+    rest_arms = merge(rest_arms, _foot_arms(rest_arms))
+    sway = {"@body": (0, 0, 4), "arm_l_upper": (0, -6, 4), "arm_r_upper": (0, 6, -4),
+            "arm_l_claw": (0, 0, 10), "arm_r_claw": (0, 0, -10)}
     idle = Anim("Idle", 60, loop=True, keys=[
-        (0, merge(rest_arms, {"@body": (0, 0, 0)})),
-        (30, merge(rest_arms, {"@body": (0, 0, 4), "arm_l_upper": (0, -6, 4), "arm_r_upper": (0, 6, -4),
-                               "arm_l_claw": (0, 0, 10), "arm_r_claw": (0, 0, -10)})),
-        (60, merge(rest_arms, {"@body": (0, 0, 0)})),
+        (0, merge(rest_arms, {"@body": (0, 0, 0)}, _foot_arms(sway, 0.6))),
+        (30, merge(rest_arms, sway)),
+        (60, merge(rest_arms, {"@body": (0, 0, 0)}, _foot_arms(sway, 0.6))),
     ])
     stride = {"leg_fl_thigh": (-22, 0, 0), "leg_br_thigh": (-22, 0, 0), "leg_fr_thigh": (18, 0, 0),
               "leg_bl_thigh": (18, 0, 0), "leg_fr_shin": (10, 0, 0), "leg_bl_shin": (10, 0, 0),
-              "body": (0, -3, 3), "@body": (0, 0, 4), "arm_l_upper": (8, 0, 0), "arm_r_upper": (-8, 0, 0)}
+              "body": (0, -3, 3), "@body": (0, 0, 4), "arm_l_upper": (8, 0, 0), "arm_r_upper": (-8, 0, 0),
+              "farm_l_upper": (-10, 0, 0), "farm_r_upper": (10, 0, 0)}
     walk = Anim("Walk", 32, loop=True, keys=[(0, stride), (8, {"@body": (0, 0, -2)}), (16, mirror(stride)),
                                              (24, {"@body": (0, 0, -2)}), (32, stride)])
     raise_r = {"arm_r_upper": (-10, 25, -30), "arm_r_lower": (-30, 0, -20), "arm_r_claw": (0, 0, 30), "body": (0, 3, -6)}
     swipe_r = {"arm_r_upper": (20, -10, 60), "arm_r_lower": (30, 0, 40), "arm_r_claw": (0, 0, -20), "body": (4, -3, 10),
                "@body": (0, -10, -4)}
+    raise_r = merge(raise_r, _foot_arms(raise_r, 0.6, swap=True))
+    swipe_r = merge(swipe_r, _foot_arms(swipe_r, 0.6, swap=True))
     attack_l = Anim("AttackLight", 22, keys=[(0, {}), (6, raise_r), (9, swipe_r), (13, swipe_r), (22, {})])
     up_both = merge({"arm_r_upper": (-20, 30, 0), "arm_r_lower": (-40, 0, 0)},
                     mirror({"arm_r_upper": (-20, 30, 0), "arm_r_lower": (-40, 0, 0)}),
@@ -741,14 +761,18 @@ def bed_anims():
     slam_both = merge({"arm_r_upper": (40, -10, 10), "arm_r_lower": (40, 0, 0), "arm_r_claw": (20, 0, 0)},
                       mirror({"arm_r_upper": (40, -10, 10), "arm_r_lower": (40, 0, 0), "arm_r_claw": (20, 0, 0)}),
                       {"body": (8, 0, 0), "@body": (0, -16, -10)})
+    up_both = merge(up_both, _foot_arms(up_both, 0.9))
+    slam_both = merge(slam_both, _foot_arms(slam_both, 0.9))
     attack_h = Anim("AttackHeavy", 32, keys=[(0, {}), (9, up_both), (12, slam_both), (18, slam_both), (32, {})])
     shake = {"body": (-5, 4, 0), "arm_l_upper": (-10, 0, 10), "arm_r_upper": (-10, 0, -10), "@body": (0, 8, 3)}
+    shake = merge(shake, _foot_arms(shake))
     hit = Anim("Hit", 16, keys=[(0, {}), (3, shake), (16, {})])
     collapse = merge({
         "leg_fl_thigh": (0, -40, 0), "leg_fr_thigh": (0, 40, 0), "leg_bl_thigh": (0, -40, 0), "leg_br_thigh": (0, 40, 0),
         "leg_fl_shin": (0, -30, 0), "leg_fr_shin": (0, 30, 0), "leg_bl_shin": (0, -30, 0), "leg_br_shin": (0, 30, 0),
         "arm_l_upper": (40, 20, 0), "arm_r_upper": (40, -20, 0), "arm_l_lower": (50, 0, 0), "arm_r_lower": (50, 0, 0),
-        "@body": (0, 0, -40), "body": (0, 3, 0)})
+        "@body": (0, 0, -40), "body": (0, 3, 0),
+        "farm_l_upper": (40, 20, 0), "farm_r_upper": (40, -20, 0), "farm_l_lower": (50, 0, 0), "farm_r_lower": (50, 0, 0)})
     die = Anim("Death", 40, keys=[(0, {}), (6, shake), (26, collapse), (32, merge(collapse, {"@body": (0, 0, 5)})),
                                   (40, collapse)])
     fall = Anim("FallHole", 24, loop=True, keys=[
