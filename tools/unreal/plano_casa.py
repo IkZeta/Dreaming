@@ -35,8 +35,8 @@ SOLID = {"SM_Bookshelf", "SM_Nightstand", "SM_Desk", "SM_ToyChest", "SM_Trunk", 
 # Lo que pone el código (DreamAtticGameMode), para verlo en el plano
 CODE = [
     ("Kroker despierta", 200, 0), ("Bate", 900, 150), ("Foox", 3150, 100), ("Foox", 3450, -100),
-    ("Foox", 4700, 120), ("Foox", 5050, -120), ("Foox", 5400, 0), ("Matón", 8300, 700),
-    ("Escalera de mano", 9570, 0), ("Cama", 11400, 0), ("Lucecita", 10800, 2050), ("Foox", 12800, 1700),
+    ("Foox", 4700, 120), ("Foox", 5050, -120), ("Foox", 5400, 0), ("Matón", 7650, 60),
+    ("Escalera de mano", 9570, 0), ("Cama", 11300, 0), ("Lucecita", 10800, 2050), ("Foox", 12800, 1700),
 ]
 
 
@@ -107,20 +107,19 @@ def main():
             if not any(abs(fz - z) < 80 and fx0 <= x <= fx1 and fy0 <= y <= fy1 for fz, fx0, fx1, fy0, fy1 in floors):
                 problems.append("%s en (%d, %d, %d) no está sobre ningún suelo" % (short, x, y, z))
 
-    # luces (las que parpadean, con estrella) y agujeros
-    for kind, x, y, z, cfg in C.luces(every):
-        if kind == "point" and cfg.get("cast_shadows", True):
-            ax.plot(x, y, marker="*" if cfg.get("flicker") else "o", color="#ffd27a", ms=11 if cfg.get("flicker") else 6,
-                    mec="#3a2a00")
-        elif kind == "rect":
+    # bombillas (cada una lleva su luz cálida; el relleno frío se reparte por todo el suelo)
+    for name, x, y, z, yaw, sc in every:
+        if name.endswith("SM_HangingBulb"):
+            ax.plot(x, y, marker="o", color="#ffd27a", ms=6, mec="#3a2a00")
+        elif name.endswith("SM_MoonBeam"):
             ax.plot(x, y, marker="s", color="#9fb4ff", ms=7)
-    for (hx, hy, r) in ((8300, 0, 300), (C.NORTH_HOLE[0], C.NORTH_HOLE[1], 160)):
+    for (hx, hy, r) in ((C.MATON_HOLE[0], C.MATON_HOLE[1], 160), (C.NORTH_HOLE[0], C.NORTH_HOLE[1], 160)):
         ax.add_patch(plt.Circle((hx, hy), r, fc="#000000", ec="#3cf0d0", lw=1.5))
     for label, x, y in CODE:
         ax.plot(x, y, marker="D", color="#ff8fb1", ms=6)
         ax.annotate(label, (x, y), xytext=(6, 6), textcoords="offset points", color="#ffd6e4", fontsize=8)
 
-    labels = [("DESVÁN (Z 0)", 3600, -520), ("Sala del Matón", 8200, -1420), ("Habitación de la Cama (Z -400)", 11300, -1420),
+    labels = [("DESVÁN (Z 0)", 3600, -520), ("Tramo del Matón", 8200, -520), ("Habitación de la Cama (Z -400)", 11300, -1420),
               ("Pasillo de la casa", 9900, 2250), ("Ala norte", 13250, 2700), ("baño", 12400, 2250),
               ("padres", 15000, 3250), ("otro cuarto", 13350, 4250), ("escalera (atrincherada)", 14250, 5450)]
     for text, x, y in labels:
@@ -129,7 +128,7 @@ def main():
     ax.set_ylim(-1600, 5800)
     ax.set_aspect("equal")
     ax.set_title("Dreaming · L_Casa (montar_casa.py) — X a lo largo del recorrido, cm. "
-                 "Rojo rayado: zonas libres para el código; estrellas: bombillas que parpadean; cuadrados: luna",
+                 "Rojo rayado: zonas libres para el código; círculos: bombillas; cuadrados: luna",
                  color="white", fontsize=11)
     fig.patch.set_facecolor("#0e0c1f")
     ax.tick_params(colors="#9990c0")
@@ -138,7 +137,7 @@ def main():
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, facecolor=fig.get_facecolor(), bbox_inches="tight")
     print("Plano: " + out)
-    print("Piezas: %d, luces: %d" % (len(every), len(C.luces(every))))
+    print("Piezas: %d" % len(every))
     if problems:
         print("\n".join("PROBLEMA: " + p for p in problems))
         sys.exit(1)

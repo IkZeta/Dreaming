@@ -11,6 +11,7 @@
 #include "World/DreamHole.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
+#include "Camera/CameraComponent.h"
 #include "World/DreamBedBossIntro.h"
 #include "World/DreamItemPickup.h"
 #include "World/DreamLadder.h"
@@ -30,7 +31,10 @@ namespace Attic
 	const FLinearColor Hallway(0.45f, 0.42f, 0.38f);
 
 	constexpr float BedroomZ = -400.f;			// el suelo de la habitación está 4 m por debajo del desván
-	constexpr float BullyRoomX = 7200.f;		// el pasillo del desván mide 72 m; aquí empieza la sala del Matón
+	constexpr float BullyRoomX = 7200.f;		// aquí empieza el tramo del Matón (el pasillo sigue hasta X 9200)
+	constexpr float BullyStretchEnd = 9200.f;	// fin del tramo del Matón: luego el rellano y la trampilla
+	const FVector2D BullyHole(8300.f, -100.f);	// agujero de 3,2 m pegado a la pared de -Y: se bordea por +Y
+	constexpr float BullyHoleHalf = 150.f;
 	constexpr float CorridorHalfWidth = 300.f;	// 6 m de ancho: estrecho pero con sitio para esquivar
 }
 
@@ -81,16 +85,24 @@ void ADreamAtticGameMode::BuildGeometry()
 
 	AActor* G = SpawnGeometryRoot(TEXT("DreamAtticGeometry"));
 
-	// --- Desván: pasillo largo y estrecho (X 0..7200, Y -300..300) -----------------
-	// Lineal a propósito: el tutorial va de una lección a la siguiente sin perderse.
+	// --- Desván: pasillo largo y estrecho (X 0..9200, Y -300..300) -----------------
+	// Lineal a propósito: el tutorial va de una lección a la siguiente sin perderse. El último tramo
+	// (X 7200..9200) es el del Matón: sale al paso y detrás tiene el agujero, que se bordea por +Y.
 	const float HalfW = Attic::CorridorHalfWidth;
-	AddMesh(G, CubeMesh, FVector(R * 0.5f, 0.f, -25.f), FVector(R / 100.f, HalfW / 50.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(R * 0.5f, HalfW + 25.f, 200.f), FVector(R / 100.f, 0.5f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(R * 0.5f, -HalfW - 25.f, 200.f), FVector(R / 100.f, 0.5f, 4.f), Attic::Wall, true);
+	const float End = Attic::BullyStretchEnd;
+	const FVector2D H = Attic::BullyHole;
+	const float HH = 160.f; // medio hueco del suelo (el agujero redondo mide 3,2 m)
+	// suelo con el hueco del agujero
+	AddMesh(G, CubeMesh, FVector((H.X - HH) * 0.5f, 0.f, -25.f), FVector((H.X - HH) / 100.f, HalfW / 50.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector((H.X + HH + End) * 0.5f, 0.f, -25.f), FVector((End - H.X - HH) / 100.f, HalfW / 50.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(H.X, (H.Y + HH + HalfW) * 0.5f, -25.f), FVector(HH / 50.f, (HalfW - H.Y - HH) / 100.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(H.X, (H.Y - HH - HalfW) * 0.5f, -25.f), FVector(HH / 50.f, (H.Y - HH + HalfW) / 100.f, 0.5f), Attic::Wood, true);
+	AddMesh(G, CubeMesh, FVector(End * 0.5f, HalfW + 25.f, 200.f), FVector(End / 100.f, 0.5f, 4.f), Attic::Wall, true);
+	AddMesh(G, CubeMesh, FVector(End * 0.5f, -HalfW - 25.f, 200.f), FVector(End / 100.f, 0.5f, 4.f), Attic::Wall, true);
 	AddMesh(G, CubeMesh, FVector(-25.f, 0.f, 200.f), FVector(0.5f, HalfW / 50.f + 1.f, 4.f), Attic::Wall, true);
 
 	// Vigas del tejado cada 6 m, para que se lea como un desván largo (sin colisión)
-	for (float X = 300.f; X < R; X += 600.f)
+	for (float X = 300.f; X < End; X += 600.f)
 	{
 		AddMesh(G, CubeMesh, FVector(X, 0.f, 360.f), FVector(0.3f, HalfW / 50.f, 0.3f), Attic::WoodDark, false);
 	}
@@ -101,23 +113,8 @@ void ADreamAtticGameMode::BuildGeometry()
 	AddMesh(G, CubeMesh, FVector(4300.f, -190.f, 60.f), FVector(1.2f, 1.2f, 1.2f), Attic::WoodDark, true);
 	AddMesh(G, CubeMesh, FVector(5700.f, 200.f, 50.f), FVector(1.f, 1.f, 1.f), Attic::WoodDark, true);
 
-	// --- Sala del Matón (X R..R+2000, Y -1200..1200) con un agujero en el centro --
-	// Agujero: X R+800..R+1400, Y -300..300
-	AddMesh(G, CubeMesh, FVector(R + 400.f, 0.f, -25.f), FVector(8.f, 24.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(R + 1700.f, 0.f, -25.f), FVector(6.f, 24.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(R + 1100.f, 750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(R + 1100.f, -750.f, -25.f), FVector(6.f, 9.f, 0.5f), Attic::Wood, true);
-	AddMesh(G, CubeMesh, FVector(R + 1000.f, 1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(R + 1000.f, -1250.f, 200.f), FVector(20.f, 1.f, 4.f), Attic::Wall, true);
-	// Pared de entrada con el hueco del pasillo (Y -300..300)
-	AddMesh(G, CubeMesh, FVector(R, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(R, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
-	// Pared del fondo con el hueco de las escaleras (Y -300..300)
-	AddMesh(G, CubeMesh, FVector(R + 2050.f, 775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
-	AddMesh(G, CubeMesh, FVector(R + 2050.f, -775.f, 200.f), FVector(1.f, 9.5f, 4.f), Attic::Wall, true);
-
 	// --- Trampilla con escalera de mano (X R+2050..R+3000) -----------------------
-	// Tras la sala del Matón hay un rellano corto; al fondo, la trampilla abierta (X R+2350..R+2650)
+	// Tras el tramo del Matón hay un rellano corto; al fondo, la trampilla abierta (X R+2350..R+2650)
 	// por la que baja la escalera de mano 4 m hasta la planta de abajo, que da a la habitación.
 	AddMesh(G, CubeMesh, FVector(R + 2200.f, 0.f, -25.f), FVector(3.f, 6.f, 0.5f), Attic::Wood, true);			// rellano
 	AddMesh(G, CubeMesh, FVector(R + 2675.f, 0.f, 200.f), FVector(0.5f, 7.f, 4.f), Attic::Wall, true);			// fin del desván
@@ -193,7 +190,7 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->RealityReward = 400; // con los Foox, justo para 1 nivel en la primera lucecita
 		Bully->UnarmedDamage = 70.f;
 		Bully->AttackCooldown = 2.f;
-		Bully->AggroRange = 1600.f;
+		Bully->AggroRange = 1000.f; // sale al paso cuando Kroker llega a su tramo del pasillo
 		Bully->AttackRange = 90.f;
 		Bully->KnockbackResistance = 0.6f;
 		Bully->PoiseBrokenKnockbackMultiplier = 1.7f; // sale volando, pero no hasta el pasillo
@@ -201,9 +198,9 @@ ADreamEnemyCharacter* ADreamAtticGameMode::SpawnBully(const FVector& Location, f
 		Bully->PlaceholderColor = FLinearColor(0.5f, 0.15f, 0.15f);
 		Bully->Attributes->MaxHealthScale = 3.5f;
 		Bully->Attributes->bCannotDieFromDamage = true; // «no se le gana pegando»: hay que tirarlo al agujero
-		// No sale de su sala persiguiendo a Kroker (sala X R..R+2000, Y -1200..1200).
-		Bully->LeashCenter = FVector(Attic::BullyRoomX + 1000.f, 0.f, 0.f);
-		Bully->LeashExtent = FVector2D(1020.f, 1220.f);
+		// No sale de su tramo del pasillo persiguiendo a Kroker (X 7200..9200).
+		Bully->LeashCenter = FVector((Attic::BullyRoomX + Attic::BullyStretchEnd) * 0.5f, 0.f, 0.f);
+		Bully->LeashExtent = FVector2D((Attic::BullyStretchEnd - Attic::BullyRoomX) * 0.5f + 20.f, Attic::CorridorHalfWidth + 20.f);
 		Bully->Attributes->MaxPoise = 80.f;
 		Bully->Attributes->PoiseBrokenDuration = 3.5f;
 		Bully->UnarmedHitDelay = 0.65f; // golpe lento y muy avisado
@@ -319,17 +316,18 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 	SpawnFoox(FVector(5050.f, -120.f, 100.f), 180.f);
 	SpawnFoox(FVector(5400.f, 0.f, 100.f), 180.f);
 
-	// El Matón, junto al agujero
-	ADreamHole* BullyHole = SpawnHole(FVector(R + 1100.f, 0.f, -100.f), FVector2D(300.f, 300.f), -140.f);
+	// El Matón sale al paso en el pasillo; detrás, el agujero pegado a la pared (se bordea por +Y)
+	const FVector2D HoleXY = Attic::BullyHole;
+	ADreamHole* BullyHole = SpawnHole(FVector(HoleXY.X, HoleXY.Y, -100.f), FVector2D(Attic::BullyHoleHalf, Attic::BullyHoleHalf), -140.f);
 	if (UStaticMesh* HoleModel = BullyHole ? DreamAssets::LoadStatic(DreamAssets::DreamHole) : nullptr)
 	{
 		// El modelo del agujero de sueño, a ras de suelo, donde L_Desvan tiene el suelo roto.
 		BullyHole->HoleVisual->SetStaticMesh(HoleModel);
-		BullyHole->HoleVisual->SetWorldLocation(FVector(R + 1100.f, 0.f, 0.f));
-		BullyHole->HoleVisual->SetWorldScale3D(FVector(1.875f));
+		BullyHole->HoleVisual->SetWorldLocation(FVector(HoleXY.X, HoleXY.Y, 0.f));
+		BullyHole->HoleVisual->SetWorldScale3D(FVector(1.f)); // SM_DreamHole mide 4 m, como SM_Floor_4m_Hole
 		BullyHole->HoleVisual->SetMaterial(0, nullptr);
 	}
-	SpawnBully(FVector(R + 1100.f, 700.f, 180.f), -90.f);
+	SpawnBully(FVector(7650.f, 60.f, 180.f), 180.f);
 
 	// Red de seguridad bajo todo el nivel
 	SpawnHole(FVector(6500.f, 0.f, -1800.f), FVector2D(10000.f, 10000.f), -400.f);
@@ -353,6 +351,11 @@ void ADreamAtticGameMode::SpawnGameplayActors()
 			Intro->ThrowThrough = FVector(R + 3600.f, 1250.f, Z + 130.f); // centro del hueco de la puerta
 			Intro->LandingLookAt = FVector(R + 3600.f, 2050.f, Z + 50.f);
 			Intro->DoorBlocker = DoorBlockerActor;
+			// Habitación recogida (X R+3000..R+4500, Y -350..1200): la Cama, 1 m más cerca de la entrada y en la misma
+			// línea que Kroker (la animación de agarre está hecha así); la cámara de la escena, dentro del cuarto.
+			Intro->BedRoot->SetRelativeLocation(FVector(800.f, 0.f, -200.f));
+			Intro->SceneCamera->SetRelativeLocation(FVector(-150.f, -280.f, 110.f));
+			Intro->SceneCamera->SetRelativeRotation(FRotator(-6.f, 25.f, 0.f));
 			Intro->CatLineAfter = LOCTEXT("CatBed", "...It's still too soon to face that thing, Kroker. See that night light right in front of you? Sit by it with {Interact}: you can rest to recover, or call me to grow stronger with fragmented reality. Then explore the house... and we'll come back for it.");
 			Intro->FinishSpawning(T);
 		}

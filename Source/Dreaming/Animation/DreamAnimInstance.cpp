@@ -4,6 +4,8 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimationPoseData.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Characters/DreamCharacterBase.h"
+#include "Combat/DreamWeaponData.h"
 #include "Core/DreamAssets.h"
 #include "Engine/SkeletalMesh.h"
 #include "GameFramework/Pawn.h"
@@ -40,6 +42,7 @@ namespace
 		case EDreamAnim::Appear: return TEXT("Appear");
 		case EDreamAnim::Vanish: return TEXT("Vanish");
 		case EDreamAnim::Grab: return TEXT("Grab");
+		case EDreamAnim::HandGrip: return TEXT("HandGrip");
 		default: return TEXT("");
 		}
 	}
@@ -63,6 +66,15 @@ void FDreamAnimInstanceProxy::BuildUpperBodyMask(const FCompactPose& Pose)
 	bHasUpperBody = SpineIndex != INDEX_NONE;
 	UpperBodyMask.Reset();
 	UpperBodyMask.SetNumZeroed(Pose.GetNumBones());
+	RightFingerMask.Reset();
+	RightFingerMask.SetNumZeroed(Pose.GetNumBones());
+	for (FCompactPoseBoneIndex BoneIndex : Pose.ForEachBoneIndex())
+	{
+		const FString Name = RefSkeleton.GetBoneName(Bones.MakeMeshPoseIndex(BoneIndex).GetInt()).ToString();
+		RightFingerMask[BoneIndex.GetInt()] = Name.EndsWith(TEXT("_r")) &&
+			(Name.StartsWith(TEXT("index_")) || Name.StartsWith(TEXT("middle_")) || Name.StartsWith(TEXT("ring_")) ||
+			 Name.StartsWith(TEXT("pinky_")) || Name.StartsWith(TEXT("thumb_")));
+	}
 	if (!bHasUpperBody)
 	{
 		return;
@@ -157,8 +169,31 @@ bool FDreamAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	BlendSlot(S.Previous, S.MoveAlpha, Output);
 	BlendSlot(S.Current, S.MoveAlpha, Output);
 
+	// 3) Puño derecho cerrado si lleva arma (solo los dedos).
+	ApplyHandGrip(Output);
+
 	Output.Pose.NormalizeRotations();
 	return true;
+}
+
+void FDreamAnimInstanceProxy::ApplyHandGrip(FPoseContext& InOut)
+{
+	const float Weight = Ease(Snapshot.HandGripWeight);
+	if (!Snapshot.HandGrip || Weight <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	FPoseContext GripPose(this);
+	FAnimationPoseData PoseData(GripPose);
+	Snapshot.HandGrip->GetAnimationPose(PoseData, FAnimExtractContext(0.0, false, FDeltaTimeRecord(), false));
+	for (FCompactPoseBoneIndex BoneIndex : InOut.Pose.ForEachBoneIndex())
+	{
+		const int32 Index = BoneIndex.GetInt();
+		if (RightFingerMask.IsValidIndex(Index) && RightFingerMask[Index])
+		{
+			InOut.Pose[BoneIndex].BlendWith(GripPose.Pose[BoneIndex], Weight);
+		}
+	}
 }
 
 // --- AnimInstance (estado en el hilo del juego) -----------------------------------------
@@ -383,4 +418,12 @@ void UDreamAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	S.MoveAlpha = MoveAlpha;
 	S.Previous = Previous;
 	S.Current = Current;
+
+	// Puño: cerrado mientras el personaje lleva un arma (o si se pide a mano con bHandGrip).
+	const ADreamCharacterBase* Character = Cast<ADreamCharacterBase>(GetOwningActor());
+	const UDreamWeaponData* Weapon = Character ? Character->GetEquippedWeapon() : nullptr;
+	const bool bGrip = bHandGrip || (Weapon && Weapon->Mesh != nullptr);
+	HandGripWeight = FMath::FInterpConstantTo(HandGripWeight, bGrip ? 1.f : 0.f, DeltaSeconds, 6.f);
+	S.HandGrip = GetAnim(EDreamAnim::HandGrip);
+	S.HandGripWeight = HandGripWeight;
 }

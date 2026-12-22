@@ -138,7 +138,7 @@ DETAIL_RULES = [
     (("Cat_",), "fur"),
     (("Skin", "FingerGun"), None),  # la piel queda lisa: con relieve se ve sucia
     (("Plate", "Trim", "Frame"), "plaster"),
-    (("Wood", "Floor", "Beam", "Roof", "Shelf", "Desk", "Nightstand", "Trunk", "Stairs", "Rockers", "Hanger",
+    (("Wood", "Wainscot", "Floor", "Beam", "Roof", "Shelf", "Desk", "Nightstand", "Trunk", "Stairs", "Rockers", "Hanger",
       "Door", "Bat_", "Splinter", "Block", "Book_", "Horse_Body", "Pencil", "Hole_Lid"), "wood"),
 ]
 

@@ -42,6 +42,8 @@ enum class EDreamAnim : uint8
 	Vanish,
 	/** Agarrar con un brazo (la Cama: estira la pinza, levanta y lanza). */
 	Grab,
+	/** Pose de un solo fotograma con el puño derecho cerrado: se pone encima, solo en los dedos, al llevar un arma. */
+	HandGrip,
 	/** Ninguna (valor por defecto de NextLoop). */
 	None,
 	MAX UMETA(Hidden)
@@ -78,6 +80,8 @@ struct FDreamAnimSnapshot
 	float MoveAlpha = 0.f; // 0 quieto, 1 andando: cuánto manda la locomoción en las piernas
 	FDreamAnimSlot Previous;
 	FDreamAnimSlot Current;
+	UAnimSequence* HandGrip = nullptr;
+	float HandGripWeight = 0.f;
 };
 
 /**
@@ -96,8 +100,10 @@ struct FDreamAnimInstanceProxy : public FAnimInstanceProxy
 private:
 	void BlendSlot(const FDreamAnimSlot& Slot, float MoveAlpha, FPoseContext& InOut);
 	void BuildUpperBodyMask(const FCompactPose& Pose);
+	void ApplyHandGrip(FPoseContext& InOut);
 
 	TArray<bool> UpperBodyMask; // por índice de hueso compacto
+	TArray<bool> RightFingerMask; // dedos de la mano derecha, por índice de hueso compacto
 	bool bHasUpperBody = false;
 };
 
@@ -157,6 +163,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Animation")
 	FString AnimPrefix;
 
+	/** Cierra el puño derecho (A_<Personaje>_HandGrip). Si el dueño es un personaje, va solo: con arma, cerrado. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dreaming|Animation")
+	bool bHandGrip = false;
+
 protected:
 	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
@@ -177,4 +187,5 @@ private:
 	float IdleTime = 0.f;
 	float LocoPhase = 0.f;
 	float SmoothedSpeed = 0.f;
+	float HandGripWeight = 0.f;
 };

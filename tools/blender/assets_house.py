@@ -106,6 +106,26 @@ def wall_tile(collection=None, height=3.0, name="SM_Wall_4m", window=False, door
             A.box(trim, (x1 - x0, d, h), ((x0 + x1) / 2, -d / 2 + 0.01, z + h / 2), bevel=0.01, smooth=None, outline=False)
     run(0.0, 0.16, 0.05)
     run(height - 0.12, 0.12, 0.06)
+    # friso de madera hasta media altura: tablero con cuarterones y un listón encima (el papel de rayas
+    # solo de arriba abajo se veía plano en los pasillos largos)
+    panel = M("M_Wall_Wainscot", "trim", roughness=0.65)
+    panel_d = M("M_Wall_WainscotPanel", "#bdb3a4", roughness=0.7)
+    rail_z = 0.92
+    for i in range(4):
+        x0, x1 = -2 + i * 1.0, -1 + i * 1.0
+        if any(hx0 - 0.05 < x1 and x0 < hx1 + 0.05 and hz0 < rail_z for (hx0, hx1, hz0, hz1) in holes):
+            # tramo con la puerta: solo a los lados del hueco
+            for (hx0, hx1, hz0, hz1) in holes:
+                for (a, b) in ((x0, min(x1, hx0)), (max(x0, hx1), x1)):
+                    if b - a > 0.12:
+                        A.box(panel, (b - a, 0.02, rail_z - 0.16), ((a + b) / 2, -0.01, (0.16 + rail_z) / 2),
+                              smooth=None, outline=False)
+            continue
+        A.box(panel, (1.0, 0.02, rail_z - 0.16), ((x0 + x1) / 2, -0.01, (0.16 + rail_z) / 2), smooth=None,
+              outline=False)
+        A.box(panel_d, (0.78, 0.012, rail_z - 0.36), ((x0 + x1) / 2, -0.024, (0.26 + rail_z - 0.1) / 2), bevel=0.004,
+              smooth=None, outline=False)
+    run(rail_z, 0.05, 0.045)
     return A.build()
 
 

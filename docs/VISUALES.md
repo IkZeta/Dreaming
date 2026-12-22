@@ -199,9 +199,9 @@ La vista de juego, con la cámara por encima del hombro derecho como en los soul
 
 - **Desván:** las medidas son las de `DreamAtticGameMode` (base jugable); el nivel `L_Desvan` lo monta
   `tools/unreal/importar_dreaming.py` con solo geometría, decoración y luces (el código pone a Kroker, el bate, el
-  pijama, el gato, los Foox, el Matón, el agujero, la Cama y la lucecita). Pasillo de 72 x 6 m bajo el tejado
-  (despertar en la alfombra, bate, pijama y dos tandas de Foox entre trastos que alternan de lado), sala del Matón de
-  20 x 24 m con el suelo roto del agujero (6 m), y la escalera ancha (`SM_Stairs_Down`) que baja 4 m a la habitación.
+  pijama, el gato, los Foox, el Matón, el agujero, la Cama y la lucecita). Pasillo de 92 x 6 m bajo el tejado
+  (despertar en la alfombra, bate, pijama y dos tandas de Foox entre trastos que alternan de lado); al final, el tramo del
+  Matón con el suelo roto del agujero (3,2 m, pegado a la pared) y, tras bordearlo, la trampilla con la escalera de mano.
   No hay lucecita en el desván: la primera está en el pasillo de la casa, donde cae Kroker.
 - **Habitación:** la Cama se despierta sobre sus patas mecánicas. Para la cinemática del agarre usa los huesos
   `arm_r_upper/lower/claw`. La puerta (`SM_Door`, en `SM_Wall_4m_Door`) da al pasillo.
